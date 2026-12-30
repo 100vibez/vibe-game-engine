@@ -58,6 +58,20 @@ pub enum TerrainError {
         /// The tile.
         tile: [i32; 2],
     },
+    /// A tile lies too far from the origin for its posts to be counted.
+    #[error(
+        "tile {tile:?} of level {level} of the terrain lies more than {} posts of the finest level from the origin",
+        header::FURTHEST_POST
+    )]
+    TooFar {
+        /// The level, counted from the finest.
+        level: usize,
+        /// The tile.
+        tile: [i32; 2],
+    },
+    /// A map of the road is named twice for one tile.
+    #[error("the road names tile {0:?} twice")]
+    RoadTwice([i32; 2]),
     /// A map of the road is named for a tile that the finest level does not have.
     #[error(
         "the road has a map for tile {0:?}, which the finest level of the terrain does not have"

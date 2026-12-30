@@ -252,3 +252,55 @@ fn req_phys_046_a_game_can_give_the_collider_of_a_terrain_every_second_post() {
     assert_eq!(grounds(&mut app).len(), 2);
     between(&app, true);
 }
+
+/// Writes a folder with the header `terrain.json` as given and, for each tile of 16 cells
+/// that is named by its level, column and row, level heights and a colour.
+fn folder_of(name: &str, header: &str, tiles: &[(usize, i32, i32)]) -> String {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("terrain-{name}"));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder");
+    std::fs::write(folder.join("terrain.json"), header).expect("the header");
+    for (level, i, j) in tiles {
+        for map in ["height", "colour"] {
+            std::fs::create_dir_all(folder.join(format!("{map}/L{level}"))).expect("a folder");
+        }
+        let heights = vec![0_u8; 17 * 17 * 2];
+        let file = folder.join(format!("height/L{level}/x{i}_z{j}.r16"));
+        std::fs::write(file, heights).expect("the heights");
+        let picture = image::RgbImage::from_pixel(17, 17, image::Rgb([128, 128, 128]));
+        let file = folder.join(format!("colour/L{level}/x{i}_z{j}.png"));
+        picture.save(file).expect("the colour");
+    }
+    folder.to_string_lossy().into_owned()
+}
+
+/// The header of two levels with tiles of 16 cells: the tiles `fine` under the tiles `wide`.
+fn header_of(fine: &str, wide: &str) -> String {
+    format!(
+        r#"{{ "version": 1, "origin": [0, 0], "height_min": 0.0, "height_max": 65.535,
+  "tile_cells": 16,
+  "levels": [ {{ "spacing": 0.5, "tiles": [{fine}] }}, {{ "spacing": 2.0, "tiles": [{wide}] }} ] }}"#
+    )
+}
+
+#[test]
+fn req_phys_046_a_folder_that_nothing_can_be_made_of_makes_no_collider_and_no_panic() {
+    // The two headers of the review of pull request 1730: no tile at all, and a tile so
+    // far from the origin that its posts cannot be counted, with its maps as they should be.
+    let empty = folder_of("no-tile", &header_of("", ""), &[]);
+    let far = folder_of(
+        "far-tile",
+        &header_of("[134217728, 0]", "[33554432, 0]"),
+        &[(0, 134_217_728, 0), (1, 33_554_432, 0)],
+    );
+    for folder in [empty, far] {
+        let mut app = App::new();
+        app.add_plugin(CorePlugin);
+        app.add_plugin(PhysicsPlugin);
+        app.add_plugin(TerrainPlugin);
+        app.world_mut()
+            .spawn((Transform::IDENTITY, Terrain::new(folder.clone())));
+        steps(&mut app, 2);
+        assert!(grounds(&mut app).is_empty(), "{folder}");
+    }
+}

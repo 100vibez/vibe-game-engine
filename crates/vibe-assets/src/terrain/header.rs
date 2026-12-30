@@ -11,6 +11,12 @@ use super::TerrainError;
 /// this many tiles of the level below it along each side.
 pub const STEP: i32 = 4;
 
+/// A post of a terrain lies at most this many posts of the finest level from the origin,
+/// along x and along z: 2 to the power of 24. Further out a number of 32 bits with a point
+/// does not tell two neighbouring posts apart, and the posts are counted in whole numbers
+/// of 32 bits, with room for the sums that are made with them.
+pub const FURTHEST_POST: i64 = 1 << 24;
+
 /// One tile of one level: the level, counted from the finest, and the tile's column and row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TileAt {
@@ -117,8 +123,13 @@ impl TerrainHeader {
             });
         }
         nested(&levels)?;
+        within_reach(&levels, text.tile_cells)?;
         let road = text.road.map(|road| road.tiles).unwrap_or_default();
-        let road: BTreeSet<_> = road.into_iter().collect();
+        let mut once = BTreeSet::new();
+        if let Some(twice) = road.iter().find(|tile| !once.insert(**tile)) {
+            return Err(TerrainError::RoadTwice(*twice));
+        }
+        let road = once;
         if let Some(tile) = road.iter().find(|tile| !levels[0].tiles.contains(*tile)) {
             return Err(TerrainError::RoadWithoutGround(*tile));
         }
@@ -235,6 +246,35 @@ fn once_each(level: usize, tiles: &[[i32; 2]]) -> Result<BTreeSet<[i32; 2]>, Ter
         }
     }
     Ok(set)
+}
+
+/// The terrain has a tile, and every tile lies where its posts can be counted: no further
+/// than [`FURTHEST_POST`] posts of the finest level from the origin.
+fn within_reach(levels: &[TerrainLevel], tile_cells: u32) -> Result<(), TerrainError> {
+    if levels.iter().all(|level| level.tiles.is_empty()) {
+        return Err(TerrainError::Number("no level has a tile"));
+    }
+    for (level, of_level) in levels.iter().enumerate() {
+        // Posts of the finest level along a side of a tile of this level.
+        let times = u32::try_from(level).ok();
+        let times = times.and_then(|level| i64::from(STEP).checked_pow(level));
+        let side = times.and_then(|times| times.checked_mul(i64::from(tile_cells)));
+        let side = side.filter(|side| *side <= FURTHEST_POST);
+        let reached = |at: i32| {
+            side.is_some_and(|side| {
+                let first = i64::from(at) * side;
+                first >= -FURTHEST_POST && first + side <= FURTHEST_POST
+            })
+        };
+        if let Some(tile) = of_level
+            .tiles
+            .iter()
+            .find(|tile| !tile.iter().all(|at| reached(*at)))
+        {
+            return Err(TerrainError::TooFar { level, tile: *tile });
+        }
+    }
+    Ok(())
 }
 
 /// Every tile below the coarsest level has the tile of the next level over it.

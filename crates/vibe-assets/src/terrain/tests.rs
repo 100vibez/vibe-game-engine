@@ -92,6 +92,13 @@ fn req_asset_045_a_header_that_cannot_be_drawn_is_refused_with_its_reason() {
     );
     let road = refused(r#""tiles": [[8, -4]] }"#, r#""tiles": [[7, -4]] }"#);
     assert_eq!(road, TerrainError::RoadWithoutGround([7, -4]));
+    // A tile of the road that is named twice is a tile that is named twice.
+    let road_twice = good.replace(
+        r#""tiles": [[8, -4]] }"#,
+        r#""tiles": [[8, -4], [8, -4]] }"#,
+    );
+    let road_twice = TerrainHeader::parse(&road_twice).expect_err("a road tile named twice");
+    assert_eq!(road_twice, TerrainError::RoadTwice([8, -4]));
     for (from, to) in [
         (r#""height_max": 196.605"#, r#""height_max": 0.0"#),
         (r#""tile_cells": 256"#, r#""tile_cells": 250"#),
@@ -106,6 +113,41 @@ fn req_asset_045_a_header_that_cannot_be_drawn_is_refused_with_its_reason() {
     }
     let broken = TerrainHeader::parse("{").expect_err("no header");
     assert!(matches!(broken, TerrainError::Header(_)));
+}
+
+/// A header of two levels with tiles of 16 cells: the tiles `fine` under the tiles `wide`.
+fn small_header(fine: &str, wide: &str) -> String {
+    format!(
+        r#"{{ "version": 1, "origin": [0, 0], "height_min": 0.0, "height_max": 65.535,
+            "tile_cells": 16,
+            "levels": [ {{ "spacing": 0.5, "tiles": [{fine}] }}, {{ "spacing": 2.0, "tiles": [{wide}] }} ] }}"#
+    )
+}
+
+/// Headers that the form allows and that nothing can be made of (the review of pull request
+/// 1730): each made what reads the terrain stop with a panic.
+#[test]
+fn req_asset_045_a_header_without_a_tile_or_with_a_tile_too_far_is_refused() {
+    assert!(TerrainHeader::parse(&small_header("[0, 0]", "[0, 0]")).is_ok());
+    // No level has a tile: there is no ground, and a texture of no layers cannot be made.
+    let empty = TerrainHeader::parse(&small_header("", ""));
+    let empty = empty.expect_err("a terrain without a tile");
+    assert_eq!(empty, TerrainError::Number("no level has a tile"));
+    // A tile whose posts cannot be counted: 134,217,728 tiles of 16 cells from the origin.
+    let far = TerrainHeader::parse(&small_header("[134217728, 0]", "[33554432, 0]"));
+    let far = far.expect_err("a tile too far from the origin");
+    let tile = [134_217_728, 0];
+    assert_eq!(far, TerrainError::TooFar { level: 0, tile });
+    assert!(far.to_string().contains("16777216 posts"), "{far}");
+    let far = TerrainHeader::parse(&small_header("[0, -134217729]", "[0, -33554433]"));
+    let far = far.expect_err("a tile too far from the origin, below zero");
+    let tile = [0, -134_217_729];
+    assert_eq!(far, TerrainError::TooFar { level: 0, tile });
+    // The last tile that can be counted, on both sides: 2 to the power of 24 posts of 0.5 m.
+    let last = small_header("[1048575, -1048576]", "[262143, -262144]");
+    assert!(TerrainHeader::parse(&last).is_ok());
+    let beyond = small_header("[1048576, 0]", "[262144, 0]");
+    assert!(TerrainHeader::parse(&beyond).is_err());
 }
 
 #[test]

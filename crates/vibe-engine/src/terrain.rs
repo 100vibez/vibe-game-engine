@@ -196,10 +196,11 @@ fn read_folder(
             .read(root.file_of(&name))
             .map_err(|err| err.to_string())
     });
-    match terrain.map(|terrain| read::for_renderer(&terrain)) {
-        Ok(data) if data.is_whole() => Some(data),
-        Ok(_) => {
-            log::error!("The terrain {folder} is not drawn: a map does not fit its tiles.");
+    let data = terrain.map(|terrain| read::for_renderer(&terrain));
+    match data.map(|data| (data.fault(), data)) {
+        Ok((None, data)) => Some(data),
+        Ok((Some(fault), _)) => {
+            log::error!("The terrain {folder} is not drawn: {fault}.");
             None
         }
         Err(reason) => {

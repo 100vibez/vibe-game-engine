@@ -9,6 +9,17 @@ use super::tiles::{TerrainTiles, TileOnGpu, STEP};
 /// of the ground at a post on its border is taken from the same posts on both sides.
 pub const APRON: i32 = 4;
 
+/// A post of a terrain lies at most this many posts of the finest level from the origin,
+/// along x and along z: 2 to the power of 24, as the reader of a folder has it. Further out
+/// a number of 32 bits with a point does not tell two neighbouring posts apart, and the
+/// sums of whole numbers of 32 bits that are made with the posts would not fit.
+const FURTHEST_POST: i64 = 1 << 24;
+
+/// The most tiles along a side of the rectangle around the tiles with a map of the road:
+/// the table of these maps is a texture with a texel a tile, and every GPU that the engine
+/// draws on has textures this wide.
+const ROAD_TABLE: i64 = 2048;
+
 /// The maps of one tile, each by rows: rows go to +z, columns to +x.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TileMaps {
@@ -47,21 +58,80 @@ impl TerrainData {
         self.tile_cells + 1
     }
 
-    /// Whether every map has the numbers of its posts. A terrain that fails this is not
-    /// drawn.
+    /// Whether the terrain can be drawn and stood on. A terrain that fails this is not
+    /// drawn, and nothing is made of it: see [`Self::fault`].
     #[must_use]
     pub fn is_whole(&self) -> bool {
+        self.fault().is_none()
+    }
+
+    /// Why the terrain cannot be drawn, or `None` for one that can: its tiles have a
+    /// number of cells that is no power of two from 4 to 1024, its spacing is not above
+    /// zero, it has no tile, a map does not have the numbers of its posts, a tile lies
+    /// further from the origin than its posts can be counted, or the tiles with a map of
+    /// the road lie too far apart for their table.
+    #[must_use]
+    pub fn fault(&self) -> Option<&'static str> {
+        let cells = self.tile_cells;
+        if !cells.is_power_of_two() || !(4..=1024).contains(&cells) {
+            return Some("a tile does not have a power of two from 4 to 1024 cells a side");
+        }
+        // A spacing that is no number is not above zero either.
+        let is_spaced = self.spacing > 0.0;
+        if !is_spaced {
+            return Some("the spacing of its posts is not above zero");
+        }
+        if self.levels.iter().all(BTreeMap::is_empty) {
+            return Some("it has no tile");
+        }
         let posts = (self.posts() * self.posts()) as usize;
         let whole = |maps: &TileMaps| {
             maps.heights.len() == posts
                 && maps.colour.len() == posts * 4
                 && maps.road.as_ref().is_none_or(|road| road.len() == posts)
         };
-        self.tile_cells.is_power_of_two()
-            && self.tile_cells >= 4
-            && self.spacing > 0.0
-            && !self.levels.is_empty()
-            && self.levels.iter().flat_map(BTreeMap::values).all(whole)
+        if !self.levels.iter().flat_map(BTreeMap::values).all(whole) {
+            return Some("a map does not fit its tiles");
+        }
+        if !self.is_within_reach() {
+            return Some("a tile lies too far from the origin for its posts to be counted");
+        }
+        if !self.has_room_for_the_road_table() {
+            return Some("the tiles with a map of the road lie too far apart");
+        }
+        None
+    }
+
+    /// Whether every post of every tile lies within [`FURTHEST_POST`] of the origin.
+    fn is_within_reach(&self) -> bool {
+        self.levels.iter().enumerate().all(|(level, tiles)| {
+            // Posts of the finest level along a side of a tile of this level.
+            let times = u32::try_from(level).ok();
+            let times = times.and_then(|level| i64::from(STEP).checked_pow(level));
+            let side = times.and_then(|times| times.checked_mul(i64::from(self.tile_cells)));
+            let side = side.filter(|side| *side <= FURTHEST_POST);
+            let reached = |at: i32| {
+                side.is_some_and(|side| {
+                    let first = i64::from(at) * side;
+                    first >= -FURTHEST_POST && first + side <= FURTHEST_POST
+                })
+            };
+            tiles.keys().all(|tile| tile.iter().all(|at| reached(*at)))
+        })
+    }
+
+    /// Whether the rectangle around the tiles with a map of the road is no more than
+    /// [`ROAD_TABLE`] tiles a side.
+    fn has_room_for_the_road_table(&self) -> bool {
+        let tiles = self.levels.first().into_iter().flatten();
+        let with_road = tiles.filter(|(_, maps)| maps.road.is_some());
+        let with_road: Vec<[i32; 2]> = with_road.map(|(at, _)| *at).collect();
+        [0, 1].into_iter().all(|axis| {
+            let along = with_road.iter().map(|at| i64::from(at[axis]));
+            let (low, high) = (along.clone().min(), along.max());
+            low.zip(high)
+                .is_none_or(|(low, high)| high - low < ROAD_TABLE)
+        })
     }
 
     /// The tiles in the order of their layers on the GPU: by level, then by row and column.
@@ -191,4 +261,64 @@ pub fn smaller_sizes(side: u32, picture: &[u8]) -> Vec<(u32, Vec<u8>)> {
         sizes.push((to as u32, smaller));
     }
     sizes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tile of 16 cells a side, level, with a map of the road if `road`.
+    fn tile(road: bool) -> TileMaps {
+        TileMaps {
+            heights: vec![0; 17 * 17],
+            colour: vec![0; 17 * 17 * 4],
+            road: road.then(|| vec![0; 17 * 17]),
+        }
+    }
+
+    fn terrain(levels: Vec<BTreeMap<[i32; 2], TileMaps>>) -> TerrainData {
+        TerrainData {
+            origin: [0.0, 0.0],
+            spacing: 0.5,
+            tile_cells: 16,
+            height_low: 0.0,
+            height_step: 0.001,
+            levels,
+        }
+    }
+
+    /// The tiles `fine` under the tiles `wide`.
+    fn two_levels(fine: &[[i32; 2]], wide: &[[i32; 2]], road: bool) -> TerrainData {
+        let level = |tiles: &[[i32; 2]], road: bool| -> BTreeMap<[i32; 2], TileMaps> {
+            tiles.iter().map(|at| (*at, tile(road))).collect()
+        };
+        terrain(vec![level(fine, road), level(wide, false)])
+    }
+
+    /// What cannot be drawn is not whole, so that nothing is made of it (the review of pull
+    /// request 1730): a terrain without a tile was a texture of no layers, and the posts of
+    /// a tile 134,217,728 tiles from the origin cannot be counted.
+    #[test]
+    fn a_terrain_without_a_tile_or_with_a_tile_too_far_is_not_whole() {
+        assert!(two_levels(&[[0, 0]], &[[0, 0]], true).is_whole());
+        assert!(two_levels(&[[-4, 7]], &[[-1, 1]], false).is_whole());
+        assert!(!two_levels(&[], &[], false).is_whole(), "no tile");
+        let far = two_levels(&[[134_217_728, 0]], &[[33_554_432, 0]], false);
+        assert!(!far.is_whole(), "a tile too far from the origin");
+        let far = two_levels(&[[0, -134_217_729]], &[[0, -33_554_433]], false);
+        assert!(
+            !far.is_whole(),
+            "a tile too far from the origin, below zero"
+        );
+        let far = two_levels(&[], &[[0, i32::MIN]], false);
+        assert!(!far.is_whole(), "a wide tile too far from the origin");
+        assert_eq!(two_levels(&[], &[], false).fault(), Some("it has no tile"));
+        // The tiles with a road 2,048 tiles apart: their table would be 2,049 texels wide.
+        let wide = [[0, 0], [511, 0], [512, 0]];
+        let roads = two_levels(&[[0, 0], [2047, 0]], &wide, true);
+        assert_eq!(roads.fault(), None);
+        let roads = two_levels(&[[0, 0], [2048, 0]], &wide, true);
+        assert!(roads.fault().is_some_and(|fault| fault.contains("road")));
+        assert!(two_levels(&[[0, 0], [2048, 0]], &wide, false).is_whole());
+    }
 }
