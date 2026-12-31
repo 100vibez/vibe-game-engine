@@ -32,9 +32,10 @@ impl Bed {
         let rate = rate.fold(0_u32, |sum, byte| sum << 8 | u32::from(*byte)) as f32;
         let samples = chunk(bytes, *b"data").ok_or("no samples")?;
         let sample = |a: u8, b: u8| f32::from(i16::from_le_bytes([a, b])) / 32768.0 * level;
-        let frames = samples.chunks_exact(4);
+        let (frames, _) = samples.as_chunks::<4>();
+        let frames = frames.iter();
         let frames: Vec<_> = frames
-            .map(|frame| [sample(frame[0], frame[1]), sample(frame[2], frame[3])])
+            .map(|[a, b, c, d]| [sample(*a, *b), sample(*c, *d)])
             .collect();
         if frames.len() < 2 || rate < 1.0 {
             return Err("no samples".to_owned());
