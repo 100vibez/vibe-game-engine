@@ -31,7 +31,7 @@ use std::sync::Arc;
 
 use vibe_engine::assets::{AssetNames, Assets};
 use vibe_engine::audio::{AudioSource, Sound};
-use vibe_engine::core::{FixedTime, PhysicsSystems};
+use vibe_engine::core::FixedTime;
 use vibe_engine::ecs::{Commands, Query, Res, ResMut, SystemOrder};
 use vibe_engine::physics::VehicleState;
 use vibe_engine::prelude::*;
@@ -39,7 +39,7 @@ use vibe_engine::prelude::*;
 use crate::car::MASS;
 use crate::chase::Chase;
 use crate::flow::Flow;
-use crate::game::{Car, Driven, EngineNow};
+use crate::game::{read_car, Car, Driven, EngineNow};
 use crate::road::{surface, Course};
 use crate::route::{self, Route};
 
@@ -153,8 +153,9 @@ impl Plugin for CarSoundPlugin {
 
 /// Lets [`Heard`] hear what the car of a game does.
 fn listens(app: &mut App) {
-    app.add_system_in(Phase::FixedStep, follow.after(PhysicsSystems::Dim3));
-    app.add_system_in(Phase::FixedStep, wall::meet.after(PhysicsSystems::Dim3));
+    // After the game has read what the car did in this step, not in the one before.
+    app.add_system_in(Phase::FixedStep, follow.after(read_car));
+    app.add_system_in(Phase::FixedStep, wall::meet.after(follow));
     app.add_system(hush);
 }
 

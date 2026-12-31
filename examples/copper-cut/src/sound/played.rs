@@ -93,4 +93,36 @@ mod tests {
         assert!(drives > stands + 6.0, "{stands} {drives}");
         assert!(paused < -80.0, "{paused}");
     }
+
+    #[test]
+    fn the_sound_hears_of_each_step_in_that_step() {
+        let mut game = Keyed::at_the_title().expect("the game");
+        let mut frame = 0;
+        let mut late = 0;
+        let mut turns = Vec::new();
+        sound_of(&mut game, false, |game| {
+            let world = game.app.world();
+            let heard = world.resource::<Heard>().now.rpm.get();
+            let is = world.resource::<crate::game::EngineNow>().rpm;
+            if frame > 0 {
+                late += u32::from(heard.to_bits() != is.to_bits());
+                turns.push(is.to_bits());
+            }
+            match frame {
+                1 => game.press(KeyCode::Enter, true),
+                2 => game.press(KeyCode::Enter, false),
+                3 => game.press(KeyCode::W, true),
+                _ => {}
+            }
+            frame += 1;
+            frame <= 360
+        });
+        turns.dedup();
+        assert!(
+            turns.len() > 60,
+            "the engine turns alike in {}",
+            turns.len()
+        );
+        assert_eq!(late, 0);
+    }
 }

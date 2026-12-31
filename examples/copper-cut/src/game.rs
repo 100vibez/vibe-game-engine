@@ -401,7 +401,7 @@ fn read_wheels(car: &mut Car, state: Option<&VehicleState>, step: f32) -> ([f32;
 }
 
 /// Finds the car on the road after each step, and says what it does.
-fn read_car(
+pub(crate) fn read_car(
     course: Res<Course>,
     time: Res<FixedTime>,
     mut says: (ResMut<Driven>, ResMut<EngineNow>),
