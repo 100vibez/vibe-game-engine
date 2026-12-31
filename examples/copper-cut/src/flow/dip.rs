@@ -264,4 +264,18 @@ mod tests {
         assert!(game.flow().is_paused);
         assert_eq!(exposure(&mut game), 11.2);
     }
+
+    #[test]
+    fn a_car_that_has_left_the_ground_is_put_back_in_the_dark_and_an_eye_of_the_design_is_lit() {
+        let mut game = driving();
+        let car = game.car;
+        let world = game.app.world_mut();
+        world.get_mut::<Transform>(car).expect("a car").position += Vec3::new(0.0, 400.0, 0.0);
+        let dark = moved(&mut game).expect("it is put back");
+        assert_eq!(dark.1, 11.2 + BLACK);
+        assert_eq!(exposure(&mut game), 11.2);
+        game.app.world_mut().resource_mut::<Keys>().check = Some(1);
+        let lit = moved(&mut game).expect("it is put at the eye");
+        assert_eq!(lit.1, 11.2);
+    }
 }
