@@ -259,7 +259,7 @@ fn ffmpeg((wide, high): (u32, u32), to: &Path) -> Result<Child, String> {
         .args(["-pix_fmt", "rgba", "-s", &format!("{wide}x{high}")])
         .args(["-r", &rate.to_string(), "-i", "-"])
         .args(["-vf", "scale=out_color_matrix=bt709:out_range=tv"])
-        .args(["-c:v", "libx264", "-preset", "fast", "-crf", "15"])
+        .args(["-c:v", "libx264", "-preset", "fast", "-crf", "0"])
         .args(["-pix_fmt", "yuv420p", "-colorspace", "bt709"])
         .args(["-color_primaries", "bt709", "-color_trc", "bt709"])
         .args(["-movflags", "+faststart"])
