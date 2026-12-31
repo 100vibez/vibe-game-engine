@@ -484,17 +484,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             }
             case 2u: { return vec4<f32>(hit.xy, 0.0, 1.0); }
             case 3u: { return vec4<f32>(hit.zzz, 1.0); }
-            case 4u: {
-                let ray = vec2<i32>(uv * vec2<f32>(textureDimensions(ssr_hit_uv)));
-                let grey = dot(scene.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-                switch u32(textureLoad(ssr_hit_uv, ray, 0).w + 0.5) {
-                    case 1u: { return vec4<f32>(0.0, grey, 0.0, 1.0); }
-                    case 2u: { return vec4<f32>(0.0, 0.0, 3.0 * grey, 1.0); }
-                    case 3u: { return vec4<f32>(2.0 * grey, 0.0, 0.0, 1.0); }
-                    case 4u: { return vec4<f32>(grey, grey, 0.0, 1.0); }
-                    default: { return vec4<f32>(vec3<f32>(grey), 1.0); }
-                }
-            }
             default: {}
         }
     }
@@ -520,9 +509,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     let normal = oct_decode(mirror.xy);
     let reflection = reflection_of(rays, pixel, surface, normal, roughness);
-    if params.debug_mode == 5u {
-        return vec4<f32>(scene.rgb * reflection.confidence, 1.0);
-    }
     if reflection.confidence <= 0.001 {
         return vec4<f32>(scene.rgb, 1.0);
     }
