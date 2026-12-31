@@ -143,14 +143,7 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
     let (clearcoat, clearcoat_roughness) = (input.f32()?, input.f32()?);
     let (normal_scale, occlusion_strength) = (input.f32()?, input.f32()?);
     let (double_sided, skip_screen_reflections) = (input.flag()?, input.flag()?);
-    let alpha_mode = match input.u8()? {
-        0 => AlphaMode::Opaque,
-        1 => AlphaMode::Mask {
-            cutoff: input.f32()?,
-        },
-        2 => AlphaMode::Blend,
-        _ => return Err(ModelError::NotTheForm("an alpha mode is unknown".into())),
-    };
+    let alpha_mode = alpha_mode(input)?;
     let mut indices = [None; 7];
     for index in &mut indices {
         *index = input.maybe(Reader::len)?;
@@ -185,6 +178,17 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         diffuse_transmission_color_texture_index: input.maybe(Reader::len)?,
         layers: input.maybe(layers)?,
     })
+}
+
+fn alpha_mode(input: &mut Reader) -> Result<AlphaMode, ModelError> {
+    match input.u8()? {
+        0 => Ok(AlphaMode::Opaque),
+        1 => Ok(AlphaMode::Mask {
+            cutoff: input.f32()?,
+        }),
+        2 => Ok(AlphaMode::Blend),
+        _ => Err(ModelError::NotTheForm("an alpha mode is unknown".into())),
+    }
 }
 
 /// The layers of ground of a material (REQ-RND-167).
