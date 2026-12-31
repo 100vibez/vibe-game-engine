@@ -210,7 +210,7 @@ fn film(
     let name = format!("view-{}", view.number() + 1);
     let mut to = None;
     let mut places = String::from("picture,seconds,station\n");
-    for (at, frame) in frames.iter().take(first_frames()).enumerate() {
+    for (at, frame) in frames.iter().enumerate() {
         put(renderer, car, frame, number);
         if at % EVERY != 0 {
             renderer.run(1)?;
@@ -304,12 +304,4 @@ fn times(
 
 fn keep(file: &Path, text: &str) -> Result<(), String> {
     std::fs::write(file, text).map_err(|error| format!("{}: {error}", file.display()))
-}
-
-/// Local only: how many frames are drawn, all without `VIBE_LOOK_FRAMES`.
-fn first_frames() -> usize {
-    let frames = std::env::var("VIBE_LOOK_FRAMES").ok();
-    frames
-        .and_then(|frames| frames.parse().ok())
-        .unwrap_or(usize::MAX)
 }
