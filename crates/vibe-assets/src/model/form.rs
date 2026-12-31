@@ -117,6 +117,7 @@ fn material_into(out: &mut Writer, material: &ModelMaterial) {
     out.f32(material.normal_scale);
     out.f32(material.occlusion_strength);
     out.flag(material.double_sided);
+    out.flag(material.skip_screen_reflections);
     match material.alpha_mode {
         AlphaMode::Opaque => out.u8(0),
         AlphaMode::Mask { cutoff } => {

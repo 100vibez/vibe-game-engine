@@ -391,6 +391,7 @@
         "metallic": 0.0,
         "normal_scale": 1.0,
         "roughness": 0.5,
+        "skip_screen_reflections": false,
         "texture_mapping": "Mesh",
         "uv_scale": [
           1.0,

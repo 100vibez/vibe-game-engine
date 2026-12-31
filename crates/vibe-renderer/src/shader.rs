@@ -73,6 +73,7 @@ pub(crate) fn gbuffer(deferred: bool, coats: bool, has_layers: bool) -> String {
     }
     [
         surface.into(),
+        shader_file!("octahedral.wgsl"),
         shader_file!("environment_brdf.wgsl"),
         shader_file!("coat_row.wgsl"),
         shader_file!("level_change.wgsl"),

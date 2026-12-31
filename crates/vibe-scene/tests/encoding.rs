@@ -197,6 +197,21 @@ fn req_scene_027_every_built_in_component_goes_through_the_encoding() {
     built_in("Material", &textured);
 }
 
+/// A material with every value that may be missing: a pack keeps it as bytes, not as text.
+fn full_material() -> Material {
+    let picture = || Some("textures/stone.png".to_owned());
+    Material {
+        base_color_texture: picture(),
+        metallic_roughness_texture: picture(),
+        normal_texture: picture(),
+        emissive_texture: picture(),
+        ao_texture: picture(),
+        alpha_cutoff: Some(0.5),
+        look: Some("stone".to_owned()),
+        ..Default::default()
+    }
+}
+
 /// REQ-RND-085, criterion 1: a material without the option repeats its textures. The choice comes
 /// back from the text and from the bytes of a pack, for a material with few values and with all.
 #[test]
@@ -205,17 +220,7 @@ fn req_rnd_085_the_choice_to_hide_repeats_is_kept_in_text_and_in_bytes() {
     let old = from_text::<Material>(&registry, "Material", &json!({}));
     assert_eq!(old["hide_repeats"], json!(false));
 
-    let picture = || Some("textures/stone.png".to_owned());
-    let full = Material {
-        base_color_texture: picture(),
-        metallic_roughness_texture: picture(),
-        normal_texture: picture(),
-        emissive_texture: picture(),
-        ao_texture: picture(),
-        alpha_cutoff: Some(0.5),
-        ..Default::default()
-    };
-    for material in [Material::default(), full] {
+    for material in [Material::default(), full_material()] {
         for hide_repeats in [false, true] {
             let material = written(&Material {
                 hide_repeats,
@@ -224,6 +229,29 @@ fn req_rnd_085_the_choice_to_hide_repeats_is_kept_in_text_and_in_bytes() {
             let encoded = through::<Material>(&registry, "Material", &material);
             let read = from_encoded::<Material>(&registry, "Material", &encoded.data);
             assert_eq!(read["hide_repeats"], json!(hide_repeats));
+            assert_eq!(read, material);
+        }
+    }
+}
+
+/// REQ-RND-175, criterion 6: a material without the choice has its reflections of the screen, and
+/// the choice comes back from the text and from the bytes of a pack.
+#[test]
+fn req_rnd_175_the_choice_is_kept_in_text_and_in_bytes() {
+    let registry = ComponentRegistry::with_builtins();
+    let old = from_text::<Material>(&registry, "Material", &json!({}));
+    assert_eq!(old["skip_screen_reflections"], json!(false));
+    for skip_screen_reflections in [false, true] {
+        for (material, is_bytes) in [(Material::default(), false), (full_material(), true)] {
+            let material = written(&Material {
+                skip_screen_reflections,
+                ..material
+            });
+            let encoded = through::<Material>(&registry, "Material", &material);
+            assert_eq!(is_binary(&encoded), is_bytes, "{encoded:?}");
+            let read = from_encoded::<Material>(&registry, "Material", &encoded.data);
+            let expected = json!(skip_screen_reflections);
+            assert_eq!(read["skip_screen_reflections"], expected);
             assert_eq!(read, material);
         }
     }

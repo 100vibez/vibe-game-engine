@@ -38,8 +38,7 @@ const FORMATS: [wgpu::TextureFormat; 2] = [HDR_FORMAT, wgpu::TextureFormat::Rgba
 struct GatherParams {
     /// The size of the whole picture, in pixels.
     screen_size: [f32; 2],
-    /// Which pixel of a block was traced. See [`super::SsrParams::traced_pixel`].
-    traced_pixel: [u32; 2],
+    _padding: [u32; 2],
     /// The four numbers of the inverse of the projection that turn a depth into a distance
     /// from the camera. See [`Brought::inverse_projection`].
     to_view: [f32; 4],
@@ -52,7 +51,7 @@ impl GatherParams {
         let (z, w) = (inverse.z_axis, inverse.w_axis);
         Self {
             screen_size: [brought.screen_size.0 as f32, brought.screen_size.1 as f32],
-            traced_pixel: brought.traced_pixel,
+            _padding: [0, 0],
             to_view: [z.z, w.z, z.w, w.w],
         }
     }
@@ -60,7 +59,7 @@ impl GatherParams {
 
 /// What the first size is made from.
 pub(crate) struct Brought<'a> {
-    /// Where each ray hit, from the search.
+    /// Where each ray hit, and which pixel of its block it left from, from the search.
     pub hit_uv: &'a TextureView,
     /// The confidence of each ray, from the search.
     pub mask: &'a TextureView,
@@ -74,8 +73,6 @@ pub(crate) struct Brought<'a> {
     pub scene: (&'a TextureView, &'a Sampler),
     /// The size of the whole picture, in pixels.
     pub screen_size: (u32, u32),
-    /// Which pixel of a block was traced.
-    pub traced_pixel: [u32; 2],
 }
 
 /// The picture of what the rays brought back, with its smaller sizes, and the passes that
