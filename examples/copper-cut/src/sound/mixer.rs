@@ -276,8 +276,7 @@ impl Mixer {
         // The windows keep more of it out than of what the wheels bring into the body.
         let bed = self.bed.as_mut().map_or([0.0; 2], Playing::next);
         let around = [0, 1].map(|side| fall[side] * beside + bed[side] * of(1.0, 0.25));
-        // The body carries a hit to the driver.
-        let (iron, through) = (iron * of(1.0, 0.8), of(0.8, 1.0));
+        let iron = iron * of(1.0, 0.8);
         // The two outlets are a little apart, and the rock is at the left.
         let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near;
         // The pools are at the right.
@@ -286,11 +285,10 @@ impl Mixer {
             straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far + water;
         let right = right + slide;
         let drives = self.drives.to(f32::from(u8::from(!read.paused)));
-        let (blow, under) = self.blows.next();
-        let [left, right] = [
-            left * under + blow[0] * through,
-            right * under + blow[1] * through,
-        ];
+        let (blow, hit) = self.blows.next(inside);
+        // The rest of the car steps back for a hit, and further where the engine is louder.
+        let under = 1.0 - of(0.7, 0.5) * hit;
+        let [left, right] = [left * under + blow[0], right * under + blow[1]];
         let mut frame = [left * drives + around[0], right * drives + around[1]];
         for (sample, still) in frame.iter_mut().zip(&mut self.still) {
             // The pulses push one way only. What does not move is not heard, and would take

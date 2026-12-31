@@ -44,6 +44,10 @@ const TONES: [(f32, f32, f32); 6] = [
 const PANELS: usize = 3;
 /// The level of the hardest hit.
 const LOUDEST: f32 = 1.9;
+/// How loud a hit is from behind the car, against the seat: the softest, and the hardest.
+/// The engine is louder there, and a soft hit needs more to stand out of it. A hard one does not,
+/// and more of it would only be cut off at the top, and its side with it.
+const BEHIND: (f32, f32) = (1.75, 1.0);
 /// The level of the tear.
 const TEAR: f32 = 2.6;
 
@@ -167,8 +171,8 @@ pub(super) struct Blows {
     blows: [Option<Blow>; 3],
     seen: u32,
     rate: f32,
-    /// The rest of the car steps back for a moment.
-    pub under: Glide,
+    /// How hard the car was hit, from 0 to 1. It dies away in a moment.
+    hit: Glide,
 }
 
 impl Blows {
@@ -178,7 +182,7 @@ impl Blows {
             blows: Default::default(),
             seen,
             rate,
-            under: Glide::new(1.0, 0.09, rate),
+            hit: Glide::new(0.0, 0.09, rate),
         }
     }
 
@@ -188,24 +192,27 @@ impl Blows {
             return;
         }
         let blow = Blow::new(speed, side, number, self.rate);
-        self.under.now = 1.0 - 0.5 * blow.loud / LOUDEST;
+        self.hit.now = blow.loud / LOUDEST;
         self.blows[number as usize % 3] = Some(blow);
     }
 
-    /// The next frame, and how much of the rest of the car is heard with it.
-    pub fn next(&mut self) -> ([f32; 2], f32) {
+    /// The next frame, and how hard the hit was that the rest of the car steps back for.
+    /// `inside` is 1 in the seat and 0 behind the car.
+    pub fn next(&mut self, inside: f32) -> ([f32; 2], f32) {
         let mut sides = [0.0; 2];
         for slot in &mut self.blows {
-            let side = slot.as_ref().map_or(0.0, |blow| blow.side);
+            let (side, hard) = (slot.as_ref()).map_or((0.0, 0.0), |x| (x.side, x.loud / LOUDEST));
+            let behind = BEHIND.0 + (BEHIND.1 - BEHIND.0) * hard;
+            let level = behind + (1.0 - behind) * inside;
             match slot.as_mut().and_then(Blow::next) {
                 Some(sample) => {
-                    sides[0] += sample * (0.8 - 0.2 * side);
-                    sides[1] += sample * (0.8 + 0.2 * side);
+                    sides[0] += sample * level * (0.8 - 0.2 * side);
+                    sides[1] += sample * level * (0.8 + 0.2 * side);
                 }
                 None => *slot = None,
             }
         }
-        (sides, self.under.to(1.0))
+        (sides, self.hit.to(0.0))
     }
 }
 
@@ -220,8 +227,19 @@ mod tests {
 
     /// The frames of 0.8 s with a hit at their start, and the same without one.
     fn sounds(rpm: f32, torque: f32, speed: f32, side: f32) -> [Vec<[f32; 2]>; 2] {
+        heard_from(false, (rpm, torque), speed, side)
+    }
+
+    /// The same from behind the car or from the seat.
+    fn heard_from(
+        inside: bool,
+        (rpm, torque): (f32, f32),
+        speed: f32,
+        side: f32,
+    ) -> [Vec<[f32; 2]>; 2] {
         [true, false].map(|is_hit| {
             let now = Now::default();
+            now.inside.store(inside, Ordering::Relaxed);
             now.rpm.set(rpm);
             now.torque.set(torque);
             let mut mixer = Mixer::new(&now, RATE);
@@ -262,11 +280,26 @@ mod tests {
     }
 
     #[test]
+    fn a_hit_is_as_loud_from_behind_as_from_the_seat_and_stands_out_there() {
+        for speed in [1.0, 1.9, 4.0, 8.0] {
+            let [behind, seat] = [false, true].map(|inside| {
+                heard_from(inside, (5750.0, 1.0), speed, 0.0)
+                    .map(|frames| level(&frames, (0.0, 0.1), &[0, 1]))
+            });
+            println!("{speed} m/s with and without: behind {behind:?}, seat {seat:?}");
+            assert!(behind[0] > seat[0], "{speed}");
+            assert!(speed < 1.9 || behind[0] > behind[1] + 3.0, "{speed}");
+        }
+    }
+
+    #[test]
     fn a_hit_is_at_its_side_and_soon_over_and_never_above_the_top() {
         for (side, near) in [(-1.0, 0), (1.0, 1)] {
             let [hit, without] = sounds(IDLE, 0.0, 6.0, side);
             let near_is = level(&hit, (0.0, 0.1), &[near]);
-            assert!(near_is > level(&hit, (0.0, 0.1), &[1 - near]) + 2.0);
+            let far_is = level(&hit, (0.0, 0.1), &[1 - near]);
+            println!("6 m/s at one side: {near_is} there, {far_is} at the other");
+            assert!(near_is > far_is + 2.0);
             let ends = (0.72, 0.8);
             assert!((level(&hit, ends, &[0, 1]) - level(&without, ends, &[0, 1])).abs() < 1.0);
         }
