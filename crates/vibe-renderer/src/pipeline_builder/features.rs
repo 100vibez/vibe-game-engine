@@ -87,6 +87,8 @@ pub struct FrameFeatures {
     reflections: Option<ScreenSpaceReflections>,
     /// The level water of the scene, if there is some, and whether its bed is seen.
     water_with_bed: Option<bool>,
+    /// Whether a wind makes its ripples.
+    water_has_wind: bool,
     has_looks: bool,
     /// Whether a material has a clear coat, from [`Self::draw_coats`] on.
     draws_coats: bool,
@@ -120,7 +122,9 @@ impl FrameFeatures {
     /// Changes how the graph draws level water. Returns whether to rebuild it.
     pub fn set_water(&mut self, water: Option<&crate::WaterBody>) -> bool {
         let new = water.map(|water| water.depth.is_some());
-        std::mem::replace(&mut self.water_with_bed, new) != new
+        let wind = water.is_some_and(|water| water.wind.is_some());
+        let had_wind = std::mem::replace(&mut self.water_has_wind, wind);
+        std::mem::replace(&mut self.water_with_bed, new) != new || had_wind != wind
     }
 
     /// Changes whether surfaces read looks (ADR-0218). Returns whether to rebuild the graph.

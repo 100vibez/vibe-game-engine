@@ -64,8 +64,10 @@ pub(crate) struct Contacts<'a> {
 
 impl NormalConstraints for Rule {
     fn project_local_normal_mut(&self, direction: &mut Vector) -> bool {
+        // Without the side the library drops the contact.
+        let has_the_side = self.has_the_side(*direction);
         *direction = self.turned(*direction);
-        true
+        has_the_side
     }
 }
 
@@ -104,15 +106,17 @@ impl Contacts<'_> {
         };
         let triangle = mesh.triangle(index);
         let face = triangle.normal()?;
-        // Every part of a triangle admits the normal of its face, from either side: most
-        // contacts of a body that lies or rolls on a mesh end here.
+        // Every part of a triangle admits the normal of its face, from either side where the
+        // mesh has two: most contacts of a body that lies or rolls on a mesh end here.
         if admitted::is_the_same(direction.dot(face).abs()) {
             return None;
         }
         let kept = mesh.pseudo_normals()?;
         let between = kept.edges_pseudo_normal.get(index as usize)?;
         let corners = [triangle.a, triangle.b, triangle.c];
-        let mut rule = Folds::of(corners, face, *between).at(point);
+        let two_sided = TriMeshFlags::FIX_INTERNAL_EDGES_TWO_SIDED;
+        let is_two_sided = mesh.flags().contains(two_sided);
+        let mut rule = Folds::of(corners, face, *between, is_two_sided).at(point);
         if let Some(corner) = rule.corner() {
             let number = mesh.indices().get(index as usize)?[corner];
             let around = kept.vertices_pseudo_normal.get(number as usize)?;

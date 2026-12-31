@@ -255,7 +255,7 @@ impl ObjectTable {
         let roughness = |object: &DrawObject| self.rows[object.row as usize].metallic_roughness[1];
         let roughest = pieces.clone().map(roughness).fold(0., f32::max);
         let bounds: Vec<_> = pieces.map(|object| object.bounds).collect();
-        MirroredPart::of(camera, water.water, roughest, &bounds, size)
+        MirroredPart::of(camera, (water.steepest(), roughest), &bounds, size)
     }
 
     /// Writes row numbers for the GPU, and returns the place of the first.

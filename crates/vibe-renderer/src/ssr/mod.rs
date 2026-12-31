@@ -25,6 +25,8 @@
 //! ```
 
 mod gathered;
+#[cfg(test)]
+mod mark_tests;
 mod mirror;
 mod pipeline;
 mod resolve;

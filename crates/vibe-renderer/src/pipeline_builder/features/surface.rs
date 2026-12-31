@@ -84,6 +84,7 @@ impl FrameFeatures {
             has_depth,
             copies_bed: has_depth && config.water_bed == WaterBed::FromPicture,
             hides_rays: config.ssr_settings().is_some(),
+            waves: self.water_has_wind.then_some(config.water_waves),
         })
     }
 
