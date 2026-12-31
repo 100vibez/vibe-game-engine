@@ -161,6 +161,8 @@ struct RayMarchResult {
     uv: vec2<f32>,
     depth: f32,
     confidence: f32,
+    // 1 hit, 2 crossed while hidden, 3 hidden to the end, 4 before the sky or in front at the end.
+    ended: f32,
 }
 
 /// Whether a depth of the picture is of something farther away than a ray was when it went
@@ -213,6 +215,7 @@ fn trace_ray(
     result.uv = vec2<f32>(0.0);
     result.depth = 0.0;
     result.confidence = 0.0;
+    result.ended = 4.0;
 
     let start_uv = ndc_to_uv(ray_start_ndc.xy);
     let end_uv = ndc_to_uv(ray_end_ndc.xy);
@@ -271,6 +274,7 @@ fn trace_ray(
             if gap < params.thickness && dot(load_normal_at(hit_uv), reflect_dir) < 0.0 {
                 result.hit = true;
                 result.uv = hit_uv;
+                result.ended = 1.0;
                 result.depth = hit_depth;
                 break;
             }
@@ -284,6 +288,7 @@ fn trace_ray(
             if dot(load_normal_at(uv), reflect_dir) < 0.0 {
                 result.hit = true;
                 result.uv = uv;
+                result.ended = 2.0;
                 result.depth = sample_depth(uv);
                 break;
             }
@@ -293,6 +298,9 @@ fn trace_ray(
         prev_behind = is_behind;
     }
 
+    if !result.hit && prev_behind {
+        result.ended = 3.0;
+    }
     // Calculate confidence
     if result.hit {
         result.confidence = calculate_edge_fade(result.uv);
@@ -399,6 +407,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // the roughness that it resolves for.
 
     // Store results
-    textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, 0.0));
+    textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, result.ended));
     textureStore(output_mask, pixel, vec4<f32>(result.confidence, 0.0, 0.0, 1.0));
 }

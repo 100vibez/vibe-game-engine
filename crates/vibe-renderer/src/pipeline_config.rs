@@ -391,7 +391,10 @@ impl RenderConfig {
         let Reflections::ScreenSpace(mut settings) = self.reflections else {
             return None;
         };
-        settings.debug_mode = self.debug.ssr_debug_mode;
+        settings.debug_mode = std::env::var("VIBE_LOOK_SSR_DEBUG")
+            .ok()
+            .and_then(|mode| mode.parse().ok())
+            .unwrap_or(self.debug.ssr_debug_mode);
         settings.jitter_enabled = self.smoothing == Smoothing::Temporal;
         Some(settings)
     }
