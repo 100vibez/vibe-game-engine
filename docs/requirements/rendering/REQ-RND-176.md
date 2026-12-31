@@ -40,4 +40,15 @@ A map that waits is not wrong. It is right for the place where it was drawn, its
 
 **Always on.** There is no setting for it: it takes nothing from the picture that a level could give back.
 
+**Measured** on an Apple M5 at 1920 × 1080, on 595 m of a drive through a wood and along rock walls, 1,347 frames, each the faster of two runs. The step is the difference of the time on the graphics card between two frames that follow each other.
+
+| | Frames with two or three maps | Worst frame on the card | Largest step | Mean |
+|---|---|---|---|---|
+| Four maps of 1536 pixels, before | 75 | 20.7 ms | 4.9 ms | 14.6 ms |
+| Four maps of 1536 pixels, now | 0 | 18.2 ms | 2.5 ms | 14.6 ms |
+| Two maps of 1024 pixels, before | 4 | 15.8 ms | 1.7 ms | 12.5 ms |
+| Two maps of 1024 pixels, now | 0 | 16.0 ms | 1.4 ms | 12.5 ms |
+
+With two maps the times are the same within what two runs differ by. In 57 of these frames that were compared with those from before, at most 0.07 % of the pixels differ by more than 8 of 255 steps: a shadow becomes sharp where the next finer map begins, and it does so a frame earlier or later than before.
+
 **What it does not do.** The mean time stays as it was, since every map is drawn as often as before. Objects that move are still drawn onto each map that has them, in every frame.
