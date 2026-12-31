@@ -49,6 +49,11 @@ impl Ring {
         }
     }
 
+    /// Moves the tone to another pitch while it rings.
+    pub fn tune(&mut self, pitch: f32, rate: f32) {
+        self.a = 2.0 * self.b.sqrt() * (TAU * pitch / rate).cos();
+    }
+
     /// The next sample, struck with `strike`.
     pub fn next(&mut self, strike: f32) -> f32 {
         let out = self.a * self.last[0] - self.b * self.last[1] + self.gain * strike;

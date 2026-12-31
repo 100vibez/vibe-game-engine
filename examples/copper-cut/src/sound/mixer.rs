@@ -8,9 +8,10 @@ use std::sync::Arc;
 use super::bed::{Bed, Playing};
 use super::iron::Hit;
 use super::motor::Cylinders;
-use super::parts::{decibels, Echo, Glide, Low, Noise, Ring};
+use super::parts::{decibels, Echo, Glide, Low, Noise};
 use super::rushes::{Falling, Sliding};
 use super::splash::Splash;
+use super::whistle::Whistle;
 
 /// The turns of the engine in a minute when nothing is asked of it.
 pub const IDLE: f32 = 950.0;
@@ -64,6 +65,9 @@ pub struct Now {
     pub rock_delay: Number,
     /// The ear is in the car.
     pub inside: AtomicBool,
+    /// Whether the drive is paused: the car is silent then, and what stands beside the road is
+    /// not.
+    pub paused: AtomicBool,
     /// The moments in which the front and the rear axle were on the iron, in microseconds
     /// of the time of the game. 0 before the first.
     pub hits: [AtomicU64; 2],
@@ -88,6 +92,7 @@ struct Read {
     fall: [f32; 3],
     rock: f32,
     rock_delay: f32,
+    paused: bool,
     inside: bool,
 }
 
@@ -119,8 +124,9 @@ pub struct Mixer {
     wash_floor: Low,
     wind: Glide,
     wind_tone: [Low; 2],
-    whistle: Ring,
+    whistle: Whistle,
     ducked: Glide,
+    drives: Glide,
     sliding: Sliding,
     falling: Falling,
     bed: Option<Playing>,
@@ -154,8 +160,10 @@ impl Mixer {
             wash_floor: Low::default(),
             wind: Glide::new(0.0, 0.1, rate),
             wind_tone: [Low::default(); 2],
-            whistle: Ring::new(1450.0, 0.06, 0.006, rate),
+            whistle: Whistle::new(rate),
             ducked: Glide::new(1.0, DUCKED.1 / 3.0, rate),
+            // Two thirds of the way into a pause, and out of it, in 60 ms.
+            drives: Glide::new(1.0, 0.06, rate),
             sliding: Sliding::new(rate),
             falling: Falling::new(rate),
             bed: None,
@@ -188,6 +196,7 @@ impl Mixer {
             ],
             rock: now.rock.get().clamp(0.0, 1.0),
             rock_delay: now.rock_delay.get().clamp(0.012, 0.085),
+            paused: now.paused.load(Ordering::Relaxed),
             inside: now.inside.load(Ordering::Relaxed),
         };
         let resets = now.resets.load(Ordering::Relaxed);
@@ -260,11 +269,12 @@ impl Mixer {
         // The two outlets are a little apart, and the rock is at the left.
         let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near;
         // The pools are at the right.
-        let left = left + water * 0.5 + slide + around[0];
+        let left = left + water * 0.5 + slide;
         let right =
             straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far + water;
-        let right = right + slide + around[1];
-        let mut frame = [left, right];
+        let right = right + slide;
+        let drives = self.drives.to(f32::from(u8::from(!read.paused)));
+        let mut frame = [left * drives + around[0], right * drives + around[1]];
         for (sample, still) in frame.iter_mut().zip(&mut self.still) {
             // The pulses push one way only. What does not move is not heard, and would take
             // room from what is.
@@ -340,7 +350,7 @@ impl Mixer {
     /// the pillar beside the driver whistles a little.
     fn wind(&mut self, speed: f32, inside: f32) -> [f32; 2] {
         let level = self.wind.to(((speed - 8.0) / 30.0).clamp(0.0, 1.0)) * WIND;
-        let whistle = self.whistle.next(self.noise.next()) * inside;
+        let whistle = self.whistle.next(speed, self.rate) * inside;
         let broad = 1.0 - 0.645 * inside;
         let mut sides = [0.0; 2];
         for (side, tone) in sides.iter_mut().zip(&mut self.wind_tone) {

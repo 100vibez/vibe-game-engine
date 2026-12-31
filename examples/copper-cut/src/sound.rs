@@ -22,6 +22,7 @@ pub mod pools;
 pub mod run;
 mod rushes;
 mod splash;
+mod whistle;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -35,6 +36,7 @@ use vibe_engine::prelude::*;
 
 use crate::car::MASS;
 use crate::chase::Chase;
+use crate::flow::Flow;
 use crate::game::{Car, Driven, EngineNow};
 use crate::road::{surface, Course};
 use crate::route::{self, Route};
@@ -141,7 +143,15 @@ impl Plugin for CarSoundPlugin {
         app.insert_resource(Heard::default());
         app.add_startup_system(start);
         app.add_system_in(Phase::FixedStep, follow.after(PhysicsSystems::Dim3));
+        app.add_system(hush);
     }
+}
+
+/// Silences the car while the drive is paused. No step runs then, so [`follow`] says nothing,
+/// and the sound would go on with the last that it heard of.
+fn hush(flow: Option<Res<Flow>>, heard: Res<Heard>) {
+    let is_paused = flow.is_some_and(|flow| flow.is_paused);
+    heard.now.paused.store(is_paused, Ordering::Relaxed);
 }
 
 /// The name of the sound. No file has it.

@@ -413,3 +413,38 @@ fn a_tyre_is_heard_sliding_when_its_grip_is_used_up_and_it_goes_aside() {
     println!("slide {under} under the engine");
     assert!((6.0..16.0).contains(&under), "{under}");
 }
+
+#[test]
+fn a_pause_silences_the_car_and_not_the_weir_and_goes_on_where_it_was() {
+    let now = at(6000.0, 1.0);
+    now.speed.set(25.0);
+    now.wet_load.set(1.0);
+    let mut mixer = Mixer::new(&now, RATE);
+    let drives = level(&render(&mut mixer, &now, 1.0));
+    now.paused.store(true, Ordering::Relaxed);
+    render(&mut mixer, &now, 1.0);
+    assert!(level(&render(&mut mixer, &now, 0.5)) < -80.0);
+    now.fall.set(1.0);
+    now.fall_away.set(20.0);
+    render(&mut mixer, &now, 1.0);
+    assert!(level(&render(&mut mixer, &now, 0.5)) > -40.0);
+    now.fall.set(0.0);
+    now.paused.store(false, Ordering::Relaxed);
+    render(&mut mixer, &now, 2.0);
+    let again = level(&render(&mut mixer, &now, 1.0));
+    assert!((again - drives).abs() < 1.0, "{drives} {again}");
+}
+
+#[test]
+fn the_flow_of_the_drive_tells_the_sound_of_a_pause() {
+    let mut app = App::new();
+    app.insert_resource(Heard::default());
+    app.insert_resource(Flow::default());
+    app.add_system(hush);
+    for is_paused in [true, false] {
+        app.world_mut().resource_mut::<Flow>().is_paused = is_paused;
+        app.update();
+        let now = &app.world().resource::<Heard>().now;
+        assert_eq!(now.paused.load(Ordering::Relaxed), is_paused);
+    }
+}
