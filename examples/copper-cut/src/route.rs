@@ -145,12 +145,12 @@ impl Route {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
 
     /// A route as a pack writes it: 60 m of road along -X that climbs 5% and rises 2% to
     /// its right, with stations from -10, and its start in the right lane at station 0.
-    pub(crate) fn made_up() -> String {
+    fn made_up() -> String {
         let points: Vec<Value> = (-10..=50)
             .map(|station| {
                 let along = f64::from(station);

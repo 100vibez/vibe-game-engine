@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 
 use vibe_engine::physics::VehicleState;
 
-use super::{car_wet_load, wheels_on, Heard, Mixer, Said};
+use super::{car_slide, car_wet_load, wheels_on, Heard, Mixer, Said};
 use crate::autopilot::LANE;
 use crate::car::WHEELBASE;
 use crate::driving::Controls;
@@ -121,6 +121,8 @@ fn said(sim: &Sim, controls: Controls, inside: bool) -> Said {
         right,
         half: course.road.width_at(place) / 2.0,
         wet_load: state.map_or(0.0, car_wet_load),
+        slide: state.map_or(0.0, car_slide),
+        ear: sim.transform(),
         wheels: state.map_or([None; 4], |state| wheels_on(course, state, place)),
         inside,
     }

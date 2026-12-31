@@ -5,17 +5,20 @@
 //! slate at the left gives it back, and the tyres on the wet road.
 //!
 //! The grate, the slate and the pools stand on the first road. The route of a pack has none
-//! of them, so there the car is heard without them: see [`Beside`].
+//! of them, so there the car is heard without them. What a route has instead, a weir, stands
+//! in a file of its pack: see [`Beside`].
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
+mod beside;
 mod iron;
 mod mixer;
 mod motor;
 mod parts;
 pub mod pools;
 pub mod run;
+mod rushes;
 mod splash;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,8 +35,9 @@ use crate::car::MASS;
 use crate::chase::Chase;
 use crate::game::{Car, Driven, EngineNow};
 use crate::road::{surface, Course};
-use crate::route::Route;
+use crate::route::{self, Route};
 
+pub use beside::{Beside, Fall};
 pub use mixer::{Mixer, Now, HIT_DELAY, IDLE};
 
 /// The station of the iron grate, in metres.
@@ -108,24 +112,6 @@ pub fn crossing(from: f64, to: f64) -> Option<f64> {
     is_over.then(|| before / (before - after))
 }
 
-/// What stands on a road and beside it that is heard as the car goes by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Beside {
-    /// The iron grate, the slate and the pools of the first road, at its stations.
-    #[default]
-    FirstRoad,
-    /// Nothing. The stations of a route are its own, and none of the three is there.
-    Nothing,
-}
-
-impl Beside {
-    /// What stands beside the road of a game: that of the first drive, or a route.
-    #[must_use]
-    pub fn of(route: Option<&Route>) -> Self {
-        route.map_or(Self::FirstRoad, |_| Self::Nothing)
-    }
-}
-
 /// What the sound of the car is told, and what is kept from step to step.
 #[derive(Debug, Default)]
 pub struct Heard {
@@ -168,7 +154,9 @@ fn start(
     mut sounds: ResMut<Assets<Sound>>,
     mut commands: Commands,
 ) {
-    heard.beside = Beside::of(route.as_deref());
+    if let (Some(_), Some(folder)) = (route, route::folder()) {
+        heard.beside = Beside::of_pack(&folder);
+    }
     let handle = holds.hold::<Sound>(&mut names, NAME);
     sounds.insert_with_id(handle.id(), car(heard.now.clone()));
     commands.spawn((
@@ -181,9 +169,10 @@ fn start(
 fn follow(
     (time, course, chase): (Res<FixedTime>, Res<Course>, Res<Chase>),
     (engine, driven): (Res<EngineNow>, Res<Driven>),
-    cars: Query<&VehicleState, With<Car>>,
+    cars: Query<(&VehicleState, &Transform), With<Car>>,
     mut heard: ResMut<Heard>,
 ) {
+    let car = cars.iter().next();
     heard.tell(&Said {
         step: time.step().as_secs_f64(),
         engine: *engine,
@@ -192,8 +181,10 @@ fn follow(
         axles: driven.axles,
         right: driven.right,
         half: course.road.width_at(course.at(driven.station)) / 2.0,
-        wet_load: cars.iter().next().map_or(0.0, car_wet_load),
-        wheels: cars.iter().next().map_or([None; 4], |state| {
+        wet_load: car.map_or(0.0, |(state, _)| car_wet_load(state)),
+        slide: car.map_or(0.0, |(state, _)| car_slide(state)),
+        ear: car.map_or(Transform::IDENTITY, |(_, stands)| *stands),
+        wheels: car.map_or([None; 4], |(state, _)| {
             wheels_on(&course, state, course.at(driven.station))
         }),
         inside: chase.from_the_seat(),
@@ -216,6 +207,10 @@ struct Said {
     half: f64,
     /// How much of its weight the car puts on the wet road.
     wet_load: f32,
+    /// How much its tyres slide on the road, from 0 to 1.
+    slide: f32,
+    /// Where the car is in the world, and how it is turned.
+    ear: Transform,
     /// Its wheels, of those that stand on the road.
     wheels: [Option<Rolls>; 4],
     /// The ear is in the car.
@@ -244,7 +239,14 @@ impl Heard {
         now.inside.store(said.inside, Ordering::Relaxed);
         now.speed.set(said.speed);
         now.wet_load.set(said.wet_load);
-        let is_first_road = self.beside == Beside::FirstRoad;
+        now.slide.set(said.slide);
+        let fall = self
+            .beside
+            .fall(said.ear.position, said.ear.rotation * Vec3::X);
+        now.fall.set(fall.level);
+        now.fall_away.set(fall.away);
+        now.fall_side.set(fall.side);
+        let is_first_road = matches!(self.beside, Beside::FirstRoad);
         let slate = if is_first_road {
             slate_at(said.station)
         } else {
@@ -326,6 +328,25 @@ fn car_wet_load(state: &VehicleState) -> f32 {
     let on_the_road = (state.wheels.iter())
         .filter(|wheel| wheel.ground.is_some() && wheel.surface.0 == surface::ASPHALT);
     on_the_road.map(|wheel| wheel.load).sum::<f32>() / (MASS * EARTH)
+}
+
+/// The part of the grip from which on a tyre begins to be heard sliding. At 1 it slides.
+const LETS_GO: f32 = 0.94;
+/// A tyre that goes this fast to its side slides as loud as it can, in m/s.
+const FULL_SLIDE: f32 = 4.0;
+
+/// How much the tyres slide on the road, from 0 to 1: that of the wheel that slides most.
+fn car_slide(state: &VehicleState) -> f32 {
+    let slides = state.wheels.iter().map(|wheel| {
+        if wheel.ground.is_none() || wheel.surface.0 != surface::ASPHALT {
+            return 0.0;
+        }
+        let gives = ((wheel.grip_used - LETS_GO) / (1.0 - LETS_GO)).clamp(0.0, 1.0);
+        let aside = (wheel.speed * wheel.slip.tan()).abs().min(FULL_SLIDE) / FULL_SLIDE;
+        let load = (wheel.load / (MASS * EARTH / 4.0)).clamp(0.0, 1.0);
+        gives * aside * load
+    });
+    slides.fold(0.0, f32::max)
 }
 
 /// The sound of the car for an output, which follows `now`.

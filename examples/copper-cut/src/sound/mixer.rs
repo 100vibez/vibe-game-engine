@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use super::iron::Hit;
 use super::motor::Cylinders;
 use super::parts::{decibels, Echo, Glide, Low, Noise, Ring};
+use super::rushes::{Falling, Sliding};
 use super::splash::Splash;
 
 /// The turns of the engine in a minute when nothing is asked of it.
@@ -48,6 +49,13 @@ pub struct Now {
     pub speed: Number,
     /// How much of its weight the car puts on the wet road, 1 when it stands.
     pub wet_load: Number,
+    /// How much the tyres slide on it, from 0 to 1.
+    pub slide: Number,
+    /// The water that falls beside the road: how loud, how many metres away, and from -1 at
+    /// the left to 1 at the right.
+    pub fall: Number,
+    pub fall_away: Number,
+    pub fall_side: Number,
     /// How much of the engine the rock at the left gives back, from 0 to 1.
     pub rock: Number,
     /// The seconds that the sound needs to the rock and back.
@@ -73,6 +81,9 @@ struct Read {
     cut: bool,
     speed: f32,
     wet_load: f32,
+    slide: f32,
+    /// How loud, how far and at which side.
+    fall: [f32; 3],
     rock: f32,
     rock_delay: f32,
     inside: bool,
@@ -108,6 +119,8 @@ pub struct Mixer {
     wind_tone: [Low; 2],
     whistle: Ring,
     ducked: Glide,
+    sliding: Sliding,
+    falling: Falling,
     inside: Glide,
     still: [Low; 2],
 }
@@ -140,6 +153,8 @@ impl Mixer {
             wind_tone: [Low::default(); 2],
             whistle: Ring::new(1450.0, 0.06, 0.006, rate),
             ducked: Glide::new(1.0, DUCKED.1 / 3.0, rate),
+            sliding: Sliding::new(rate),
+            falling: Falling::new(rate),
             // From one ear to the other in 80 ms.
             inside: Glide::new(0.0, 0.08 / 3.0, rate),
             still: [Low::default(); 2],
@@ -154,6 +169,12 @@ impl Mixer {
             cut: now.cut.load(Ordering::Relaxed),
             speed: now.speed.get().abs(),
             wet_load: now.wet_load.get().clamp(0.0, 1.5),
+            slide: now.slide.get().clamp(0.0, 1.0),
+            fall: [
+                now.fall.get().clamp(0.0, 2.0),
+                now.fall_away.get().max(0.0),
+                now.fall_side.get().clamp(-1.0, 1.0),
+            ],
             rock: now.rock.get().clamp(0.0, 1.0),
             rock_delay: now.rock_delay.get().clamp(0.012, 0.085),
             inside: now.inside.load(Ordering::Relaxed),
@@ -218,13 +239,17 @@ impl Mixer {
         let beside = of(1.0, 0.355);
         let [near, far] = [0, 1].map(|side| tyres[side] * beside + wind[side]);
         let water = self.water() * beside;
+        let slide = self.sliding.next(read.slide, self.rate) * beside;
+        let [loud, away, side] = read.fall;
+        let fall = self.falling.next(loud, away, side, self.rate);
         let iron = iron * of(1.0, 0.8);
         // The two outlets are a little apart, and the rock is at the left.
         let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near;
         // The pools are at the right.
-        let left = left + water * 0.5;
+        let left = left + water * 0.5 + slide + fall[0] * beside;
         let right =
             straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far + water;
+        let right = right + slide + fall[1] * beside;
         let mut frame = [left, right];
         for (sample, still) in frame.iter_mut().zip(&mut self.still) {
             // The pulses push one way only. What does not move is not heard, and would take

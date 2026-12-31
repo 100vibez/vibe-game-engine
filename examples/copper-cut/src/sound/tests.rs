@@ -281,6 +281,8 @@ fn past(station: f64) -> [Said; 2] {
             right: 1.65,
             half: 3.3,
             wet_load: 1.0,
+            slide: 0.0,
+            ear: Transform::IDENTITY,
             wheels: [Some(rolls); 4],
             inside: false,
         }
@@ -308,7 +310,102 @@ fn a_route_is_driven_without_the_grate_the_slate_and_the_pools_of_the_first_road
         };
         (is_told(&heard.now.hits), rock, is_told(&heard.now.pools))
     };
-    assert_eq!(heard(Beside::of(None)), (true, 1.0, true));
-    let route = crate::route::parse(&crate::route::tests::made_up()).expect("a route");
-    assert_eq!(heard(Beside::of(Some(&route))), (false, 0.0, false));
+    assert_eq!(heard(Beside::FirstRoad), (true, 1.0, true));
+    // A pack without the file of its sounds.
+    let pack = Beside::of_pack(std::path::Path::new("no such pack"));
+    assert_eq!(heard(pack), (false, 0.0, false));
+}
+
+#[test]
+fn a_fall_of_the_pack_is_louder_and_brighter_the_nearer_it_is_and_comes_from_its_side() {
+    let text = r#"{"version": 1, "falls": [{"at": [0.0, 0.0, -100.0], "level": 1.0}]}"#;
+    let beside = Beside::Route(beside::falls(text).expect("one fall"));
+    // The level of each side at a place, with the nose of the car along -Z, and how much of
+    // it is hiss: what is left when neighbours are taken from one another.
+    let at = |place: Vec3| {
+        let (quiet, now) = (at(950.0, 0.0), at(950.0, 0.0));
+        let fall = beside.fall(place, Vec3::X);
+        now.fall.set(fall.level);
+        now.fall_away.set(fall.away);
+        now.fall_side.set(fall.side);
+        let (with, without) = (settled(&now, 2.0), settled(&quiet, 2.0));
+        let apart = with.iter().zip(&without);
+        let apart: Vec<[f32; 2]> = apart.map(|(a, b)| [a[0] - b[0], a[1] - b[1]]).collect();
+        let side = |side: usize| level(&apart.iter().map(|f| [f[side]; 2]).collect::<Vec<_>>());
+        let steps = apart
+            .windows(2)
+            .map(|w| [w[1][0] - w[0][0], w[1][1] - w[0][1]]);
+        (
+            side(0),
+            side(1),
+            level(&steps.collect::<Vec<_>>()) - level(&apart),
+        )
+    };
+    let (near, middle, far) = (
+        at(Vec3::new(0.0, 0.0, -53.0)),
+        at(Vec3::new(0.0, 0.0, 50.0)),
+        at(Vec3::new(0.0, 0.0, 250.0)),
+    );
+    println!("fall {near:?} {middle:?} {far:?}");
+    assert!(near.0 > middle.0 + 6.0 && near.2 > middle.2 + 3.0);
+    assert!(far.0 < -90.0, "{far:?}");
+    // The engine at idle is louder than the fall at the end of the drive.
+    let idle = level(&settled(&self::at(950.0, 0.0), 1.0));
+    assert!((3.0..16.0).contains(&(idle - near.0)), "{idle} {near:?}");
+    // The fall is at the left of a car that is to the right of it.
+    let aside = at(Vec3::new(40.0, 0.0, -100.0));
+    assert!(aside.0 > aside.1 + 3.0, "{aside:?}");
+}
+
+#[test]
+fn a_file_of_sounds_with_a_fault_names_no_fall() {
+    for text in [
+        "",
+        r#"{"version": 2, "falls": []}"#,
+        r#"{"version": 1}"#,
+        r#"{"version": 1, "falls": [{"at": [0, 0], "level": 1}]}"#,
+        r#"{"version": 1, "falls": [{"at": [0, 0, 0], "level": 9}]}"#,
+    ] {
+        assert!(beside::falls(text).is_err(), "{text}");
+    }
+    assert_eq!(beside::falls(r#"{"version": 1, "falls": []}"#), Ok(vec![]));
+}
+
+#[test]
+fn a_tyre_is_heard_sliding_when_its_grip_is_used_up_and_it_goes_aside() {
+    use vibe_engine::physics::{SurfaceKind, WheelState};
+    let mut world = World::new();
+    let ground = Some(world.spawn(()));
+    let slide = |grip_used: f32, slip: f32, kind: u8| {
+        let wheel = WheelState {
+            ground,
+            surface: SurfaceKind(kind),
+            load: MASS * EARTH / 4.0,
+            speed: 20.0,
+            grip_used,
+            slip,
+            ..Default::default()
+        };
+        car_slide(&VehicleState {
+            wheels: vec![wheel],
+        })
+    };
+    assert_eq!(slide(0.9, 0.1, surface::ASPHALT), 0.0);
+    assert!((0.4..0.6).contains(&slide(1.0, 0.1, surface::ASPHALT)));
+    assert_eq!(slide(1.0, 0.0, surface::ASPHALT), 0.0);
+    assert_eq!(slide(1.0, 0.1, surface::GRAVEL), 0.0);
+    // It is heard over the tyres that roll, and under the engine that pulls.
+    let heard = |slide: f32| {
+        let now = at(5750.0, 1.0);
+        now.speed.set(20.0);
+        now.wet_load.set(1.0);
+        now.slide.set(slide);
+        settled(&now, 1.0)
+    };
+    let (with, without) = (heard(1.0), heard(0.0));
+    let apart = with.iter().zip(&without);
+    let apart: Vec<[f32; 2]> = apart.map(|(a, b)| [a[0] - b[0], a[1] - b[1]]).collect();
+    let under = level(&without) - level(&apart);
+    println!("slide {under} under the engine");
+    assert!((6.0..16.0).contains(&under), "{under}");
 }
