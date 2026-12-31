@@ -109,6 +109,8 @@ impl Asked {
 
 #[cfg(test)]
 mod tests {
+    use vibe_engine::input::{GamepadAxis, GamepadChange};
+
     use super::*;
 
     const KEYS: Controls = Controls {
@@ -144,6 +146,21 @@ mod tests {
         let half = steer(-0.5) / steer(-1.0);
         assert!((0.30..0.36).contains(&half), "half of the way gives {half}");
         assert!(steer(-0.2) < steer(-0.3), "more way, more steering");
+    }
+
+    /// A stick that is held over when the game opens reads 0 until it moves (REQ-INPUT-021), so
+    /// 0 is no wish to go straight on.
+    #[test]
+    fn a_stick_that_has_said_nothing_yet_takes_no_steering_from_the_keys() {
+        let mut pads = Gamepads::default();
+        pads.process(0, GamepadChange::Connected);
+        let asked = Asked::of(&pads);
+        assert!(asked.is_there && !asked.drives());
+        assert_eq!(asked.with(KEYS, 30.0), KEYS);
+
+        let (axis, value) = (GamepadAxis::LeftStickX, 0.6);
+        pads.process(0, GamepadChange::Axis { axis, value });
+        assert!(Asked::of(&pads).with(KEYS, 30.0).steer < 0.0, "it moved");
     }
 
     #[test]
