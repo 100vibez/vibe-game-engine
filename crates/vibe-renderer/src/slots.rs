@@ -192,6 +192,9 @@ pub enum WaterReflection {
     /// A view of the scene of its own, from below the surface.
     #[default]
     MirroredView,
+    /// The same with less in it: things in coarser levels of detail (REQ-RND-155), and no small
+    /// things that send out no light.
+    CoarseMirroredView,
     /// The sky and the reflection probes, as every other surface does, without drawing the scene
     /// again.
     SkyAndProbes,
