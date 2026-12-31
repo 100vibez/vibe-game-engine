@@ -12,6 +12,7 @@ mod files;
 mod glass;
 mod glow;
 mod thin;
+mod tint;
 
 use files::folder;
 pub(crate) use files::{two_squares, write_file, write_glb, write_gltf, write_image};

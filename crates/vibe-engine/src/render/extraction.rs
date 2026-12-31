@@ -15,7 +15,7 @@ use vibe_core::ecs::{Active, DetectChanges, Entity, Mut, Ref, With, World};
 use vibe_core::Transform;
 use vibe_renderer::{
     fog::FogSettings, Camera, Lighting, Material, Mesh, MeshShadow, MeshSource, SceneBloom,
-    SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing, Skybox,
+    SceneBouncedLight, SceneFilm, SceneGrade, SceneSmoothing, Skybox, Tint,
 };
 
 use super::asset_paths::{self, TextureIds};
@@ -74,6 +74,8 @@ pub(crate) struct RenderableEntity {
     pub model: Option<AssetId>,
     /// Whether the scene lets it be seen and cast a shadow (REQ-RND-157).
     pub shadow: MeshShadow,
+    /// What its colours are multiplied by: white without a `Tint` (REQ-RND-172).
+    pub tint: Vec3,
     /// What it has to do with the level water of the scene.
     pub water: InWater,
 }
@@ -216,14 +218,13 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     let mut named = std::mem::take(&mut cache.named);
     let entities = with_names(world, |world, names| {
         let mut assets = (&root, names, &mut named);
-        let mut query =
-            world.query_filtered::<(Entity, Ref<Mesh>, Option<Ref<Material>>), (With<Transform>, Active)>();
+        let mut query = world.query_filtered::<DrawnParts, (With<Transform>, Active)>();
         let places = DrawnPlaces::of(world);
-        let drawn = query.iter(world).filter(|(_, mesh, material)| {
+        let drawn = query.iter(world).filter(|(_, mesh, material, _)| {
             material.is_some() || matches!(mesh.source, MeshSource::Asset(_))
         });
         drawn
-            .map(|(entity, mesh, material)| {
+            .map(|(entity, mesh, material, tint)| {
                 let known = cache
                     .entities
                     .entry(entity)
@@ -244,6 +245,7 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
                     mesh: Arc::clone(&known.mesh.1),
                     model: known.mesh.2,
                     shadow: mesh.shadow,
+                    tint: tint.map_or(Vec3::ONE, Tint::factor),
                     water: InWater::No,
                 }
             })
@@ -258,6 +260,14 @@ pub(crate) fn collect_renderable_entities(world: &mut World) -> Vec<RenderableEn
     world.insert_resource(cache);
     entities
 }
+
+/// What is read of each entity that is drawn.
+type DrawnParts = (
+    Entity,
+    Ref<'static, Mesh>,
+    Option<Ref<'static, Material>>,
+    Option<&'static Tint>,
+);
 
 /// The asset root and the table of names, which the copies of a component are made with, and
 /// the list that takes the assets that the new copies name.
