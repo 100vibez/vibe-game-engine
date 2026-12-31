@@ -448,3 +448,36 @@ fn the_flow_of_the_drive_tells_the_sound_of_a_pause() {
         assert_eq!(now.paused.load(Ordering::Relaxed), is_paused);
     }
 }
+
+#[test]
+fn the_car_goes_with_the_picture_when_it_is_put_back_and_comes_back_as_it_was() {
+    let now = at(6000.0, 1.0);
+    let mut mixer = Mixer::new(&now, RATE);
+    let drives = level(&render(&mut mixer, &now, 1.0));
+    now.dark.set(1.0);
+    // A hit that comes with it is not heard either.
+    now.hit_speed.set(8.0);
+    now.met.fetch_add(1, Ordering::Release);
+    render(&mut mixer, &now, 0.4);
+    assert!(level(&render(&mut mixer, &now, 0.1)) < drives - 40.0);
+    now.dark.set(0.0);
+    render(&mut mixer, &now, 2.0);
+    let again = level(&render(&mut mixer, &now, 1.0));
+    assert!((again - drives).abs() < 1.0, "{drives} {again}");
+}
+
+#[test]
+fn the_blink_of_the_picture_tells_the_sound_how_dark_it_is() {
+    let mut app = App::new();
+    app.insert_resource(Heard::default());
+    app.insert_resource(Dip::default());
+    app.add_system(hush);
+    let mut blinks = |asked: bool| {
+        app.world_mut().resource_mut::<Dip>().step(asked, 0.02);
+        app.update();
+        app.world().resource::<Heard>().now.dark.get()
+    };
+    assert_eq!(blinks(false), 0.0);
+    assert!(blinks(true) > 0.0);
+    assert_eq!(blinks(false), 1.0);
+}

@@ -25,6 +25,8 @@ use copper_cut::autopilot::pace_to;
 use copper_cut::car;
 use copper_cut::chase::{self, Chase, Seen, Shot};
 use copper_cut::driving::Controls;
+use copper_cut::flow::dip;
+use copper_cut::look;
 use copper_cut::route::Route;
 use copper_cut::scenery::{self, CarPose};
 use copper_cut::shown::STEERING_WHEEL;
@@ -57,6 +59,8 @@ pub(super) struct Frame {
     pub shots: Vec<Shot>,
     /// What stands on the screen.
     pub texts: Vec<TextOnScreen>,
+    /// The stops by which the picture is darker while the car is put back.
+    pub dark: f32,
 }
 
 /// Who drives a film.
@@ -142,6 +146,7 @@ fn frames(
                 .map(|camera| camera.shot(&seen, (&route.course, solid), FRAME))
                 .collect(),
             texts: Vec::new(),
+            dark: 0.0,
         });
     };
     match swing {
@@ -225,6 +230,8 @@ fn put(renderer: &mut HeadlessRenderer, car: Entity, frame: &Frame, view: usize)
     for mut camera in world.query::<&mut Camera>().iter_mut(world) {
         *camera = chase::lens(shot.view, shot.of == View::Seat);
     }
+    look::expose(world, shot.of == View::Seat);
+    dip::darken(world, frame.dark);
     renderer.move_camera(shot.place, shot.turned);
 }
 

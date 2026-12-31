@@ -9,6 +9,7 @@ use std::path::Path;
 
 use copper_cut::chase::{Chase, Seen};
 use copper_cut::flow::clock;
+use copper_cut::flow::dip::Dip;
 use copper_cut::keyed::Keyed;
 use copper_cut::route::Route;
 use copper_cut::scenery::CarPose;
@@ -105,6 +106,7 @@ fn seen(game: &mut Keyed, route: &Route, cameras: &mut [Chase], before: Option<V
         },
         shots,
         texts: texts.cloned().collect(),
+        dark: game.app.world().resource::<Dip>().stops(),
     }
 }
 

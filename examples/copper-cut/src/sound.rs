@@ -38,6 +38,7 @@ use vibe_engine::prelude::*;
 
 use crate::car::MASS;
 use crate::chase::Chase;
+use crate::flow::dip::{self, Dip};
 use crate::flow::Flow;
 use crate::game::{read_car, Car, Driven, EngineNow};
 use crate::road::{surface, Course};
@@ -156,14 +157,15 @@ fn listens(app: &mut App) {
     // After the game has read what the car did in this step, not in the one before.
     app.add_system_in(Phase::FixedStep, follow.after(read_car));
     app.add_system_in(Phase::FixedStep, wall::meet.after(follow));
-    app.add_system(hush);
+    app.add_system(hush.after(dip::step));
 }
 
-/// Silences the car while the drive is paused. No step runs then, so [`follow`] says nothing,
+/// Dips the car with the picture when it is put back, and silences it while the drive is paused. No step runs then, so [`follow`] says nothing,
 /// and the sound would go on with the last that it heard of.
-fn hush(flow: Option<Res<Flow>>, heard: Res<Heard>) {
+fn hush(flow: Option<Res<Flow>>, dip: Option<Res<Dip>>, heard: Res<Heard>) {
     let is_paused = flow.is_some_and(|flow| flow.is_paused);
     heard.now.paused.store(is_paused, Ordering::Relaxed);
+    heard.now.dark.set(dip.map_or(0.0, |dip| 1.0 - dip.light()));
 }
 
 /// The name of the sound. No file has it.

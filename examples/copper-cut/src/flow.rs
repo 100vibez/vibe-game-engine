@@ -20,6 +20,7 @@ use crate::game::{Driven, Keys};
 use crate::road::FIRST_DRIVE;
 use crate::screen::Block;
 
+pub mod dip;
 mod written;
 pub use written::Line;
 
@@ -223,6 +224,8 @@ pub fn set_up(app: &mut App, end: Option<f64>) {
     // It changes what the keys ask for, and the car is put where they say in the next frame.
     app.add_system(run.after(crate::game::read_keys));
     app.add_system(written::fit);
+    app.insert_resource(dip::Dip::default());
+    app.add_system(dip::step.after(run).after(crate::look::expose_view));
 }
 
 /// What stands in the middle: the large line, and the two under it.

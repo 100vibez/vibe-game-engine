@@ -69,6 +69,8 @@ pub struct Now {
     /// Whether the drive is paused: the car is silent then, and what stands beside the road is
     /// not.
     pub paused: AtomicBool,
+    /// How far the sound of the car has gone while it is put back on the road, from 0 to 1.
+    pub dark: Number,
     /// The moments in which the front and the rear axle were on the iron, in microseconds
     /// of the time of the game. 0 before the first.
     pub hits: [AtomicU64; 2],
@@ -99,6 +101,7 @@ struct Read {
     rock: f32,
     rock_delay: f32,
     paused: bool,
+    dark: f32,
     inside: bool,
 }
 
@@ -205,6 +208,7 @@ impl Mixer {
             rock: now.rock.get().clamp(0.0, 1.0),
             rock_delay: now.rock_delay.get().clamp(0.012, 0.085),
             paused: now.paused.load(Ordering::Relaxed),
+            dark: now.dark.get().clamp(0.0, 1.0),
             inside: now.inside.load(Ordering::Relaxed),
         };
         let met = now.met.load(Ordering::Acquire);
@@ -284,7 +288,9 @@ impl Mixer {
         let right =
             straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far + water;
         let right = right + slide;
-        let drives = self.drives.to(f32::from(u8::from(!read.paused)));
+        let drives = self
+            .drives
+            .to(if read.paused { 0.0 } else { 1.0 - read.dark });
         let (blow, hit) = self.blows.next(inside);
         // The rest of the car steps back for a hit, and further where the engine is louder.
         let under = 1.0 - of(0.7, 0.5) * hit;
