@@ -23,6 +23,7 @@ pub mod pools;
 pub mod run;
 mod rushes;
 mod splash;
+pub mod wall;
 mod whistle;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -133,6 +134,9 @@ pub struct Heard {
     wheels: [Option<f64>; 4],
     /// The seconds at which each axle was last in water.
     wet: [f64; 2],
+    /// The seconds at which the car last touched something, and how hard the last hit was that
+    /// was heard, in m/s.
+    last_hit: (f64, f32),
 }
 resource!(Heard);
 
@@ -150,6 +154,7 @@ impl Plugin for CarSoundPlugin {
 /// Lets [`Heard`] hear what the car of a game does.
 fn listens(app: &mut App) {
     app.add_system_in(Phase::FixedStep, follow.after(PhysicsSystems::Dim3));
+    app.add_system_in(Phase::FixedStep, wall::meet.after(PhysicsSystems::Dim3));
     app.add_system(hush);
 }
 

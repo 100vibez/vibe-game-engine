@@ -17,6 +17,7 @@ use crate::driving::{is_backwards, Controls, Driver, KeySteering};
 use crate::gearbox::Gear;
 use crate::road::Course;
 use crate::route::{self, Route};
+use crate::sound::wall;
 use crate::views;
 use crate::{boom, car, chase, collision, drawn, film, flow, pace, pointer, road, screen, shown};
 
@@ -281,7 +282,7 @@ fn place_car(
         Name::new("Car"),
         put(route.get(), None),
         RigidBodyType::Dynamic,
-        car::shell(),
+        wall::heard(car::shell()),
         car::mass(),
         car::tune(),
         VehicleDrive::default(),

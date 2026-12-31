@@ -175,6 +175,10 @@ cylinders from the same turns as the dial, the iron grate under each axle at 118
 return of the engine from the slate at the left, the tyres on the wet road, the wind, and a
 slap of water when a wheel goes into one of the pools at the right edge, from 24 m to 55 m.
 Tyres that have used up their grip and go aside are heard scrubbing on the wet asphalt.
+A car that hits a wall, a rail or a tree is heard too, at the side of the hit: from 0.25 m/s of
+speed that it takes, and louder up to 8 m/s. A car that scrapes along a wall is heard when it
+comes against it, not while it scrapes. The physics tells of the hits, and they change nothing
+in the drive.
 
 The grate, the slate and the pools belong to the first road. On the route of a pack they are
 not heard. A pack says in an optional `sound.json` where water falls beside its route:

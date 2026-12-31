@@ -11,6 +11,7 @@ use super::motor::Cylinders;
 use super::parts::{decibels, Echo, Glide, Low, Noise};
 use super::rushes::{Falling, Sliding};
 use super::splash::Splash;
+use super::wall::Blows;
 use super::whistle::Whistle;
 
 /// The turns of the engine in a minute when nothing is asked of it.
@@ -75,6 +76,11 @@ pub struct Now {
     /// is: 1 for a wheel with its rest load at 16 m/s.
     pub pools: [AtomicU64; 2],
     pub slaps: [Number; 2],
+    /// How often the body of the car hit something, how much speed the last hit took, in m/s,
+    /// and from -1 at the left to 1 at the right where it was.
+    pub met: AtomicU32,
+    pub hit_speed: Number,
+    pub hit_side: Number,
     /// Raised by one when the car is put back: hits that are still to come are forgotten.
     pub resets: AtomicU32,
 }
@@ -111,6 +117,7 @@ pub struct Mixer {
     splashes: [Option<Splash>; 6],
     seen_pools: [u64; 2],
     splashed: usize,
+    blows: Blows,
     resets: u32,
     /// Which frame the start of the game's time is, as the first of two hits set it.
     began: Option<f64>,
@@ -148,6 +155,7 @@ impl Mixer {
             splashes: Default::default(),
             seen_pools: [0, 1].map(|axle: usize| now.pools[axle].load(Ordering::Relaxed)),
             splashed: 0,
+            blows: Blows::new(now.met.load(Ordering::Acquire), rate),
             resets: now.resets.load(Ordering::Relaxed),
             began: None,
             echo: Echo::new(0.1, rate),
@@ -199,6 +207,9 @@ impl Mixer {
             paused: now.paused.load(Ordering::Relaxed),
             inside: now.inside.load(Ordering::Relaxed),
         };
+        let met = now.met.load(Ordering::Acquire);
+        self.blows
+            .read(met, now.hit_speed.get(), now.hit_side.get());
         let resets = now.resets.load(Ordering::Relaxed);
         if resets != self.resets {
             self.resets = resets;
@@ -265,7 +276,8 @@ impl Mixer {
         // The windows keep more of it out than of what the wheels bring into the body.
         let bed = self.bed.as_mut().map_or([0.0; 2], Playing::next);
         let around = [0, 1].map(|side| fall[side] * beside + bed[side] * of(1.0, 0.25));
-        let iron = iron * of(1.0, 0.8);
+        // The body carries a hit to the driver.
+        let (iron, through) = (iron * of(1.0, 0.8), of(0.8, 1.0));
         // The two outlets are a little apart, and the rock is at the left.
         let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near;
         // The pools are at the right.
@@ -274,6 +286,11 @@ impl Mixer {
             straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far + water;
         let right = right + slide;
         let drives = self.drives.to(f32::from(u8::from(!read.paused)));
+        let (blow, under) = self.blows.next();
+        let [left, right] = [
+            left * under + blow[0] * through,
+            right * under + blow[1] * through,
+        ];
         let mut frame = [left * drives + around[0], right * drives + around[1]];
         for (sample, still) in frame.iter_mut().zip(&mut self.still) {
             // The pulses push one way only. What does not move is not heard, and would take
