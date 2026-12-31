@@ -110,9 +110,9 @@ impl ShadowPass {
         let mut changed = false;
         let valid = state.kept[layer].take().and_then(|mut kept| {
             let cascade = kept.cascade;
-            let sees = |places: &[Bounds]| places.iter().any(|p| cascade.sees(p.center, p.radius));
+            let sees = |places: &[Bounds]| places.iter().any(|p| cascade.sees(p));
             // What casts no shadow changes no map when it moves (REQ-RND-157).
-            changed = (table.caster_changes()).any(|(_, p)| cascade.sees(p.center, p.radius));
+            changed = (table.caster_changes()).any(|(_, p)| cascade.sees(p));
             let (still_changes, settled) = table.still_casters();
             kept.lacks_settled |= sees(settled);
             let off = cascade.center.distance(eye) + (cascade.reach - reach).abs();
@@ -132,7 +132,7 @@ impl ShadowPass {
         if !redraw && !changed {
             return cascade;
         }
-        let sees = |object: &DrawObject| cascade.sees(object.bounds.center, object.bounds.radius);
+        let sees = |object: &DrawObject| cascade.sees(&object.bounds);
         let map = (layer, &cascade);
         let light = state.lights[layer].write(ctx.queue, &cascade.view_proj);
         if redraw {
@@ -169,7 +169,7 @@ impl ShadowPass {
     ) {
         let target = layer_view(maps, layer);
         let list = table.list_casters(ctx.queue, Viewer::of_sun_map(cascade), |object| {
-            object.moving == moving && cascade.sees(object.bounds.center, object.bounds.radius)
+            object.moving == moving && cascade.sees(&object.bounds)
         });
         crate::work::count_sun_map(layer, table.counts_of(&list));
         let mut pass = ctx.encoder.start_render_pass(&RenderPassDescriptor {

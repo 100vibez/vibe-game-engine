@@ -1,5 +1,7 @@
 //! Which part of the world each shadow map of the sun covers.
 
+mod area;
+
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec2, Vec3};
@@ -255,14 +257,6 @@ impl Cascade {
             texel,
         }
     }
-
-    /// Whether a ball can throw a shadow into this map.
-    #[must_use]
-    pub fn sees(&self, center: Vec3, radius: f32) -> bool {
-        let place = self.view_proj.project_point3(center);
-        let border = 1.0 + radius / self.reach;
-        place.x.abs() <= border && place.y.abs() <= border
-    }
 }
 
 #[cfg(test)]
@@ -473,14 +467,6 @@ mod tests {
         let scale = scale_at(&short, Vec3::new(0.0, 0.0, 200.0), true);
         assert!((scale * 4.0 - corner).abs() < 1e-3, "{scale}");
         assert_eq!(scale_at(&CsmConfig::high(), Vec3::Z * 200.0, true), 1.0);
-    }
-
-    #[test]
-    fn objects_beside_the_map_throw_no_shadow_into_it() {
-        let cascade = Cascade::new(Vec3::ZERO, 10.0, Vec3::Y, 1024);
-        assert!(cascade.sees(Vec3::new(0.0, 50.0, 0.0), 1.0));
-        assert!(cascade.sees(Vec3::new(10.5, 0.0, 0.0), 1.0));
-        assert!(!cascade.sees(Vec3::new(11.5, 0.0, 0.0), 1.0));
     }
 
     #[test]

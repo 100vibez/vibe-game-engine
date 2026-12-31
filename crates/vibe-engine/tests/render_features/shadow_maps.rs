@@ -95,6 +95,19 @@ impl Drawn {
     }
 }
 
+fn sphere_of(renderer: &mut HeadlessRenderer) -> Entity {
+    let world = renderer.world_mut();
+    let mut meshes = world.query::<(Entity, &Mesh)>();
+    let is_sphere = |mesh: &Mesh| {
+        matches!(
+            mesh.source,
+            MeshSource::Primitive(PrimitiveType::Sphere { .. })
+        )
+    };
+    let sphere = meshes.iter(world).find(|(_, mesh)| is_sphere(mesh));
+    sphere.expect("there is a sphere").0
+}
+
 /// A renderer, and what its frames draw without shadow maps.
 struct Maps {
     renderer: HeadlessRenderer,
@@ -109,13 +122,23 @@ struct Maps {
 
 impl Maps {
     fn new(sphere: Vec3, config: &RenderConfig) -> Option<Self> {
-        let mut without = scene(sphere, false).renderer(config)?;
+        Self::of(Transform::from_position(sphere), config)
+    }
+
+    /// The same with a sphere that is stretched.
+    fn of(sphere: Transform, config: &RenderConfig) -> Option<Self> {
+        let start = |casts_shadows| {
+            let mut renderer = scene(sphere.position, casts_shadows).renderer(config)?;
+            let entity = sphere_of(&mut renderer);
+            renderer.world_mut().insert(entity, sphere);
+            Some(renderer)
+        };
+        let mut without = start(false)?;
         without.run(1).expect("frames should render");
         let without_first = without.frame_counts();
         without.run(1).expect("frames should render");
-        let renderer = scene(sphere, true).renderer(config);
         Some(Self {
-            renderer: renderer.expect("there is a GPU"),
+            renderer: start(true).expect("there is a GPU"),
             without_first,
             without: without.frame_counts(),
             started: false,
@@ -152,16 +175,7 @@ impl Maps {
     }
 
     fn sphere(&mut self) -> Entity {
-        let world = self.renderer.world_mut();
-        let mut meshes = world.query::<(Entity, &Mesh)>();
-        let is_sphere = |mesh: &Mesh| {
-            matches!(
-                mesh.source,
-                MeshSource::Primitive(PrimitiveType::Sphere { .. })
-            )
-        };
-        let sphere = meshes.iter(world).find(|(_, mesh)| is_sphere(mesh));
-        sphere.expect("there is a sphere").0
+        sphere_of(&mut self.renderer)
     }
 
     fn move_sphere(&mut self, place: Vec3) {
@@ -282,6 +296,21 @@ fn req_rnd_018_a_map_draws_the_objects_of_its_area_and_those_towards_the_light()
     }
 }
 
+// REQ-RND-018, criterion 5. The ball around a wide thing reaches much further than the thing.
+#[test]
+fn req_rnd_018_a_wide_object_is_drawn_into_the_maps_that_it_reaches() {
+    let middle = place(2);
+    // Both begin in the area of the third map. The first lies across, beside the areas of the
+    // two smaller maps, and the second goes through them until 5 m before the camera.
+    let (across, along) = (Vec3::new(400.0, 1.0, 1.0), Vec3::new(1.0, 1.0, 1.0));
+    let along = along.with_z(2.0 * (middle.z - 5.0));
+    for (size, count) in [(across, 2), (along, 4)] {
+        let sphere = Transform::from_position(middle).with_scale(size);
+        let mut maps = require_gpu!(Maps::of(sphere, &config()));
+        assert_eq!(maps.frame(), Drawn::new(0..4, count), "{size} m");
+    }
+}
+
 /// Goes through the rules of the criteria 1, 2, 3 and 5. The sphere is in the area of the
 /// third map before and after it.
 fn check_rules(maps: &mut Maps, when: &str) {
@@ -333,6 +362,19 @@ fn req_rnd_018_a_tower_that_begins_in_the_map_and_ends_far_above_it_throws_its_s
     let shot = require_gpu!(scene.shoot("shadow_of_a_tower", &config(), 1));
     let place = Vec3::new(100.0, 0.05, 0.0);
     let (shadow, open) = (shot.luma(place), shot.luma(place + Vec3::Z * 5.0));
+    assert!(shadow < open - 0.1, "{shadow}, and {open} beside");
+}
+
+// REQ-RND-018, criterion 5
+#[test]
+fn req_rnd_018_a_beam_that_ends_in_the_map_throws_its_shadow_there() {
+    // Its middle is 201 m away, in the area of the last map only.
+    let mut scene = TestScene::with_floor(Vec3::new(0.0, 4.0, 12.0), Vec3::ZERO);
+    scene.sun(DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_shadows(true));
+    let (middle, size) = (Vec3::new(201.0, 20.0, 0.0), Vec3::new(400.0, 1.0, 3.0));
+    scene.cube(middle, size, matte(0.5, 0.5, 0.5));
+    let shot = require_gpu!(scene.shoot("shadow_of_a_beam", &config(), 1));
+    let (shadow, open) = (shot.luma(Vec3::X * 3.0), shot.luma(Vec3::X * -2.0));
     assert!(shadow < open - 0.1, "{shadow}, and {open} beside");
 }
 

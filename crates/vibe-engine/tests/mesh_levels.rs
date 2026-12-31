@@ -3,6 +3,8 @@
 //! The scenes are drawn offscreen with meshes that are made here. Without a GPU adapter the
 //! tests are skipped, unless `VIBE_REQUIRE_GPU` is set.
 
+#[path = "mesh_levels/beside.rs"]
+mod beside;
 #[path = "mesh_levels/changing.rs"]
 mod changing;
 #[path = "mesh_levels/empty.rs"]
