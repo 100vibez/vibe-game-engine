@@ -5,7 +5,7 @@
 | ID | REQ-RND-172 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #1749, from a wood of a few shared tree models that looked like copies |
 | Crates | `vibe-renderer`, `vibe-engine`, `vibe-scene` |
 
