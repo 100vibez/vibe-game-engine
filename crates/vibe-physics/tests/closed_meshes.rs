@@ -62,10 +62,23 @@ fn lost_at_the_end(wall: Mesh, into: f32, from: f32) -> f32 {
     let press = ExternalForce::new(Vec3::NEG_Z * 7_000.0, Vec3::ZERO);
     app.world_mut().insert(car, press);
     let mut speeds = Vec::new();
+    let mut nearest = f32::MAX;
     for _ in 0..45 {
         steps(&mut app, 1);
         speeds.push(along_the_wall(&app, car));
+        let at = body_position(&app, car);
+        if at.x < LONG as f32 - 2.5 {
+            nearest = nearest.min(at.z);
+        }
     }
+    // Half of the shell is 1.1 m wide. Without the wall the press carries it to 0.9 m.
+    assert!(
+        (1.0..1.15).contains(&nearest),
+        "it lies on the wall: {nearest}"
+    );
+    assert!(speeds.iter().all(|speed| speed.is_finite()), "{speeds:?}");
+    let tail = body_position(&app, car).x - 2.2;
+    assert!(tail > LONG as f32, "it is past the end: {tail}");
     let lost = speeds.windows(7).map(|part| part[0] - part[6]);
     lost.fold(0.0, f32::max)
 }
@@ -124,13 +137,17 @@ fn req_phys_049_only_a_closed_wall_has_one_side() {
 fn req_phys_049_a_closed_wall_whose_corners_are_not_joined_has_one_side() {
     // As the file of a model has it: every triangle with corners of its own.
     let (vertices, indices) = closed_wall();
-    let own: Vec<Vec3> = indices
+    let mut own: Vec<Vec3> = indices
         .iter()
         .flatten()
         .map(|&at| vertices[at as usize])
         .collect();
     let count = own.len() as u32 / 3;
-    let indices = (0..count).map(|n| [n * 3, n * 3 + 1, n * 3 + 2]).collect();
+    let indices: Vec<_> = (0..count).map(|n| [n * 3, n * 3 + 1, n * 3 + 2]).collect();
+    assert!(!pushes_to_both_sides((own.clone(), indices.clone())));
+    // Zero and the zero with a sign are one place.
+    assert_eq!(own[0].x.to_bits(), 0.0_f32.to_bits());
+    own[0].x = -0.0;
     assert!(!pushes_to_both_sides((own, indices)));
 }
 
@@ -213,11 +230,19 @@ fn req_phys_049_a_closed_slab_carries_what_lies_on_it() {
         })
         .collect();
     steps(&mut app, 240);
+    let mut carried = 0;
     for (n, &entity) in bodies.iter().enumerate() {
         let at = body_position(&app, entity);
-        let is_on_the_slab = at.x.abs() < 10.0 && at.z.abs() < 10.0;
-        assert!(!is_on_the_slab || at.y > 0.05, "body {n} is at {at}");
+        assert!(
+            at.is_finite() && at.y < 1.5,
+            "body {n} has not fallen: {at}"
+        );
+        if at.x.abs() < 10.0 && at.z.abs() < 10.0 {
+            assert!(at.y > 0.05, "body {n} is at {at}");
+            carried += 1;
+        }
     }
+    assert!(carried >= 20, "the slab carries {carried} of 25");
 }
 
 /// Where a ball that starts at a place with a speed is after half a second, with a mesh at

@@ -29,7 +29,10 @@ const TRIANGLE_COOKING: TriMeshFlags = TriMeshFlags::MERGE_DUPLICATE_VERTICES
 /// throw back a body that has come along the wall. The triangles of any other mesh push to
 /// both sides.
 fn cook(vertices: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Result<SharedShape, TriMeshBuilderError> {
-    let mut mesh = TriMesh::with_flags(vertices, triangles, TRIANGLE_COOKING)?;
+    // The library joins vertices whose numbers have the same bits, and zero also comes with a
+    // sign: the sum with zero takes the sign away, and changes nothing else.
+    let vertices = vertices.into_iter().map(|vertex| vertex + Vec3::ZERO);
+    let mut mesh = TriMesh::with_flags(vertices.collect(), triangles, TRIANGLE_COOKING)?;
     // After the cooking, which joined the vertices at the same place.
     if is_closed(mesh.vertices(), mesh.indices()) {
         let two_sided = TriMeshFlags::FIX_INTERNAL_EDGES_TWO_SIDED;

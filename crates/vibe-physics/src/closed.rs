@@ -7,10 +7,10 @@
 
 use std::collections::HashMap;
 
-use glam::{DVec3, Vec3};
+use glam::{DVec3, Vec3, Vec3Swizzles};
 
-/// The part of the sum of the sizes that a volume must be to count: under it the parts of
-/// the volume cancel, as those of a sheet with two sides do.
+/// The part of the sum of the sizes that a volume must be to count. Under it the parts of the
+/// volume cancel, as those of a sheet with two sides do: what is left is rounding.
 const VOLUME: f64 = 1.0e-9;
 
 /// Whether every part of a mesh closes round a volume and looks out of it. A part is what
@@ -76,7 +76,7 @@ fn looks_outward(
         let [a, b, c]: [DVec3; 3] = corners(number).map(|corner| corner - from);
         let part = a.dot(b.cross(c));
         volume += part;
-        size += part.abs();
+        size += a.abs().dot(sizes(b.abs(), c.abs()));
         for next in across[number] {
             if !is_seen[next] {
                 is_seen[next] = true;
@@ -85,6 +85,12 @@ fn looks_outward(
         }
     }
     volume > size * VOLUME
+}
+
+/// The cross product with a sum in the place of each difference: how large the numbers are
+/// that cancel in it, for two vectors without a number below zero.
+fn sizes(one: DVec3, other: DVec3) -> DVec3 {
+    one.yzx() * other.zxy() + one.zxy() * other.yzx()
 }
 
 #[cfg(test)]
@@ -173,5 +179,29 @@ mod tests {
         let vertices = [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 0.3, 1.0), Vec3::Z].to_vec();
         let triangles = [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]];
         assert!(!is_closed(&vertices, &triangles));
+    }
+
+    /// Four corners of one plane, given exactly, with its two sides split along opposite
+    /// diagonals. The rounding of the volume must not count, whichever corner a triangle
+    /// begins with.
+    #[test]
+    fn req_phys_049_an_exactly_flat_sheet_is_open() {
+        let corner = |x: f32, y: f32| Vec3::new(x, y, -x - y) / 1_048_576.0;
+        let (wide, high) = (2_319_786.0, 1_545_871.0);
+        let vertices = [(0.0, 0.0), (wide, 0.0), (wide, high), (0.0, high)];
+        let vertices = vertices.map(|(x, y)| corner(x, y));
+        for last in [[2, 1, 3], [1, 3, 2], [3, 2, 1]] {
+            let triangles = [[0, 1, 2], [0, 2, 3], [0, 3, 1], last];
+            assert!(!is_closed(&vertices, &triangles), "with {last:?}");
+        }
+    }
+
+    #[test]
+    fn req_phys_049_a_very_thin_plate_is_closed() {
+        let (mut vertices, triangles) = block(Vec3::ZERO);
+        for vertex in &mut vertices {
+            vertex.y *= 2.5e-6;
+        }
+        assert!(is_closed(&vertices, &triangles), "ten micrometres");
     }
 }
