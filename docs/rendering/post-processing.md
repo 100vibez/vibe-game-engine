@@ -29,6 +29,8 @@ The method is based on GTAO and the visibility bitmask. In the test scenes, it d
 
 It is computed for a quarter of the pixels, smoothed, and brought to the full resolution. Each pixel takes the results of its own surface, so edges stay sharp.
 
+Close to the camera the radius covers most of the picture, which is slow to read. `SsaoSettings::largest_reach` limits it to a part of the height of the picture. That saves time in front of a dashboard. It also makes corners lighter that are close to the camera, closer than `radius / (2 × tan(view / 2) × largest_reach)`, so it is not for a room: with `Some(0.1)`, the radius of 0.5 and 60 degrees from top to bottom that is 4.3 units. The default, `None`, sets no limit.
+
 ## SSR
 
 Screen-space reflections show other objects in smooth surfaces. Where a reflected ray hits something visible, it replaces the reflection from the sky or a [reflection probe](ibl.md#reflection-probes). Its strength and tint follow the material and the viewing angle: metals tint reflections with their colour, and plastic reflects weakly.

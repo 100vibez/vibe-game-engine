@@ -195,6 +195,7 @@ fn every_setting_of_ambient_occlusion_changes_the_picture() {
     let changes: &[Change] = &[
         ("radius", |c| ssao(c).radius = 2.0),
         ("thickness", |c| ssao(c).thickness = 1.5),
+        ("largest_reach", |c| ssao(c).largest_reach = Some(0.02)),
         ("intensity", |c| ssao(c).intensity = 3.0),
         ("slices", |c| ssao(c).slices = 4),
         ("steps", |c| ssao(c).steps = 2),
