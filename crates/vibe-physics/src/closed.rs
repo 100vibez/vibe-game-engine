@@ -9,9 +9,9 @@ use std::collections::HashMap;
 
 use glam::{DVec3, Vec3, Vec3Swizzles};
 
-/// The part of the sum of the sizes that a volume must be to count. Under it the parts of the
-/// volume cancel, as those of a sheet with two sides do: what is left is rounding.
-const VOLUME: f64 = 1.0e-9;
+/// How far rounding can move the volume of one triangle, and more, in units of the last place
+/// of the products that it is made of.
+const ROUNDED: f64 = 64.0;
 
 /// Whether every part of a mesh closes round a volume and looks out of it. A part is what
 /// hangs together by the edges of its triangles.
@@ -69,14 +69,17 @@ fn looks_outward(
     let corners = |number: usize| triangles[number].map(|at| vertices[at as usize].as_dvec3());
     // From a corner of the part itself, so that a mesh far from its origin loses nothing.
     let [from, _, _] = corners(first);
-    let (mut volume, mut size) = (0.0, 0.0);
+    let (mut volume, mut products) = (0.0, 0.0);
+    let (mut parts, mut count) = (0.0, 0.0);
     let mut open = vec![first];
     is_seen[first] = true;
     while let Some(number) = open.pop() {
         let [a, b, c]: [DVec3; 3] = corners(number).map(|corner| corner - from);
         let part = a.dot(b.cross(c));
         volume += part;
-        size += a.abs().dot(sizes(b.abs(), c.abs()));
+        products += a.abs().dot(sizes(b.abs(), c.abs()));
+        parts += part.abs();
+        count += 1.0;
         for next in across[number] {
             if !is_seen[next] {
                 is_seen[next] = true;
@@ -84,7 +87,11 @@ fn looks_outward(
             }
         }
     }
-    volume > size * VOLUME
+    // A sheet with two sides has no volume: what is counted for it is rounding, of the products
+    // in each triangle and of the sum over the triangles. The two are bounded apart, because the
+    // products of a long thin rail are far larger than the parts that they leave.
+    let rounding = (products * ROUNDED + parts * count) * f64::EPSILON;
+    volume > rounding
 }
 
 /// The cross product with a sum in the place of each difference: how large the numbers are
@@ -203,5 +210,46 @@ mod tests {
             vertex.y *= 2.5e-6;
         }
         assert!(is_closed(&vertices, &triangles), "ten micrometres");
+    }
+
+    /// A rail along no axis, closed at its ends: so many pieces of `step` metres, `wide` metres
+    /// wide and high.
+    fn rail(pieces: u32, step: f64, wide: f64) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+        let rows = [[1.0, 2.0, -2.0], [2.0, 1.0, 2.0], [2.0, -2.0, -1.0]].map(DVec3::from);
+        let corner = |n: u32| {
+            let (y, z) = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)][n as usize % 4];
+            let along = (f64::from(n / 4) - f64::from(pieces) / 2.0) * step;
+            let at = DVec3::new(along, y * wide, z * wide);
+            Vec3::from(rows.map(|row| (row.dot(at) / 3.0) as f32))
+        };
+        let side = |n: u32| {
+            let (one, other) = (n, n / 4 * 4 + (n + 1) % 4);
+            [[one, other, one + 4], [other, other + 4, one + 4]]
+        };
+        let end = pieces * 4;
+        let mut triangles: Vec<_> = (0..end).flat_map(side).collect();
+        triangles.extend([[0, 2, 1], [0, 3, 2]]);
+        triangles.extend([[end, end + 1, end + 2], [end, end + 2, end + 3]]);
+        ((0..end + 4).map(corner).collect(), triangles)
+    }
+
+    /// Most of what the volume of a long thin rail is made of cancels, but what is left is far
+    /// over the rounding, whichever triangle comes first.
+    #[test]
+    fn req_phys_049_a_long_thin_rail_is_closed_in_any_order() {
+        for (pieces, step, wide) in [
+            (1, 96.0, 0.001_465),
+            (256, 0.375, 0.023_437_5),
+            (4096, 0.187_5, 0.046_875),
+        ] {
+            let (vertices, mut triangles) = rail(pieces, step, wide);
+            for _ in 0..2 {
+                assert!(is_closed(&vertices, &triangles), "{pieces} of {step} m");
+                let middle = triangles.len() / 2;
+                triangles.rotate_left(middle);
+            }
+            let (vertices, triangles) = turned((vertices, triangles));
+            assert!(!is_closed(&vertices, &triangles), "{pieces}, inward");
+        }
     }
 }

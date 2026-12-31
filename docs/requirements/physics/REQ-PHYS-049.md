@@ -13,7 +13,7 @@
 
 A cooked mesh that is closed SHALL push a body only to the side that the front of its triangles looks to. A cooked mesh that is not closed SHALL push to both sides.
 
-A mesh is closed when each edge of each of its triangles belongs to exactly one other triangle, which is wound the other way along it, and when every part of the mesh has a volume above zero, counted by the way its triangles are wound. A part is what hangs together by edges. The vertices at the same place are joined before, as in all cooking ([REQ-PHYS-025](REQ-PHYS-025.md)); zero and the zero with a sign are the same place.
+A mesh is closed when each edge of each of its triangles belongs to exactly one other triangle, which is wound the other way along it, and when every part of the mesh has a volume above zero, counted by the way its triangles are wound. A part is what hangs together by edges. A volume that is no more than what rounding can make of the numbers it is counted from is no volume. The vertices at the same place are joined before, as in all cooking ([REQ-PHYS-025](REQ-PHYS-025.md)); zero and the zero with a sign are the same place.
 
 Where a model places a mesh mirrored, its triangles SHALL be wound back, so that their front stays the outer side.
 
@@ -28,7 +28,7 @@ A body behind a face of a closed mesh is in the mesh. The face that it is neares
 ## Acceptance criteria
 
 1. **Past the end.** The shell of a car, 2.2 by 1.1 by 4.4 m and 1,425 kg, slides at 28 m/s along a closed wall of 40 m, 0.55 m thick and with a ring of corners at every metre. It is pressed against the wall with 7,000 N and turned toward it by 0°, 0.5°, 1.5° and 3°, from four places each. From 12 m before the end of the wall until it is past it, it loses less than 1 m/s in any six steps of a sixtieth of a second. With two sides it lost 24.6 to 25.3 m/s; the same wall without a face at its ends takes 0.5 to 0.7.
-2. **What is closed.** A block is closed at the origin and 4 km from it, and so are two blocks that do not touch, and a wall of which every triangle has corners of its own, as a file of a model has them, also when a zero of one corner has a sign. A plate a hundredth of a millimetre thick is closed.
+2. **What is closed.** A block is closed at the origin and 4 km from it, and so are two blocks that do not touch, and a wall of which every triangle has corners of its own, as a file of a model has them, also when a zero of one corner has a sign. A plate a hundredth of a millimetre thick is closed. So are three rails that lie along no axis, of 96 m by 1.465 mm, 96 m by 23.4 mm in 256 pieces and 768 m by 46.9 mm in 4,096 pieces, whichever of their triangles comes first.
 3. **Nearly closed is open.** These push to both sides, as before this requirement: a block without any one of its triangles; a block with any one triangle wound the other way; a block with a gap of a hundredth of a millimetre at one corner; a block that looks inward, alone or beside one that looks outward; a sheet with a front and a back; a sheet of four corners exactly in one plane whose two sides are split along opposite diagonals, whichever corner its triangles begin with.
 4. **The wall stays solid.** The closed wall of [REQ-PHYS-047](REQ-PHYS-047.md) stops the 160 balls and the three boxes of the third criterion there.
 5. **It carries.** 25 boxes, balls, capsules and cylinders fall onto a closed slab half a metre thick with an uneven top. After four seconds none of them is in the slab or under it.
