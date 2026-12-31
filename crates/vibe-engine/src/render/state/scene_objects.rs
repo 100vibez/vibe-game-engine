@@ -330,7 +330,7 @@ impl RenderState {
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
         values.set_pane(piece.glass[1] > 0.0);
-        values.set_light_through(piece.thin.share * piece.of.tint, piece.thin.picture);
+        values.set_light_through(piece.thin.share, piece.thin.picture);
         values.tint(piece.of.tint);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));

@@ -275,6 +275,7 @@ fn fs_over(in: VertexOutput) -> Over {
     if (flags & HAS_BASE_COLOR_TEXTURE) != 0u {
         color *= sampled;
     }
+    color = with_tint(color, flags);
     var light = in.light * color.a;
     let sent = objects[in.row].emissive_color.w;
     var through_pane = abs(sent) * (1.0 - objects[in.row].metallic_roughness.x);

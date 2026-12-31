@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::sync::Arc;
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use vibe_core::ecs::Entity;
 
 use super::{DrawObject, ObjectTable};
@@ -27,6 +27,9 @@ const NEAR: f32 = 0.02;
 struct InRays {
     object: TraceObject,
     owner: Entity,
+    /// Which part of its entity it is, and what it passes to its far side.
+    part: u32,
+    through: Vec3,
     /// Its place in the scene of the rays; `None` while it moves and is not part of it.
     place: Option<Mat4>,
 }
@@ -35,23 +38,33 @@ struct InRays {
 #[derive(Clone, Copy)]
 pub(super) struct RowState {
     pub owner: Entity,
+    /// Which row of its entity it is. The rows of an entity come one after another.
+    pub part: u32,
     pub transform: Mat4,
     pub moving: bool,
+    /// The share of the light that the surface passes to its far side.
+    pub through: Vec3,
 }
 
-/// Whose object each row has, where it is and whether it moves. A row without an object has
-/// none.
+/// Whose object each row has, where it is, whether it moves and what light it passes. A row
+/// without an object has none.
 pub(super) fn row_states(
     objects: &[DrawObject],
     rows: &[ModelUniformPbr],
 ) -> Vec<Option<RowState>> {
     let mut states = vec![None; rows.len()];
+    let mut first = (None, 0);
     for object in objects {
+        if first.0 != Some(object.entity) {
+            first = (Some(object.entity), object.row);
+        }
         let row = object.row as usize;
         states[row] = Some(RowState {
             owner: object.entity,
+            part: object.row - first.1,
             transform: Mat4::from_cols_array_2d(&rows[row].model),
             moving: object.moving,
+            through: rows[row].light_through(),
         });
     }
     states
@@ -128,11 +141,6 @@ impl RayObjects {
         self.covers_changed = false;
     }
 
-    /// All copies, also of objects that move.
-    pub fn all(&self) -> impl Iterator<Item = &TraceObject> {
-        self.all.iter().map(|known| &known.object)
-    }
-
     /// The copies that are part of the scene of the rays, and their places in it.
     pub fn placed(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> + '_ {
         let all = self.all.iter();
@@ -148,7 +156,15 @@ impl RayObjects {
     /// Takes the contents of a new table. An object that was there before keeps its place
     /// in the scene of the rays while it is near it. The parts of an entity come one after
     /// another.
-    pub fn replace(&mut self, traced: Vec<TraceObject>, state: impl Fn(u32) -> Option<RowState>) {
+    ///
+    /// Returns whether a part of an entity reflects, sends out or passes other light than
+    /// before. Only the same part of the same entity is compared, as the order of the entities
+    /// changes with their components. What appears or disappears is found by its place.
+    pub fn replace(
+        &mut self,
+        traced: Vec<TraceObject>,
+        state: impl Fn(u32) -> Option<RowState>,
+    ) -> bool {
         let before = std::mem::take(&mut self.all);
         let mut first = HashMap::with_capacity(before.len());
         for (index, known) in before.iter().enumerate() {
@@ -168,6 +184,7 @@ impl RayObjects {
         }
         self.changed = differ(&before, &self.all, InRays::look);
         self.covers_changed = differ(&before, &self.all, InRays::held_back);
+        light_differs(&before, &first, &self.all)
     }
 
     /// The object of a row, if the rays can meet it.
@@ -202,6 +219,30 @@ impl RayObjects {
     }
 }
 
+/// Whether a part of an entity has other light than the same part had. `first` is where the parts
+/// of each entity begin in `before`; they are in the order of their numbers on both sides.
+fn light_differs(before: &[InRays], first: &HashMap<Entity, usize>, after: &[InRays]) -> bool {
+    let mut at = (None, 0);
+    after.iter().any(|new| {
+        if at.0 != Some(new.owner) {
+            at = (
+                Some(new.owner),
+                first.get(&new.owner).copied().unwrap_or(before.len()),
+            );
+        }
+        let is_own = |known: &&InRays| known.owner == new.owner;
+        while before
+            .get(at.1)
+            .filter(is_own)
+            .is_some_and(|known| known.part < new.part)
+        {
+            at.1 += 1;
+        }
+        let same = before.get(at.1).filter(is_own);
+        same.is_some_and(|old| old.part == new.part && old.light() != new.light())
+    })
+}
+
 /// Whether the scene of the rays differs in what `look` says of an object. An object that only has
 /// another number, or that was replaced by an equal one, is not a difference.
 fn differ<L: Eq + Hash>(
@@ -231,12 +272,16 @@ impl InRays {
     fn new(object: TraceObject, state: RowState, before: &[InRays]) -> Self {
         let RowState {
             owner,
+            part,
             transform,
             moving,
+            through,
         } = state;
         let mut new = Self {
             object,
             owner,
+            part,
+            through,
             place: None,
         };
         // The parts of an entity move together, so a new mesh follows the others.
@@ -250,6 +295,11 @@ impl InRays {
             _ => Some(transform),
         };
         new
+    }
+
+    /// The light that it reflects, sends out and passes to its far side.
+    fn light(&self) -> [Vec3; 3] {
+        [self.object.albedo, self.object.emissive, self.through]
     }
 
     /// The mesh that the rays meet and where, if they do.

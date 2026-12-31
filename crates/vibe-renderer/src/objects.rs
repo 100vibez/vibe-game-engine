@@ -32,7 +32,7 @@ use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue};
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
 use crate::work::{CountedDevice, CountedQueue};
-use changes::{changed_places, surfaces_differ};
+use changes::changed_places;
 use in_rays::{row_states, RayObjects};
 
 pub use blended::BlendOrder;
@@ -147,9 +147,8 @@ impl ObjectTable {
         objects: Vec<DrawObject>,
         traced: Vec<TraceObject>,
     ) {
-        self.surfaces_changed = surfaces_differ(self.traced.all(), traced.iter());
         let states = row_states(&objects, &rows);
-        self.traced.replace(traced, |row| states[row as usize]);
+        self.surfaces_changed = self.traced.replace(traced, |row| states[row as usize]);
         self.frame = self.frame.wrapping_add(1);
         let places = changed_places((&self.objects, &self.rows), (&objects, &rows));
         self.changes = places.iter().map(|p| p.0).collect();

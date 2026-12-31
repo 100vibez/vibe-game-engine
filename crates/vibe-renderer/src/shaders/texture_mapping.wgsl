@@ -126,5 +126,16 @@ fn light_through(row: vec3<f32>, picture: vec4<f32>, flags: u32) -> vec3<f32> {
     }
     let colour = select(vec3<f32>(1.0), picture.rgb, (flags & THROUGH_HAS_COLOUR) != 0u);
     let share = select(1.0, picture.a, (flags & THROUGH_HAS_SHARE) != 0u);
-    return row * colour * share;
+    // Above 1 is only the share of a row with a tint. A surface passes no more than all light.
+    return min(row * colour * share, vec3<f32>(1.0));
+}
+
+// The row has a tint above 1 (`TextureFlags::ENDS_AT_WHITE`).
+const ENDS_AT_WHITE: u32 = 524288u;
+
+/// The colour of a surface with its picture (rgb) and its alpha: at most white with a tint, however
+/// it is lit. The surface data of deferred lighting holds no more.
+fn with_tint(colour: vec4<f32>, flags: u32) -> vec4<f32> {
+    let most = min(colour.rgb, vec3<f32>(1.0));
+    return vec4<f32>(select(colour.rgb, most, (flags & ENDS_AT_WHITE) != 0u), colour.a);
 }

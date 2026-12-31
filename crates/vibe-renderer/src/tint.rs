@@ -1,7 +1,7 @@
 //! A colour that a placed mesh has of its own (REQ-RND-172).
 
 use glam::Vec3;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 /// Multiplies the colours of the mesh of an entity, so that placements of one model differ.
 ///
@@ -27,11 +27,19 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Tint {
-    /// What red, green and blue are multiplied by, as linear numbers. White changes nothing. A
-    /// number that is negative or not finite counts as 1.
+    /// What red, green and blue are multiplied by, as linear numbers. White changes nothing. With
+    /// numbers above 1 a colour gets brighter than its material, up to white. A number that is
+    /// negative or not finite counts as 1, and is written as 1.
+    #[serde(serialize_with = "write_factor")]
     pub color: Vec3,
 }
 vibe_core::component!(Tint);
+
+/// Writes the factor of a colour. JSON has no word for a number that is none, and one such channel
+/// would make the whole component unreadable.
+fn write_factor<S: Serializer>(color: &Vec3, serializer: S) -> Result<S::Ok, S::Error> {
+    Tint::new(*color).factor().serialize(serializer)
+}
 
 impl Default for Tint {
     /// White, which changes nothing.
@@ -73,5 +81,11 @@ mod tests {
         assert_eq!(odd.factor(), Vec3::new(1.0, 1.0, 0.25));
         assert_eq!(Tint::new(Vec3::splat(f32::INFINITY)).factor(), Vec3::ONE);
         assert_eq!(Tint::new(Vec3::splat(1.5)).factor(), Vec3::splat(1.5));
+
+        // Also when it is written, and the good channels stay.
+        let written = serde_json::to_string(&odd).expect("JSON");
+        assert_eq!(written, r#"{"color":[1.0,1.0,0.25]}"#);
+        let read: Tint = serde_json::from_str(&written).expect("a tint");
+        assert_eq!(read.color, odd.factor());
     }
 }

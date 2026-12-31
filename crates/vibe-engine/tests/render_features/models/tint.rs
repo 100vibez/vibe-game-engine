@@ -5,12 +5,17 @@ use super::{write_gltf, write_image};
 use crate::common::*;
 use serde_json::{json, Value};
 use vibe_engine::ecs::With;
-use vibe_engine::math::{Vec3, Vec4};
+use vibe_engine::math::Vec3;
 use vibe_engine::render::{HeadlessRenderer, TextureCompression};
 use vibe_engine::renderer::{
     AmbientLight, DirectionalLight, Material, Mesh, RenderConfig, Smoothing, Surface, Tint,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
+
+#[path = "tint_in_mirrors.rs"]
+mod in_mirrors;
+
+const EXTENSION: &str = "KHR_materials_diffuse_transmission";
 
 const TINT: Vec3 = Vec3::new(0.5, 0.8, 0.25);
 /// What the leaf passes, by colour.
@@ -30,7 +35,6 @@ fn sheet() -> Value {
 }
 
 fn leaf_and_sheet(name: &str) -> String {
-    const EXTENSION: &str = "KHR_materials_diffuse_transmission";
     let mut leaf = sheet();
     leaf["extensions"][EXTENSION] = json!({
         "diffuseTransmissionFactor":0.4,"diffuseTransmissionColorFactor":[0.25,1.0,0.5]
@@ -136,53 +140,120 @@ fn req_rnd_172_a_tint_multiplies_what_every_part_reflects_and_passes() {
             near(sheet, Vec3::ZERO, &what);
         }
     }
+}
 
-    // Also with a material of the entity.
-    let mut own = view(from_in_front());
-    let plain = Material {
-        base_color: Vec4::new(GREY, GREY, GREY, 1.0),
-        roughness: 1.0,
-        ..Default::default()
+// REQ-RND-172, criterion 1
+#[test]
+fn req_rnd_172_a_tint_works_on_a_material_of_the_entity() {
+    let light = |surface, base_color: Vec3, tint| {
+        let mut own = view(from_in_front());
+        let plain = Material {
+            base_color: base_color.extend(1.0),
+            roughness: 1.0,
+            ..Default::default()
+        };
+        let mut cube = own.doc.spawn("cube").mesh_cube().material(plain);
+        if let Some(tint) = tint {
+            cube = cube.component("Tint", &Tint::new(tint));
+        }
+        let _ = cube.uniform_scale(4.0).build();
+        let mut renderer = dark(&own, surface)?;
+        Some(squares(&renderer.render_hdr(2).expect("a picture"))[0])
     };
-    let cube = own.doc.spawn("cube").mesh_cube().material(plain);
-    let _ = cube
-        .uniform_scale(4.0)
-        .component("Tint", &Tint::new(TINT))
-        .build();
-    let mut renderer = require_gpu!(dark(&own, Surface::Deferred));
-    let [left, _] = squares(&renderer.render_hdr(2).expect("a picture"));
-    let ratio = left / left.x * TINT.x;
-    near(ratio, TINT, "a material of the entity");
+    for surface in [Surface::Deferred, Surface::Forward] {
+        // The same light as from a material that has the colour by itself.
+        let expected = require_gpu!(light(surface, TINT * GREY, None));
+        let tinted = require_gpu!(light(surface, Vec3::splat(GREY), Some(TINT)));
+        assert!(expected.min_element() > 0.03, "{surface:?}: {expected}");
+        near(tinted, expected, &format!("{surface:?}"));
+    }
+}
+
+// REQ-RND-172, criteria 1 and 2
+#[test]
+fn req_rnd_172_a_tint_above_one_ends_at_white() {
+    // The left leaf has a part of its share in the alpha of a picture, the right one all of it in
+    // the factor.
+    let alpha = 128;
+    let share = 0.8 * f32::from(alpha) / 255.0;
+    let picture = write_image("tint_share", [0, 0, 0, alpha], [0, 0, 0, alpha]);
+    let (mut left, mut right) = (sheet(), sheet());
+    left["extensions"][EXTENSION] =
+        json!({"diffuseTransmissionFactor":0.8,"diffuseTransmissionTexture":{"index":0}});
+    right["extensions"][EXTENSION] = json!({ "diffuseTransmissionFactor": share });
+    let leaves = write_gltf(
+        "tint_shares",
+        json!({"extensionsUsed":[EXTENSION],"materials":[left,right],
+            "textures":[{"source":0}],"images":[{"uri":picture}]}),
+    );
+    let sheets = leaf_and_sheet("tint_above_one");
+    for surface in [Surface::Deferred, Surface::Forward] {
+        for tint in [1.0_f32, 1.5, 2.0, 3.0] {
+            let what = format!("{surface:?}, {tint}");
+            let light = |model: &str, direction| {
+                let mut view = view(direction);
+                put(&mut view, model, Vec3::ZERO, Some(Vec3::splat(tint)));
+                let mut renderer = dark(&view, surface)?;
+                Some(squares(&renderer.render_hdr(2).expect("a picture")))
+            };
+            let [_, sheet] = require_gpu!(light(&sheets, from_in_front()));
+            let reflected = (GREY * tint).min(1.0) * ENTERED * 0.5;
+            near(sheet, Vec3::splat(reflected), &what);
+            let passed = Vec3::splat((share * tint).min(1.0) * ENTERED);
+            for leaf in require_gpu!(light(&leaves, Vec3::Z)) {
+                near(leaf, passed, &format!("{what}, passed"));
+            }
+        }
+    }
+}
+
+// REQ-RND-172, criterion 7
+#[test]
+fn req_rnd_172_a_channel_that_is_no_number_leaves_the_others_in_a_scene() {
+    let model = leaf_and_sheet("tint_odd");
+    let mut scene = view(from_in_front());
+    let odd = Vec3::new(f32::NAN, 0.5, 0.25);
+    put(&mut scene, &model, Vec3::ZERO, Some(odd));
+    let mut renderer = require_gpu!(dark(&scene, Surface::Deferred));
+    let [_, sheet] = squares(&renderer.render_hdr(2).expect("a picture"));
+    let reflected = Vec3::new(1.0, 0.5, 0.25) * GREY * ENTERED * 0.5;
+    near(sheet, reflected, "one channel is no number");
 }
 
 // REQ-RND-172, criterion 5
 #[test]
 fn req_rnd_172_a_tint_leaves_the_glow_and_the_holes() {
-    // On the left a lamp, on the right a sheet of which nothing is over the cutoff.
-    let picture = write_image("tint_hole", [255, 255, 255, 100], [255, 255, 255, 100]);
-    let glows = json!({
-        "pbrMetallicRoughness":{"baseColorFactor":[0,0,0,1],"metallicFactor":0},
-        "emissiveFactor":[0.5,0.5,0.5]
-    });
-    let hole = json!({
-        "pbrMetallicRoughness":{"metallicFactor":0,"baseColorTexture":{"index":0}},
-        "alphaMode":"MASK","alphaCutoff":0.5
-    });
-    let model = write_gltf(
-        "tint_glow",
-        json!({"materials":[glows,hole],"textures":[{"source":0}],"images":[{"uri":picture}]}),
-    );
-    let light = |tint| {
-        let mut view = view(Vec3::Z);
+    // On the left a lamp, on the right a sheet with this alpha, which is drawn from a half on.
+    let light = |alpha: u8, tint| {
+        let name = format!("tint_hole_{alpha}");
+        let picture = write_image(&name, [255, 255, 255, alpha], [255, 255, 255, alpha]);
+        let glows = json!({
+            "pbrMetallicRoughness":{"baseColorFactor":[0,0,0,1],"metallicFactor":0},
+            "emissiveFactor":[0.5,0.5,0.5]
+        });
+        let cut = json!({
+            "pbrMetallicRoughness":{"metallicFactor":0,"baseColorTexture":{"index":0}},
+            "alphaMode":"MASK","alphaCutoff":0.5
+        });
+        let model = write_gltf(
+            &name,
+            json!({"materials":[glows,cut],"textures":[{"source":0}],"images":[{"uri":picture}]}),
+        );
+        let mut view = view(from_in_front());
         put(&mut view, &model, Vec3::ZERO, tint);
         let mut renderer = dark(&view, Surface::Deferred)?;
         Some(squares(&renderer.render_hdr(2).expect("a picture")))
     };
-    let without = require_gpu!(light(None));
-    assert!(without[0].min_element() > 0.01, "the lamp: {}", without[0]);
     // Brighter than white, which would lift the alpha over the cutoff.
-    assert_eq!(require_gpu!(light(Some(Vec3::splat(3.0)))), without);
-    assert_eq!(without[1], Vec3::ZERO);
+    let bright = Some(Vec3::splat(3.0));
+    let [lamp, hole] = require_gpu!(light(100, None));
+    assert!(lamp.min_element() > 0.01, "the lamp: {lamp}");
+    assert_eq!(hole, Vec3::ZERO);
+    assert_eq!(require_gpu!(light(100, bright)), [lamp, hole]);
+    // Where the sheet is drawn, it is seen, and the lamp is the same.
+    let [beside, drawn] = require_gpu!(light(255, bright));
+    assert_eq!(beside, lamp);
+    assert!(drawn.min_element() > 0.3, "the sheet: {drawn}");
 }
 
 // REQ-RND-172, criterion 4

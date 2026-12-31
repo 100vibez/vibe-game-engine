@@ -32,11 +32,24 @@ impl ModelUniformPbr {
         self.set_texture_flags(flags | TextureFlags::IS_THIN | (picture & PICTURE));
     }
 
-    /// Multiplies what the surface reflects, for the tint of an entity (REQ-RND-172). What it
-    /// passes to its far side is given to [`Self::set_light_through`] with the tint.
+    /// Multiplies what the surface reflects and what it passes to its far side, for the tint of an
+    /// entity (REQ-RND-172, ADR-0237). To be called after [`Self::set_light_through`].
+    ///
+    /// The products can be above 1 here. The shaders end them at white, after they have read the
+    /// pictures, which can make them darker again.
     pub fn tint(&mut self, factor: glam::Vec3) {
-        for (channel, factor) in self.base_color.iter_mut().zip(factor.to_array()) {
-            *channel *= factor;
+        let multiply = |numbers: &mut [f32]| {
+            for (number, factor) in numbers.iter_mut().zip(factor.to_array()) {
+                *number *= factor;
+            }
+        };
+        multiply(&mut self.base_color[..3]);
+        if self.is_thin() {
+            multiply(&mut self.emissive_color[..3]);
+        }
+        if factor.max_element() > 1.0 {
+            let flags = self.texture_params[0] as u32;
+            self.set_texture_flags(flags | TextureFlags::ENDS_AT_WHITE);
         }
     }
 
@@ -88,6 +101,26 @@ mod tests {
         assert_eq!((flags >> 8) & 15, 5, "and the look");
         // A float holds the flags exactly.
         assert_eq!(row.texture_params[0], flags as f32);
+    }
+
+    // REQ-RND-154, criterion 3
+    #[test]
+    fn req_rnd_172_a_tint_works_on_the_share_and_not_on_a_glow() {
+        let mut row = glowing();
+        row.base_color = [0.5, 0.5, 0.5, 0.25];
+        row.tint(Vec3::new(3.0, 0.5, 1.0));
+        assert_eq!(row.base_color, [1.5, 0.25, 0.5, 0.25]);
+        assert_eq!(row.emissive_color[..3], glowing().emissive_color[..3]);
+        assert_ne!(
+            row.texture_params[0] as u32 & TextureFlags::ENDS_AT_WHITE,
+            0
+        );
+
+        let mut leaf = ModelUniformPbr::default();
+        leaf.set_light_through(Vec3::splat(0.5), 0);
+        leaf.tint(Vec3::new(0.5, 1.0, 0.0));
+        assert_eq!(leaf.light_through(), Vec3::new(0.25, 0.5, 0.0));
+        assert_eq!(leaf.texture_params[0] as u32, TextureFlags::IS_THIN);
     }
 
     // REQ-RND-154, criterion 3

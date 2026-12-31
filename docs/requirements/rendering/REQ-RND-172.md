@@ -19,12 +19,12 @@ A wood is made of a few tree models that are placed hundreds of times. Without a
 
 ## Acceptance criteria
 
-1. An entity with `Tint` shows every part of its mesh with the colour that its material gives, times the three linear numbers of the tint: with the materials of a model file and with a `Material` of the entity, in both ways to light a surface.
-2. What a thin surface passes to its far side (REQ-RND-154) is multiplied by the tint as well.
+1. An entity with `Tint` shows every part of its mesh with the colour that its material gives, times the three linear numbers of the tint: with the materials of a model file and with a `Material` of the entity. The product ends at white, and is the same in both ways to light a surface.
+2. What a thin surface passes to its far side (REQ-RND-154) is multiplied by the tint as well, and is at most all light after its picture is read.
 3. Bounced light meets the tinted colour.
 4. Placements of one mesh that differ only in their tint take as many draws as without one.
 5. The alpha of a colour, the light that a surface sends out and everything else of a material stay as they are.
-6. An entity without a `Tint` is drawn as before, to the byte, and so is one whose tint is white. A tint can come, change and go while the game runs.
+6. An entity without a `Tint` is drawn as before, to the byte, and so is one whose tint is white. A tint can come, change and go while the game runs, and the mirrors of reflection probes (REQ-RND-060) follow it.
 7. A number of a tint that is negative or not finite counts as 1.
 8. A scene file holds it, and the editor shows it as a colour.
 
@@ -32,13 +32,13 @@ A wood is made of a few tree models that are placed hundreds of times. Without a
 
 | Criterion | How |
 |---|---|
-| 1, 2, 5 | `req_rnd_172_a_tint_multiplies_what_every_part_reflects_and_passes` and `req_rnd_172_a_tint_leaves_the_glow_and_the_holes` in `crates/vibe-engine/tests/render_features/models/tint.rs` |
+| 1, 2, 5 | `req_rnd_172_a_tint_multiplies_what_every_part_reflects_and_passes`, `req_rnd_172_a_tint_works_on_a_material_of_the_entity`, `req_rnd_172_a_tint_above_one_ends_at_white` and `req_rnd_172_a_tint_leaves_the_glow_and_the_holes` in `crates/vibe-engine/tests/render_features/models/tint.rs` |
 | 3 | `req_rnd_172_bounced_light_meets_the_tinted_colour` in `crates/vibe-engine/src/render/state/scene_objects/tests.rs` |
 | 4 | `req_rnd_172_tinted_placements_are_drawn_together` in `tint.rs` |
-| 6 | `req_rnd_172_a_tint_comes_and_goes` in `tint.rs`; `scripts/same_pictures.sh` against `develop`, reported in the pull request |
-| 7 | `req_rnd_172_a_number_that_is_no_colour_counts_as_one` in `crates/vibe-renderer/src/tint.rs` |
-| 8 | The component goes both ways through a scene file in `crates/vibe-engine/tests/both_ways/mod.rs` |
+| 6 | `req_rnd_172_a_tint_comes_and_goes` in `tint.rs`; `req_rnd_172_a_mirror_shows_a_tint_that_goes_to_another_placement`, `req_rnd_172_a_mirror_shows_another_tint_of_passing_light` and `req_rnd_172_a_white_tint_draws_no_probe_again` in `tint_in_mirrors.rs` beside it; `scripts/same_pictures.sh` against `develop`, reported in the pull request |
+| 7 | `req_rnd_172_a_number_that_is_no_colour_counts_as_one` in `crates/vibe-renderer/src/tint.rs`, and `req_rnd_172_a_channel_that_is_no_number_leaves_the_others_in_a_scene` in the first file |
+| 8 | `req_rnd_172_a_scene_file_holds_a_tint_both_ways` in `crates/vibe-engine/tests/runtime_spawn.rs`, and `every_built_in_component_and_setting_is_described` in `crates/vibe-scene/src/registry/described.rs` |
 
 ## Notes
 
-The tint is for a mesh. Sprites, texts and lamps have colours of their own. A number above 1 makes a colour brighter than its material, up to white for what a thin surface passes.
+The tint is for a mesh. Sprites, texts and lamps have colours of their own. A number above 1 makes a colour brighter than its material, up to white. The decision is in [ADR-0237](../../decisions/ADR-0237-a-tint-beside-the-mesh-that-ends-at-white.md).
