@@ -37,10 +37,15 @@ fn mesh_at(renderer: &mut HeadlessRenderer, place: Vec3) -> Entity {
     found.expect("a mesh at this place").0
 }
 
-/// The largest difference of a colour between two pictures.
+/// The largest difference of a colour between two pictures, which hold only finite light.
 fn most_apart(a: &image::Rgba32FImage, b: &image::Rgba32FImage) -> f32 {
-    let numbers = a.as_raw().iter().zip(b.as_raw());
-    numbers.map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+    let light = |pixel: &image::Rgba<f32>| Vec3::from_slice(&pixel.0);
+    let apart = a.pixels().zip(b.pixels()).map(|(a, b)| {
+        let [a, b] = [light(a), light(b)];
+        assert!(a.is_finite() && b.is_finite(), "no light: {a}, {b}");
+        (a - b).abs().max_element()
+    });
+    apart.fold(0.0, f32::max)
 }
 
 // REQ-RND-172, criterion 6
