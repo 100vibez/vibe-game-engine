@@ -51,69 +51,14 @@ fn put(rays: &mut RayObjects, mesh: &Arc<ProxyMesh>, state: (Entity, Mat4, bool)
     let (owner, transform, moving) = state;
     let state = RowState {
         owner,
-        part: 0,
         transform,
         moving,
-        through: Vec3::ZERO,
     };
     rays.replace(vec![traced(mesh)], |_| Some(state));
 }
 
 fn places(rays: &RayObjects) -> Vec<Mat4> {
     rays.placed().map(|(_, place)| place).collect()
-}
-
-/// A table with these parts: the entity, the number of the part and the colour.
-fn table(rays: &mut RayObjects, parts: &[(Entity, u32, f32, f32)]) -> bool {
-    let mesh = plate();
-    let object = |(row, part): (usize, &(Entity, u32, f32, f32))| TraceObject {
-        row: row as u32,
-        albedo: Vec3::splat(part.2),
-        ..traced(&mesh)
-    };
-    let objects = parts.iter().enumerate().map(object).collect();
-    rays.replace(objects, |row| {
-        let (owner, part, _, through) = parts[row as usize];
-        Some(RowState {
-            owner,
-            part,
-            transform: at(0.0),
-            moving: false,
-            through: Vec3::splat(through),
-        })
-    })
-}
-
-// REQ-RND-172, criterion 6
-#[test]
-fn req_rnd_172_light_is_compared_by_entity_and_part() {
-    let mut world = World::new();
-    let [a, b] = [(); 2].map(|()| world.spawn(()));
-    let mut rays = RayObjects::default();
-    let first = [
-        (a, 0, 0.5, 0.0),
-        (a, 1, 0.2, 0.1),
-        (b, 0, 0.5, 0.0),
-        (b, 1, 0.8, 0.1),
-    ];
-    assert!(!table(&mut rays, &first), "nothing was there");
-    // Another order is no other light.
-    let turned = [first[2], first[3], first[0], first[1]];
-    assert!(!table(&mut rays, &turned));
-    // The same colours by row, but the two entities have changed their rows.
-    let traded = [
-        (a, 0, 0.5, 0.0),
-        (a, 1, 0.8, 0.1),
-        (b, 0, 0.5, 0.0),
-        (b, 1, 0.2, 0.1),
-    ];
-    assert!(table(&mut rays, &traded));
-    // Only the light that passes.
-    let mut passes = traded;
-    passes[3].3 = 0.4;
-    assert!(table(&mut rays, &passes));
-    // Without a part, the others are still compared with their own.
-    assert!(!table(&mut rays, &[passes[1], passes[2], passes[3]]));
 }
 
 #[test]
@@ -231,10 +176,8 @@ fn another_mask_is_a_change_of_the_cover_and_not_of_the_rays() {
         };
         let state = RowState {
             owner,
-            part: 0,
             transform: at(x),
             moving: false,
-            through: Vec3::ZERO,
         };
         rays.begin_frame();
         rays.replace(vec![object], |_| Some(state));
@@ -270,10 +213,8 @@ fn two_cards_that_swap_their_masks_are_a_change_of_the_cover() {
         rays.replace(cards.into(), |row| {
             Some(RowState {
                 owner: if row == 0 { owner } else { other },
-                part: 0,
                 transform: at(0.0),
                 moving: false,
-                through: Vec3::ZERO,
             })
         });
         (rays.changed(), rays.covers_changed())

@@ -35,8 +35,9 @@ impl ModelUniformPbr {
     /// Multiplies what the surface reflects and what it passes to its far side, for the tint of an
     /// entity (REQ-RND-172, ADR-0237). To be called after [`Self::set_light_through`].
     ///
-    /// The products can be above 1 here. The shaders end them at white, after they have read the
-    /// pictures, which can make them darker again.
+    /// The products can be above 1 here, also of a material that is brighter than white by itself.
+    /// The shaders end them at white, after they have read the pictures, which can make them darker
+    /// again. A white tint changes nothing.
     pub fn tint(&mut self, factor: glam::Vec3) {
         let multiply = |numbers: &mut [f32]| {
             for (number, factor) in numbers.iter_mut().zip(factor.to_array()) {
@@ -47,7 +48,7 @@ impl ModelUniformPbr {
         if self.is_thin() {
             multiply(&mut self.emissive_color[..3]);
         }
-        if factor.max_element() > 1.0 {
+        if factor != glam::Vec3::ONE {
             let flags = self.texture_params[0] as u32;
             self.set_texture_flags(flags | TextureFlags::ENDS_AT_WHITE);
         }
@@ -120,7 +121,12 @@ mod tests {
         leaf.set_light_through(Vec3::splat(0.5), 0);
         leaf.tint(Vec3::new(0.5, 1.0, 0.0));
         assert_eq!(leaf.light_through(), Vec3::new(0.25, 0.5, 0.0));
-        assert_eq!(leaf.texture_params[0] as u32, TextureFlags::IS_THIN);
+        let flags = TextureFlags::IS_THIN | TextureFlags::ENDS_AT_WHITE;
+        assert_eq!(leaf.texture_params[0] as u32, flags);
+
+        let mut plain = glowing();
+        plain.tint(Vec3::ONE);
+        assert_eq!(bytemuck::bytes_of(&plain), bytemuck::bytes_of(&glowing()));
     }
 
     // REQ-RND-154, criterion 3

@@ -1,14 +1,16 @@
 //! REQ-RND-172: what a reflection probe shows of tinted placements behind the camera. The view is
 //! a mirror ball in the box of a probe.
 use super::super::write_gltf;
-use super::{dark, put, sheet, view, EXTENSION};
+use super::{dark, dark_with, put, sheet, view, EXTENSION};
 use crate::common::*;
 use serde_json::json;
 use vibe_engine::core::Transform;
 use vibe_engine::ecs::{Entity, With};
 use vibe_engine::math::Vec3;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{Mesh, ReflectionProbe, Surface, Tint};
+use vibe_engine::renderer::{
+    Mesh, MeshLevels, QualityTier, ReflectionProbe, RenderConfig, Surface, Tint,
+};
 use vibe_engine::scene::SceneBuilderExt;
 
 const RED: Vec3 = Vec3::new(1.0, 0.05, 0.05);
@@ -70,6 +72,60 @@ fn req_rnd_172_a_mirror_shows_a_tint_that_goes_to_another_placement() {
     assert!(
         new < 0.1 * old,
         "the mirror shows the old tints: {new}, before {old}"
+    );
+}
+
+// REQ-RND-172, criterion 6
+#[test]
+fn req_rnd_172_a_mirror_shows_another_tint_of_a_coarser_level() {
+    // Only the coarser level has green, and bounced light meets only the finest.
+    let square = |green: f32| {
+        let mut square = sheet();
+        square["pbrMetallicRoughness"]["baseColorFactor"] = json!([0.5, green, 0.5, 1]);
+        square
+    };
+    let mesh = |material: u32| {
+        let half = |at: u32| {
+            json!({"attributes":{"POSITION":at,"NORMAL":2,"TEXCOORD_0":3},
+                "indices":4,"material":material})
+        };
+        json!({"primitives":[half(0),half(1)]})
+    };
+    let model = write_gltf(
+        "tint_levels_mirrored",
+        json!({"scenes":[{"nodes":[0,1]}],
+            "nodes":[{"mesh":0,"name":"Leaf_LOD0"},{"mesh":1,"name":"Leaf_LOD1"}],
+            "meshes":[mesh(0),mesh(1)],"materials":[square(0.0),square(0.5)]}),
+    );
+    let place = Vec3::new(0.0, 2.0, 7.0);
+    let no_green = Vec3::new(1.0, 0.05, 1.0);
+    let start = |tint| {
+        let mut scene = with_ball(Vec3::new(0.0, -(0.75_f32.sqrt()), 0.5));
+        put(&mut scene, &model, place, Some(tint));
+        let config = RenderConfig {
+            surface: Surface::Deferred,
+            mesh_levels: MeshLevels::of(QualityTier::High).at_once(),
+            ..Default::default()
+        };
+        dark_with(&scene, config)
+    };
+    let picture = |renderer: &mut HeadlessRenderer| renderer.render_hdr(SETTLED).expect("frames");
+    let mut fresh = require_gpu!(start(no_green));
+    let fresh = picture(&mut fresh);
+    let mut renderer = require_gpu!(start(Vec3::ONE));
+    let before = picture(&mut renderer);
+    let leaf = mesh_at(&mut renderer, place);
+    renderer.world_mut().insert(leaf, Tint::new(no_green));
+    let after = picture(&mut renderer);
+
+    let (old, new) = (most_apart(&before, &fresh), most_apart(&after, &fresh));
+    assert!(
+        old > 0.1,
+        "the mirror does not show the coarser level: {old}"
+    );
+    assert!(
+        new < 0.1 * old,
+        "the mirror shows the old tint: {new}, before {old}"
     );
 }
 

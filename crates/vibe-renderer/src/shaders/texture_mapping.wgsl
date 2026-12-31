@@ -130,7 +130,7 @@ fn light_through(row: vec3<f32>, picture: vec4<f32>, flags: u32) -> vec3<f32> {
     return min(row * colour * share, vec3<f32>(1.0));
 }
 
-// The row has a tint above 1 (`TextureFlags::ENDS_AT_WHITE`).
+// The row has a tint that is not white (`TextureFlags::ENDS_AT_WHITE`).
 const ENDS_AT_WHITE: u32 = 524288u;
 
 /// The colour of a surface with its picture (rgb) and its alpha: at most white with a tint, however

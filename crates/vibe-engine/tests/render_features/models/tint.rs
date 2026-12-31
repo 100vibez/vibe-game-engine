@@ -8,7 +8,8 @@ use vibe_engine::ecs::With;
 use vibe_engine::math::Vec3;
 use vibe_engine::render::{HeadlessRenderer, TextureCompression};
 use vibe_engine::renderer::{
-    AmbientLight, DirectionalLight, Material, Mesh, RenderConfig, Smoothing, Surface, Tint,
+    AmbientLight, DebugVisualization, DirectionalLight, Material, Mesh, RenderConfig, Smoothing,
+    Surface, Tint,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -74,12 +75,16 @@ fn put(view: &mut TestScene, model: &str, place: Vec3, tint: Option<Vec3>) {
 
 /// A renderer of the scene without light of the sky or the surroundings.
 fn dark(view: &TestScene, surface: Surface) -> Option<HeadlessRenderer> {
-    let mut config = RenderConfig {
+    let config = RenderConfig {
         surface,
-        // The same picture in every frame.
-        smoothing: Smoothing::None,
         ..Default::default()
     };
+    dark_with(view, config)
+}
+
+fn dark_with(view: &TestScene, mut config: RenderConfig) -> Option<HeadlessRenderer> {
+    // The same picture in every frame.
+    config.smoothing = Smoothing::None;
     config.debug.uniform_sky = Some(0.);
     let mut renderer = view.renderer_with(&config, TextureCompression::Off)?;
     let none = AmbientLight {
@@ -161,6 +166,11 @@ fn req_rnd_172_a_tint_works_on_a_material_of_the_entity() {
         Some(squares(&renderer.render_hdr(2).expect("a picture"))[0])
     };
     for surface in [Surface::Deferred, Surface::Forward] {
+        // A colour above white ends at white, also with a tint that only darkens.
+        let bright = Vec3::new(2.0, 0.3, 0.2);
+        let expected = require_gpu!(light(surface, Vec3::new(1.0, 0.3, 0.2), None));
+        let tinted = require_gpu!(light(surface, bright, Some(Vec3::new(0.75, 1.0, 1.0))));
+        near(tinted, expected, &format!("{surface:?}, above white"));
         // The same light as from a material that has the colour by itself.
         let expected = require_gpu!(light(surface, TINT * GREY, None));
         let tinted = require_gpu!(light(surface, Vec3::splat(GREY), Some(TINT)));
@@ -205,6 +215,30 @@ fn req_rnd_172_a_tint_above_one_ends_at_white() {
             }
         }
     }
+}
+
+// REQ-RND-172, criterion 1, in the view of the colours without light (REQ-RND-082, criterion 2)
+#[test]
+fn req_rnd_172_a_blended_colour_ends_at_white_without_light() {
+    let pane = |tone: f32| {
+        json!({
+            "pbrMetallicRoughness":{"metallicFactor":0,"baseColorFactor":[tone,tone,tone,0.5]},
+            "alphaMode":"BLEND"
+        })
+    };
+    let model = write_gltf("tint_panes", json!({"materials":[pane(GREY),pane(1.0)]}));
+    let shown = |tint| {
+        let mut panes = view(from_in_front());
+        put(&mut panes, &model, Vec3::ZERO, tint);
+        let mut config = RenderConfig::default();
+        config.debug.mode = Some(DebugVisualization::Unlit);
+        let picture = dark_with(&panes, config)?.render(2).expect("a picture");
+        let columns = [WIDTH / 2 - HEIGHT / 4, WIDTH / 2 + HEIGHT / 4];
+        Some(columns.map(|column| *picture.get_pixel(column, HEIGHT / 2)))
+    };
+    let [grey, white] = require_gpu!(shown(None));
+    assert_ne!(grey, white);
+    assert_eq!(require_gpu!(shown(Some(Vec3::splat(3.0)))), [white, white]);
 }
 
 // REQ-RND-172, criterion 7

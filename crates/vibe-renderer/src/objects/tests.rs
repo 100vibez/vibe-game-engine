@@ -1,7 +1,10 @@
-//! Tests of the parts that need no GPU.
+//! Tests of the table and of the places of its objects.
 
 use super::*;
 use glam::Vec3;
+use vibe_core::ecs::World;
+
+use crate::pass::test_context;
 
 #[test]
 fn bounds_contain_their_points() {
@@ -37,6 +40,55 @@ fn bounds_follow_a_transform() {
     assert!(turned
         .half_size
         .abs_diff_eq(Vec3::new(0.25, 0.5, 1.0), 1e-6));
+}
+
+// REQ-RND-172, criterion 6: a game can fill the table with the objects of an entity in any order.
+#[test]
+fn req_rnd_172_the_rows_of_an_entity_can_come_in_any_order() {
+    let Some(context) = test_context() else {
+        return;
+    };
+    let device = &context.device;
+    let buffer = Arc::new(device.make_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: 16,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX,
+        mapped_at_creation: false,
+    }));
+    let place = Bounds::around([Vec3::ZERO, Vec3::ONE].into_iter());
+    let entity = World::new().spawn(());
+    let object = |row: u32| DrawObject {
+        entity,
+        vertex_buffer: Arc::clone(&buffer),
+        second_coordinates: None,
+        index_buffer: Arc::clone(&buffer),
+        indices: 0..3,
+        material: None,
+        kind: SurfaceKind::Opaque,
+        double_sided: false,
+        seen: true,
+        cast_shadows: true,
+        hides_repeats: false,
+        is_water: false,
+        row,
+        local: place,
+        bounds: place,
+        moving: false,
+        in_levels: None,
+    };
+    let mut table = ObjectTable::new(device);
+    let mut change = |tones: [f32; 2], order: [u32; 2]| {
+        let rows = tones.map(|tone| ModelUniformPbr {
+            base_color: [tone, tone, tone, 1.0],
+            ..Default::default()
+        });
+        table.replace(device, rows.into(), order.map(object).into(), Vec::new());
+        table.surfaces_changed()
+    };
+    assert!(!change([0.2, 0.8], [1, 0]), "nothing was there");
+    assert!(!change([0.2, 0.8], [0, 1]), "the same in another order");
+    assert!(change([0.2, 0.7], [1, 0]), "another colour of the second");
+    assert!(!change([0.2, 0.7], [1, 0]), "the same again");
 }
 
 #[test]

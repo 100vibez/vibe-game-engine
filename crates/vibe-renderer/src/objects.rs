@@ -17,6 +17,7 @@ mod in_rays;
 mod levels;
 mod lists;
 mod object;
+mod part_lights;
 mod pipelines;
 mod settling;
 mod trace;
@@ -42,6 +43,7 @@ use lists::Batch;
 pub use lists::{CameraLists, DrawList};
 use object::BatchKey;
 pub use object::DrawObject;
+use part_lights::PartLights;
 pub use pipelines::Drawing;
 pub(crate) use pipelines::{ObjectPipelines, ObjectShaders};
 
@@ -74,6 +76,8 @@ pub struct ObjectTable {
     batch_objects: Vec<u32>,
     /// Simplified copies, for rays.
     traced: RayObjects,
+    /// The light of all parts, to find out whether it changed.
+    lights: PartLights,
     rows: Vec<ModelUniformPbr>,
     rows_buffer: Buffer,
     visible: Mutex<Visible>,
@@ -115,6 +119,7 @@ impl ObjectTable {
             batches: Vec::new(),
             batch_objects: Vec::new(),
             traced: RayObjects::default(),
+            lights: PartLights::default(),
             rows: Vec::new(),
             rows_buffer,
             visible: Mutex::new(visible),
@@ -148,7 +153,8 @@ impl ObjectTable {
         traced: Vec<TraceObject>,
     ) {
         let states = row_states(&objects, &rows);
-        self.surfaces_changed = self.traced.replace(traced, |row| states[row as usize]);
+        self.surfaces_changed = self.lights.replace(&objects, &rows, &traced);
+        self.traced.replace(traced, |row| states[row as usize]);
         self.frame = self.frame.wrapping_add(1);
         let places = changed_places((&self.objects, &self.rows), (&objects, &rows));
         self.changes = places.iter().map(|p| p.0).collect();

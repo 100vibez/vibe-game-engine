@@ -31,17 +31,18 @@ What happens above 1:
 - **`Tint { color: Vec3 }` is a public component of `vibe-renderer`** (option 1), with `Tint::new` and `Tint::factor`. Scene files have it under the name `Tint`, and the editor shows a colour.
 - **`ModelUniformPbr::tint` writes it into the row of an object**, after `set_light_through`: it multiplies the colour, and the share that a thin surface passes. The glow and the alpha stay.
 - **Numbers above 1 are allowed, and the product with the picture ends at white** (option 2), for what is reflected and for what passes. The shaders do it after they have read the pictures. A colour that is cut before its picture is read would be darker than the tint says.
-- **A flag of the row, `TextureFlags::ENDS_AT_WHITE`, says that a tint above 1 is in it.** Only such a row is cut. A material without a tint is drawn as before, to the byte, also one whose own colour is above 1.
+- **A flag of the row, `TextureFlags::ENDS_AT_WHITE`, says that a tint other than white is in it.** Such a row is cut, also when only the material is brighter than white and the tint darkens it. Without a tint, or with a white one, a row is drawn as before, to the byte, also one whose own colour is above 1.
 - **A channel that is negative or not finite counts as 1, and is written as 1.** JSON has no word for such a number, and one channel would make the component unreadable.
-- **What the surfaces send back is compared by entity and part** to find out whether a reflection probe has to be drawn again, with the light that passes. The order of the objects changes when an entity gets or loses a component, so it says nothing.
+- **What the surfaces send back is compared by entity and part** to find out whether a reflection probe has to be drawn again, with the light that passes. All levels of detail are compared, as a probe chooses its levels by itself. The order of the objects changes when an entity gets or loses a component, so it says nothing.
 
 ## Consequences
 
 - The colour of the row has no room left for a meaning above 1. A row with a tint is not a material that sends back more than arrives.
 - Bounced light has the mean colour of a picture times the tint, cut at white. Where a part of a picture is cut, its mean is a little brighter there than in the picture on the screen.
-- `objects/changes.rs` compares places and shapes, and `objects/in_rays.rs` the light. A new kind of light of a surface has to be added to `InRays::light`.
+- `objects/changes.rs` compares places and shapes, and `objects/part_lights.rs` the light. A new kind of light of a surface has to be added to `light_of` there.
+- A material whose own colour is above 1 gets darker in forward lighting as soon as it has a tint that is not white. In deferred lighting it ended at white already.
 - Adding a white `Tint` draws no probe again. Before, it could, as the order of the objects changed.
 
 ## Evidence
 
-`crates/vibe-renderer/src/tint.rs`, `pbr/through.rs`, `shaders/texture_mapping.wgsl` and `objects/in_rays.rs`; the tests that REQ-RND-172 names.
+`crates/vibe-renderer/src/tint.rs`, `pbr/through.rs`, `shaders/texture_mapping.wgsl` and `objects/part_lights.rs`; the tests that REQ-RND-172 names.

@@ -61,8 +61,8 @@ impl TextureFlags {
     pub const THROUGH_HAS_SHARE: u32 = 1 << 17;
     /// The surface asks to be left out of the reflections of the screen (bit 18, REQ-RND-175).
     pub const SKIP_SCREEN_REFLECTIONS: u32 = 1 << 18;
-    /// A tint above 1 is in the colour of the row, which is therefore at most white after its
-    /// picture is read (bit 19, REQ-RND-172).
+    /// A tint that is not white is in the colour of the row, which is therefore at most white after
+    /// its picture is read (bit 19, REQ-RND-172).
     pub const ENDS_AT_WHITE: u32 = 1 << 19;
 }
 
