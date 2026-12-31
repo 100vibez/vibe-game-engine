@@ -114,16 +114,6 @@ fn sample_reflection(hit_uv: vec2<f32>, origin: vec2<f32>, roughness: f32) -> ve
     return textureSampleLevel(scene_color, scene_sampler, hit_uv, level).rgb;
 }
 
-/// Folds a place on a square back to a direction (octahedral map).
-fn oct_decode(place: vec2<f32>) -> vec3<f32> {
-    var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
-    if v.z < 0.0 {
-        let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
-        v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
-    }
-    return normalize(v);
-}
-
 /// The place of a pixel in the world.
 fn world_place(uv: vec2<f32>, pixel: vec2<i32>) -> vec3<f32> {
     let depth = textureLoad(scene_depth, pixel, 0);
@@ -196,25 +186,27 @@ fn mix_hits(rays: Rays, pixel: vec2<i32>, normal: vec3<f32>, roughness: f32) -> 
     var weights = 0.0;
     for (var i = 0; i < count; i = i + 1) {
         let ray = clamp(rays.first + vec2<i32>(i & 1, i >> 1u), vec2<i32>(0), last_ray);
-        let place = min(ray * rays.block + vec2<i32>(params.traced_pixel), last_pixel);
+        let hit = textureLoad(ssr_hit_uv, ray, 0);
+        let place = min(pixel_in_block(ray, rays.block, i32(hit.w)), last_pixel);
         let away = abs(vec2<f32>(place - pixel)) / vec2<f32>(rays.block);
         let near = max(1.0 - away, vec2<f32>(0.0));
-        let other = mirror_of(
-            textureLoad(gbuffer_normal, place, 0),
-            textureLoad(gbuffer_roughness, place, 0),
-        );
+        let normals = textureLoad(gbuffer_normal, place, 0);
+        let other = mirror_of(normals, textureLoad(gbuffer_roughness, place, 0));
         let other_normal = oct_decode(other.xy);
         let other_roughness = other.z;
-        let alike = pow(saturate(dot(normal, other_normal)), 32.0)
+        var alike = pow(saturate(dot(normal, other_normal)), 32.0)
             * saturate(1.0 - 10.0 * abs(roughness - other_roughness));
+        // It sent none, and that says nothing about what is beside it (REQ-RND-175).
+        if is_left_out(normals.zw) {
+            alike = 0.0;
+        }
         // Never nothing, for a pixel that no ray around it is like.
         let weight = near.x * near.y * alike + 1e-5;
         weights += weight;
         let confidence = confidences[i] * weight;
         if confidence > 0.0 {
-            let hit_uv = textureLoad(ssr_hit_uv, ray, 0).xy;
             let origin = (vec2<f32>(place) + 0.5) * params.inv_screen_size;
-            result.light += sample_reflection(hit_uv, origin, roughness) * confidence;
+            result.light += sample_reflection(hit.xy, origin, roughness) * confidence;
             result.confidence += confidence;
         }
     }
@@ -492,6 +484,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if params.has_marks != 0u && textureLoad(water_marks, pixel, 0).r > 0.0 {
         return vec4<f32>(scene.rgb, 1.0);
     }
+    // A material that is left out (REQ-RND-175) keeps the sky and the probes, whatever its
+    // roughness and the limit.
+    let normals = textureLoad(gbuffer_normal, pixel, 0);
+    if is_left_out(normals.zw) {
+        return vec4<f32>(scene.rgb, 1.0);
+    }
     // Most pixels of most pictures reflect nothing that is on the screen. Without the
     // gathered picture a pixel has the rays nearest to it and no others.
     let rays = find_rays(pixel);
@@ -501,7 +499,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     let reflectance = textureLoad(gbuffer_roughness, pixel, 0);
-    let mirror = mirror_of(textureLoad(gbuffer_normal, pixel, 0), reflectance);
+    let mirror = mirror_of(normals, reflectance);
     let roughness = mirror.z;
     // The sky and what is rougher than the search's limit sent no ray and take none.
     if is_wide && (depth >= 1.0 || roughness > params.roughness_limit) {

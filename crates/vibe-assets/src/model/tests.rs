@@ -201,6 +201,22 @@ fn req_rnd_157_a_pack_of_the_form_before_the_shadow_of_a_node_is_refused() {
     assert!(error.to_string().contains("build the pack again"));
 }
 
+// REQ-RND-175, criterion 5
+#[test]
+fn req_rnd_175_a_pack_of_the_form_before_the_choice_is_refused() {
+    // How a model of form 6 starts. Its materials have no byte for the choice.
+    let mut form = b"VMDL".to_vec();
+    form.extend(6_u32.to_le_bytes());
+    form.extend(1.0_f32.to_le_bytes());
+    form.extend([0; 16]);
+    let error = decode(&form, None).expect_err("the form of before is refused");
+    assert!(matches!(
+        error,
+        ModelError::OtherForm { found: 6, expected } if expected == MODEL_FORM_VERSION
+    ));
+    assert!(error.to_string().contains("build the pack again"));
+}
+
 // REQ-RND-157, criterion 2
 #[test]
 fn req_rnd_157_a_pack_with_another_value_for_a_shadow_is_refused() {

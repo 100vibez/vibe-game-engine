@@ -39,11 +39,6 @@ const HAS_EMISSIVE_TEXTURE: u32 = 8u;
 const HAS_OCCLUSION_TEXTURE: u32 = 16u;
 const SKIP_SCREEN_REFLECTIONS: u32 = 262144u;
 
-/// What is added to the first number of the shape's normal, which is from -1 to 1, where the
-/// reflections of the screen leave the surface out (REQ-RND-175). A half float has steps of
-/// 1 / 512 there.
-const LEFT_OUT: f32 = 3.0;
-
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 @group(1) @binding(0) var<storage, read> objects: array<ModelUniform>;
 // Rows of the objects that this view sees, by instance.
@@ -79,8 +74,8 @@ struct VertexOutput {
 }
 
 struct GBufferOutput {
-    // Normals with and without the normal map, unfolded, in view space. The first number of the
-    // second one carries a mark, see `LEFT_OUT`.
+    // Normals with and without the normal map, unfolded, in view space. The second one carries a
+    // mark where the reflections of the screen leave the surface out, see `with_left_out`.
     @location(0) normals: vec4<f32>,
     // Roughness (x), and F0 colour (yzw) or the clear coat (yz), see `reflectance_of`
     @location(1) reflectance: vec4<f32>,
@@ -105,13 +100,6 @@ fn with_look(occlusion: f32, look: u32) -> f32 {
     }
     // The smallest step of a half float below 16 is 1 / 128.
     return f32(look) + clamp(occlusion, 1.0 / 128.0, 1.0);
-}
-
-/// Unfolds a sphere to a square from -1 to 1 (octahedral map, Cigolle et al. 2014).
-fn oct_encode(direction: vec3<f32>) -> vec2<f32> {
-    let v = direction / (abs(direction.x) + abs(direction.y) + abs(direction.z));
-    let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
-    return select((1.0 - abs(v.yx)) * signs, v.xy, v.z >= 0.0);
 }
 
 fn to_view(direction: vec3<f32>) -> vec3<f32> {
@@ -219,7 +207,7 @@ fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
         oct_encode(to_view(flat_normal * side)),
     );
     if (flags & SKIP_SCREEN_REFLECTIONS) != 0u && camera.exposure.w != 0.0 {
-        out.normals.z += LEFT_OUT;
+        out.normals = vec4<f32>(out.normals.xy, with_left_out(out.normals.zw));
     }
     var coat = coat_with_picture(row_coat(model.texture_mapping.w), occlusion_sample, flags);
     coat = widened_coat(coat, curvature);
