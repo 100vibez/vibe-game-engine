@@ -1,4 +1,4 @@
-//! The blink when the driver asks to be put back on the road: the picture is dark in the frame
+//! The blink when the car is put back on the road or at the start: the picture is dark in the frame
 //! in which the car is elsewhere, stays dark for a moment and comes back, and the sound of the
 //! car goes and comes with it. The car itself is put back when it always was.
 //!
@@ -33,6 +33,8 @@ enum Stage {
     Over,
     /// The car is asked back: the next picture shows it elsewhere.
     Asked,
+    /// The car is put elsewhere in this frame, and nobody said so before.
+    Put,
     /// So many seconds of the dark and of the way back have passed.
     Since(f32),
 }
@@ -48,12 +50,19 @@ pub struct Dip {
 resource!(Dip);
 
 impl Dip {
+    /// Says that the car is put elsewhere in this very frame, whoever asked for it. For the
+    /// system that puts it, which runs before the blink.
+    pub fn put(&mut self) {
+        self.stage = Stage::Put;
+    }
+
     /// The next frame, `passed` seconds long. `asked` says that the car is put back in the
     /// frame after this one.
     pub(crate) fn step(&mut self, asked: bool, passed: f32) {
         self.stage = match self.stage {
-            _ if asked => Stage::Asked,
             // However long a frame is, the one that shows the car elsewhere is dark.
+            Stage::Put => Stage::Since(0.0),
+            _ if asked => Stage::Asked,
             Stage::Asked => Stage::Since(0.0),
             Stage::Since(since) if since + passed < DARK + BACK => Stage::Since(since + passed),
             Stage::Since(_) | Stage::Over => Stage::Over,
@@ -66,6 +75,7 @@ impl Dip {
         match self.stage {
             Stage::Over => 1.0,
             Stage::Asked => FIRST,
+            Stage::Put => 0.0,
             Stage::Since(since) => ((since - DARK) / BACK).clamp(0.0, 1.0),
         }
     }
@@ -100,7 +110,7 @@ pub(crate) fn step(
         // No time passes in a pause, and nobody waits in the dark.
         dip.stage = Stage::Over;
     } else {
-        dip.step(keys.back_on_road, time.delta_secs());
+        dip.step(keys.back_on_road || keys.back_to_start, time.delta_secs());
     }
     if (before, dip.stage) == (Stage::Over, Stage::Over) {
         return;
@@ -194,23 +204,52 @@ mod tests {
         cameras.iter(world).next().expect("a camera").ev100
     }
 
-    #[test]
-    fn the_game_is_dark_in_the_frame_that_puts_the_car_back_and_then_as_before() {
-        let mut game = driving();
-        game.press(KeyCode::R, true);
+    /// Plays 40 frames. Returns in which of them the car was elsewhere, and the exposure then.
+    fn moved(game: &mut Keyed) -> Option<(u32, f32)> {
         let mut dark = None;
         let mut before = game.body().0.position;
         for frame in 0..40 {
             game.frame();
             let place = game.body().0.position;
             if place.distance(before) > 3.0 {
-                dark = Some((frame, exposure(&mut game)));
+                dark = Some((frame, exposure(game)));
             }
             before = place;
         }
-        // In the frame after the key, as without a blink.
-        assert_eq!(dark, Some((1, 11.2 + BLACK)));
-        assert_eq!(exposure(&mut game), 11.2);
+        dark
+    }
+
+    #[test]
+    fn the_game_is_dark_in_the_frame_that_puts_the_car_elsewhere_and_then_as_before() {
+        for key in [KeyCode::R, KeyCode::Backspace] {
+            let mut game = driving();
+            game.press(key, true);
+            // In the frame after the key, as without a blink.
+            assert_eq!(moved(&mut game), Some((1, 11.2 + BLACK)), "{key:?}");
+            assert_eq!(exposure(&mut game), 11.2);
+        }
+    }
+
+    #[test]
+    fn a_car_that_is_put_without_a_word_before_is_dark_in_that_frame_and_as_long() {
+        let lights = |mut dip: Dip| {
+            let mut lights = Vec::new();
+            for _ in 0..20 {
+                dip.step(false, 1.0 / 60.0);
+                lights.push(dip.light());
+            }
+            lights
+        };
+        let (mut put, mut asked) = (Dip::default(), Dip::default());
+        put.put();
+        asked.step(true, 1.0 / 60.0);
+        let lights = [lights(put), lights(asked)];
+        assert_eq!(lights[0], lights[1]);
+        assert!(lights[0][0] == 0.0 && lights[0][19] == 1.0);
+        // The driver asks in the frame in which the car is put anyway.
+        put.put();
+        put.step(true, 1.0 / 60.0);
+        assert_eq!(put.light(), 0.0);
     }
 
     #[test]
