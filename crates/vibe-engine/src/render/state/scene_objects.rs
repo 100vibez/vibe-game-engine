@@ -30,6 +30,8 @@ pub(super) struct KnownEntity {
     textures: TextureIds,
     mesh: Arc<MeshSource>,
     model: Option<AssetId>,
+    /// What its colours are multiplied by (REQ-RND-172).
+    tint: Vec3,
     transform: Mat4,
     /// Of a primitive shape: what decides into how many parts its triangles are divided,
     /// and into how many they are (REQ-RND-120).
@@ -79,6 +81,7 @@ impl KnownEntity {
         let same_water = self.water == other.water
             && (self.transform == other.transform || self.sheet.is_same_at(&other.transform));
         self.entity == other.entity
+            && self.tint == other.tint
             && same_water
             && same_material
             && same_mesh
@@ -164,6 +167,7 @@ impl RenderState {
                 textures: entity.textures,
                 mesh: Arc::clone(&entity.mesh),
                 model: entity.model,
+                tint: entity.tint,
                 transform: entity.transform,
                 divided,
                 rows,
@@ -202,7 +206,7 @@ impl RenderState {
                 new.sheet = Sheet::of(entity, meshes.iter().map(|mesh| (mesh, kind)));
                 for (part_index, mesh) in meshes.iter().enumerate() {
                     let piece = Piece {
-                        entity: entity.entity,
+                        of: entity,
                         piece: part_index as u32,
                         mesh: mesh.clone(),
                         material,
@@ -213,7 +217,6 @@ impl RenderState {
                         thin: model::Thin::default(),
                         double_sided: false,
                         ground: None,
-                        shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -283,7 +286,7 @@ impl RenderState {
         let chunks = piece.mesh.chunks.iter().zip(water);
         new.objects
             .extend(chunks.map(|(chunk, is_water)| DrawObject {
-                entity: piece.entity,
+                entity: piece.of.entity,
                 vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
                 second_coordinates: second.clone(),
                 index_buffer: Arc::clone(&piece.mesh.index_buffer),
@@ -319,7 +322,8 @@ impl RenderState {
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
         values.set_pane(piece.glass[1] > 0.0);
-        values.set_light_through(piece.thin.share, piece.thin.picture);
+        values.set_light_through(piece.thin.share * piece.of.tint, piece.thin.picture);
+        values.tint(piece.of.tint);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));
         let mut flags = values.texture_params[0] as u32;

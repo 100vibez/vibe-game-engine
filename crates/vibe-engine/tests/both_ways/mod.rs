@@ -22,7 +22,7 @@ use vibe_engine::renderer::{
     AmbientLight, BodyShade, Camera, CameraExposure, DirectionalLight, LevelWater, Material, Mesh,
     PixelArtView, PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneBouncedLight,
     SceneFilm, SceneGrade, SceneSmoothing, Skybox, SpotLight, Sprite, SurfaceLooks, TextInWorld,
-    TextOnScreen, WaterDepth,
+    TextOnScreen, Tint, WaterDepth,
 };
 use vibe_engine::scene::{
     read_setting, AlwaysLoaded, BuiltScene, ComponentRegistry, InLayer, RuntimeScene,
@@ -109,6 +109,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("TextOnScreen", Writer::text::<TextOnScreen>()),
         ("WaterDepth", Writer::text::<WaterDepth>()),
         ("TileLayer", Writer::text::<TileLayer>()),
+        ("Tint", Writer::text::<Tint>()),
         // REQ-SCENE-043.
         ("Ccd", Writer::text::<Ccd>()),
         ("CollisionGroups", Writer::text::<CollisionGroups>()),

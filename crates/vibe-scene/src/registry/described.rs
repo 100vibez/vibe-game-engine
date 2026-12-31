@@ -94,7 +94,7 @@ impl ComponentRegistry {
     pub(super) fn describe_builtins(&mut self) {
         use vibe_renderer::{
             Camera, CameraExposure, DirectionalLight, PixelArtView, PointLight, ProbeVolume,
-            ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
+            ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen, Tint,
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
         let aimed = |kind: ComponentType| light(kind).field("direction", FieldKind::Vector);
@@ -138,6 +138,8 @@ impl ComponentRegistry {
                 .field("offset", FieldKind::Vector),
         );
         self.describe(in_world(ComponentType::of::<TextInWorld>("TextInWorld")));
+        let tint = ComponentType::of::<Tint>("Tint");
+        self.describe(tint.field("color", FieldKind::Colour));
     }
 
     /// Describes the settings of a scene ([`SCENE_SETTINGS`](crate::SCENE_SETTINGS)), which

@@ -73,13 +73,17 @@ flowchart TD
 ```
 
 The camera's offset and the change of the reach count together against `FREE_MOVE = 0.1`
-(`pass/shadow_pass.rs:33`, `:115-116`). A new resolution, a new light direction or a lost frame
+(`pass/shadow_pass/turns.rs`). Of the cascades that are due for this reason alone, a frame draws one:
+the one that has waited longest, and of equals the nearest (REQ-RND-176). From `NO_WAIT = 0.3` on, a
+cascade does not wait, nor does it when it is new or when something still has changed in it. A frame
+that draws such a cascade draws none of those that can wait. A new resolution, a new light direction or a lost frame
 sequence clears all kept cascades (`pass/shadow_pass.rs:252-268`).
 
 - **Filtering.** A comparison sampler with `LessEqual` and a linear filter, so each tap mixes 2×2
   texels (`pass/opaque_pass.rs:164-170`). The shader takes an N×N grid of taps one texel apart with
-  equal weights, N = `pcf_kernel_size` (`shaders/surface/sun_cascades.wgsl:67-78`). There is no
-  blocker search and no penumbra that grows with distance (not found in the code).
+  equal weights, N = `pcf_kernel_size` (`shaders/surface/sun_cascades.wgsl:67-78`). That
+  is the edge where `edge_taps` is 0. Otherwise a search finds how far away the casters are, and
+  the reads spread as far as the disc of the sun makes the edge at that distance ([ADR-0236](../decisions/ADR-0236-the-edge-of-a-sun-shadow-from-the-size-of-the-sun.md)).
 - **Bias.** Receiver plane depth bias: the slope of the surface's depth per texel comes from its
   normal and the cascade matrix, and each tap compares with `depth + dot(slope, offset)`
   (`shaders/surface/sun_cascades.wgsl:37-52`, `:54-76`; the comment cites "Isidoro 2006"). On top:
@@ -105,6 +109,7 @@ has High (`render_choices.rs:128`, `:152`). Tiers come from `QualityTier::csm_co
 | `shadow_distance` (m) | 500 | 50 | 100 | 200 | 500 |
 | `cascade_resolution` | 2048 | 1024 | 2048 | 2048 | 4096 |
 | `pcf_kernel_size` | 3 | 3 | 3 | 3 | 5 |
+| `edge_taps` | 0 | 0 | 12 | 24 | 32 |
 | `blend_enabled` | on | off | on | on | on |
 
 Source: `csm/cascade.rs:52-65`, `:77-116`. All tiers keep `split_lambda` 0.9, `depth_bias` 0.01 m
@@ -177,7 +182,8 @@ Pass times do not add up to the cost of the frame
 
 - One directional light casts shadows (`crates/vibe-engine/src/render/extraction.rs:154-156`).
 - Moving objects are drawn into their cascades in every frame (`pass/shadow_pass.rs:142-147`).
-  A kept map is drawn again whole when the camera passes 0.1 of the reach; it is not scrolled.
+  A kept map is drawn again whole when the camera passes 0.1 of the reach, or a few frames later if
+  other maps are due as well; it is not scrolled.
 - A square around the camera covers more area than a frustum fit, so shadows are a little less
   sharp (`docs/requirements/rendering/REQ-RND-006.md:43`).
 - No soft edges that grow with the distance from the caster
@@ -228,7 +234,7 @@ Pass times do not add up to the cost of the frame
 - **Gap to 2027–2030.** The engine's maps reach 50 m with a default light and 500 m in the Ultra
   tier; the 2021 talk covers 256 km² (inference). Its caching is per cascade and draws the map
   again after 0.1 of the reach, where the sources cache per page or scroll (inference). It has no
-  shadow that hardens near the caster, and no shadow data for places outside the camera's maps,
+  shadow data for places outside the camera's maps,
   which the 2025 talks feed to indirect light (inference).
 - **Directions.**
   1. *Keep cascades and close gaps*: scroll the `still` map [Acton 2012](record-sources.md#acton2012),

@@ -296,7 +296,12 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
         // Shafts of the sun in the air are the first thing to leave out.
         lit_air: if low { LitAir::None } else { LitAir::Volume },
         ground_layers: GroundLayers::of(level),
-        smoothing: Smoothing::Temporal,
+        // Local only: VIBE_LOOK_SMOOTH=off is no smoothing, plain is smoothing without holding.
+        smoothing: match std::env::var("VIBE_LOOK_SMOOTH").as_deref() {
+            Ok("off") => Smoothing::None,
+            _ => Smoothing::Temporal,
+        },
+        keep_thin_things: std::env::var("VIBE_LOOK_SMOOTH").as_deref() != Ok("plain"),
         bloom: Bloom::Glow(Default::default()),
         // This curve keeps the copper and the red of the lamps in the bright parts.
         tonemapping: Tonemapping::ACES,

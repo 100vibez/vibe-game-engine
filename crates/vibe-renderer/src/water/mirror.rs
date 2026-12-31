@@ -8,6 +8,7 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use super::LevelWater;
 use crate::culling::Frustum;
 use crate::objects::Bounds;
+use crate::slots::WaterReflection;
 
 /// Guard band for lookups displaced by the ripple normal.
 pub(super) const GUARD: f32 = 1.06;
@@ -22,6 +23,66 @@ const BLUR: f32 = 0.008 * 14.0;
 /// The angle between the middle of the picture and a mirrored ray from which on the whole mirrored
 /// view is drawn, in radians. At a right angle there is no bound for the place that a ray meets.
 const WIDEST: f32 = 1.5;
+
+/// How much of what the camera shows is in the mirrored view. The picture of it has half the
+/// height of the frame, and the ripples break it up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct MirroredDetail {
+    /// How many levels of detail coarser things are than the camera shows them.
+    pub steps: usize,
+    /// How many pixels of the mirrored picture a thing fills from side to side at least. What
+    /// sends out light is there at any size.
+    pub least: f32,
+}
+
+impl MirroredDetail {
+    pub fn of(reflection: WaterReflection) -> Option<Self> {
+        let (steps, least) = match reflection {
+            WaterReflection::MirroredView => (1, 2.),
+            WaterReflection::CoarseMirroredView => (2, 4.),
+            WaterReflection::SkyAndProbes => return None,
+        };
+        Some(Self { steps, least })
+    }
+}
+
+/// How large things are on the mirrored picture.
+pub(super) struct Sizes {
+    /// From the world to the mirrored eye.
+    view: Mat4,
+    is_parallel: bool,
+    /// The pixels of 1 m, at a depth of 1 m in a view with perspective.
+    pixels: f32,
+}
+
+impl Sizes {
+    /// For a mirrored `view` and its `projection`, on a picture with so many `columns`. It may have
+    /// another shape than the frame, as half of an odd size is rounded up.
+    pub fn new(view: &Mat4, projection: &Mat4, columns: u32) -> Self {
+        Self {
+            view: *view,
+            is_parallel: is_parallel(projection),
+            pixels: projection.x_axis.x.abs() * columns as f32 / 2.,
+        }
+    }
+
+    /// The pixels from side to side of a ball.
+    pub fn of(&self, ball: &Bounds) -> f32 {
+        let (center, radius) = (self.view.transform_point3(ball.center), ball.radius);
+        if self.is_parallel {
+            return 2. * radius * self.pixels;
+        }
+        let (aside, depth) = (center.x, -center.z);
+        // It may be around the eye.
+        if depth <= radius {
+            return f32::INFINITY;
+        }
+        // Between the two rays that touch the ball from left and right. Aside of the middle of the
+        // picture it is wider than its radius over its depth says.
+        let squared = depth * depth - radius * radius;
+        2. * radius * self.pixels * (squared + aside * aside).sqrt() / squared
+    }
+}
 
 /// What the water of a frame can mirror. Whoever draws into the mirrored view cuts by it.
 #[derive(Clone, Copy, Debug)]
@@ -285,6 +346,76 @@ mod tests {
         let whole = Frustum::from_view_proj(&(guarded(&projection) * view * flip(0.)));
         let aside = Vec3::new(18., 1., -20.);
         assert!(whole.contains_point(aside) && part.contains_point(aside));
+    }
+
+    #[test]
+    fn req_rnd_093_a_thing_has_its_size_on_the_mirrored_picture() {
+        let (view, projection) = camera();
+        let sizes = Sizes::new(&(view * flip(0.)), &guarded(&projection), 960);
+        let ahead = Vec3::new(0., 1., -20.) - EYE;
+        let across = |far: f32, radius: f32| {
+            let mut center = EYE + ahead.normalize() * far;
+            center.y *= -1.;
+            sizes.of(&Bounds {
+                center,
+                radius,
+                half_size: Vec3::splat(radius),
+            })
+        };
+        // The camera sees 1 radian from top to bottom, and the view has a guard band.
+        let expected = 540. / (100. * 2. * 0.5_f32.tan() * GUARD);
+        assert!((across(100., 0.5) - expected).abs() < 1e-2, "{expected}");
+        assert_eq!(across(1., 2.), f32::INFINITY, "the eye is in it");
+    }
+
+    // The widths of the picture, from the rays that touch the ball.
+    #[test]
+    fn req_rnd_093_a_thing_is_wider_at_the_side_of_the_picture() {
+        let projection = guarded(&directx::perspective(1., 16. / 9., 0.1, 2000.));
+        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 240);
+        for (x, z, radius) in [(0., -90., 0.8_f32), (90., -90., 0.8), (-120., -80., 3.)] {
+            let width = |ball: Vec3| {
+                let turn = (radius / ball.length()).asin();
+                let middle = (ball.x / -ball.z).atan();
+                let [left, right] = [middle - turn, middle + turn].map(f32::tan);
+                (right - left) * projection.x_axis.x * 240. / 2.
+            };
+            let center = Vec3::new(x, 0., z);
+            let half_size = Vec3::splat(radius);
+            let seen = sizes.of(&Bounds {
+                center,
+                radius,
+                half_size,
+            });
+            assert!(
+                (seen / width(center) - 1.).abs() < 1e-3,
+                "{seen} at {center}"
+            );
+        }
+    }
+
+    #[test]
+    fn req_rnd_093_parallel_rays_show_a_thing_in_one_size_everywhere() {
+        let projection = guarded(&directx::orthographic(-400., 400., -250., 250., 0.1, 900.));
+        let sizes = Sizes::new(&Mat4::IDENTITY, &projection, 240);
+        let across = |radius: f32, z: f32| {
+            let center = Vec3::new(30., 0., z);
+            let half_size = Vec3::splat(radius);
+            sizes.of(&Bounds {
+                center,
+                radius,
+                half_size,
+            })
+        };
+        for radius in [0.9, 1.1, 9.] {
+            let expected = 2. * radius * 240. / (800. * GUARD);
+            for z in [-0.5, -50., -500.] {
+                assert!(
+                    (across(radius, z) - expected).abs() < 1e-3,
+                    "{radius} m at {z}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -185,6 +185,11 @@ fn draw_views(
                 view.name(),
                 chase.boom.short
             );
+            let looks = (eye.aim - eye.place).normalize();
+            println!(
+                "  eye {:.4}, looks along {looks:.5}, {:.3} degrees from top to bottom",
+                eye.place, eye.view
+            );
         }
     }
     Ok(())

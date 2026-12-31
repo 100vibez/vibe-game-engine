@@ -269,6 +269,17 @@ A material that cuts holes with a cutoff keeps its shape in the distance: the sm
 
 *Rows of the plant from 15 m, enlarged twice, with the light through the leaves off: above, the fronds as plain smaller sizes draw them; below, with their coverage kept.*
 
+## A tint for each placed model
+
+A wood of a few tree models looks like copies when every tree has the same colours. `Tint` on the entity of a model multiplies the colours of all of its parts ([REQ-RND-172](../requirements/rendering/REQ-RND-172.md)):
+
+```json
+"Mesh": { "source": { "Asset": "models/oak.glb" } },
+"Tint": { "color": [0.95, 0.9, 0.7] }
+```
+
+The three numbers are linear, and white changes nothing. The light through a leaf takes the tint too, and so does the light that the model bounces. The emission and the transparency stay. The model keeps its materials, which a `Material` on the entity would replace. Placements that differ only in their tint are still drawn together, so a tint for each tree costs no draws.
+
 ## Looks: light in bands
 
 A cartoon game lights its things in a few flat values. The scene names its looks on one entity, and a material chooses one by name (REQ-RND-144, REQ-RND-147, [ADR-0218](../decisions/ADR-0218-looks-of-surfaces.md)).

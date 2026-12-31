@@ -53,6 +53,10 @@ COPPER_ROUTE=<folder of the pack> cargo run --release -p copper-cut
 | `collision/route.json` | The middle of the road, the start, the ends, the sun and the sky |
 | `collision/collision.json`, `collision.bin` | What the wheels stand on and what the car runs into |
 
+An entry of the list can have a `colourFactor`: three linear numbers, from 0 on, that multiply
+the base colour of the whole model at that place, bark and leaves alike. Without it nothing is
+changed. Places of one file that differ only in it are still drawn together.
+
 The places are in the world of the engine, so no axis is turned. Exposure, air and grade of a
 route are set in `look/route.rs`. Without `COPPER_ROUTE` the first 420 m are driven as before.
 

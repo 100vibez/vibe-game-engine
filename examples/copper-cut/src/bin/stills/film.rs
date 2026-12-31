@@ -68,6 +68,15 @@ pub fn draw(
         let begins = frames.iter().position(|frame| frame.station >= from);
         frames.drain(..begins.unwrap_or(0).saturating_sub(60));
     }
+    // Local only: a stretch of the route, from and to a station.
+    let end = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .and_then(|at| at.parse::<f64>().ok())
+    };
+    if let (Some(from), Some(to)) = (end("VIBE_LOOK_FROM"), end("VIBE_LOOK_TO")) {
+        frames.retain(|frame| (from..to).contains(&frame.station));
+    }
     println!(
         "{} frames, {:.1} s",
         frames.len(),

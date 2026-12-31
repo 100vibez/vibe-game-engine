@@ -122,7 +122,7 @@ impl ComponentRegistry {
         use vibe_renderer::{
             BodyShade, Camera, CameraExposure, DirectionalLight, Material, Mesh, PixelArtView,
             PointLight, ProbeVolume, ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld,
-            TextOnScreen,
+            TextOnScreen, Tint,
         };
 
         self.register::<BodyShade>("BodyShade");
@@ -143,6 +143,7 @@ impl ComponentRegistry {
         self.register::<Sprite>("Sprite");
         self.register::<TextInWorld>("TextInWorld");
         self.register::<TextOnScreen>("TextOnScreen");
+        self.register::<Tint>("Tint");
         self.register_with_defaults::<AlwaysLoaded>("AlwaysLoaded");
         self.always_loaded::<AlwaysLoaded>();
         self.register_with_defaults::<InLayer>("InLayer");

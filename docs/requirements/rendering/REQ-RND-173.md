@@ -26,6 +26,7 @@ The width is not a setting. It follows from the size of the sun in the sky: 0.93
 3. Under the edge of a slab 0.1 m above the floor, the floor 3 cm inside its shadow is as dark with a second slab 30 m above the floor, whose edge is 5 cm further inside, as without it, within 0.02.
 4. The Low level keeps the edge of one width that it had, and its pictures stay the same to the byte. So do those of any settings with `edge_taps` 0.
 5. An open flat floor does not shadow itself (REQ-RND-072, criterion 5).
+6. Where frames are smoothed over time, the reads of eight frames that follow each other are turned by eight angles with no gap of a quarter of a turn or more between them, however many frames went before. Without that smoothing they are the same for every pixel.
 
 ## Verification
 
@@ -36,6 +37,7 @@ The width is not a setting. It follows from the size of the sun in the sky: 0.93
 | 3 | `req_rnd_173_a_thing_near_the_ground_keeps_its_shadow_under_a_far_one`, in the same file |
 | 4 | `req_rnd_173_low_has_the_edge_that_it_had`, in the same file, for the settings; the pictures with `scripts/same_pictures.sh` |
 | 5 | `req_rnd_072_the_open_floor_does_not_shadow_itself_far_away` in `crates/vibe-engine/tests/render_features/sun_shadow_reach.rs`, on the GPU |
+| 6 | `req_rnd_173_the_turns_of_following_frames_are_spread_evenly` and `req_rnd_173_without_smoothing_over_time_all_reads_lie_the_same` in `crates/vibe-renderer/src/pass/shadow_pass.rs` |
 
 ## Limits
 
