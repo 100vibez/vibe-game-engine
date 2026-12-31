@@ -259,7 +259,7 @@ impl Mixer {
         let read = self.read;
         let inside = self.inside.to(f32::from(u8::from(read.inside)));
         let of = |outside: f32, in_the_car: f32| outside + (in_the_car - outside) * inside;
-        let motor = self.motor.next(read.rpm, read.torque, read.cut);
+        let motor = self.motor.next(read.rpm, read.torque, read.cut).at(ENGINE);
         let (tail, intake) = (of(1.0, 0.5), of(0.8, 1.13));
         let straight = motor.outlets.map(|x| x * tail);
         let middle = motor.intake * intake;
@@ -377,6 +377,8 @@ impl Mixer {
 
 /// The level of the whole.
 const LEVEL: f32 = 0.34;
+/// The level of the engine: its outlets, its intake, and what comes back of it from the rock.
+const ENGINE: f32 = 1.0;
 /// The level of the tyres.
 const WASH: f32 = 0.3;
 /// The level of the wind at its loudest.

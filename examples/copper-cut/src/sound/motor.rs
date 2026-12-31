@@ -22,6 +22,16 @@ pub struct Motor {
     pub intake: f32,
 }
 
+impl Motor {
+    /// All of it, so many times as loud.
+    pub fn at(self, level: f32) -> Self {
+        Self {
+            outlets: self.outlets.map(|outlet| outlet * level),
+            intake: self.intake * level,
+        }
+    }
+}
+
 /// The engine.
 #[derive(Debug, Clone)]
 pub struct Cylinders {
@@ -129,6 +139,22 @@ impl Cylinders {
         Motor {
             outlets,
             intake: hollow * 0.4 + air * breathing * 1.2,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn its_level_turns_all_of_the_engine_and_1_leaves_it_as_it_is() {
+        let mut engine = Cylinders::new(IDLE, 48_000.0);
+        for _ in 0..48_000 {
+            let motor = engine.next(5000.0, 1.0, false);
+            let parts = |motor: Motor| [motor.outlets[0], motor.outlets[1], motor.intake];
+            assert_eq!(parts(motor.at(1.0)), parts(motor));
+            assert_eq!(parts(motor.at(0.5)), parts(motor).map(|part| part * 0.5));
         }
     }
 }
