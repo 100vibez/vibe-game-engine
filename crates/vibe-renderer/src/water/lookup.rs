@@ -270,7 +270,7 @@ fn pipeline(
     });
     let source = surfaces.shader().source(SurfaceEntry::LevelWater);
     let module = crate::shader::create_shader_module(device, &source, "Level water");
-    let mirrors = [("mirrors_view", f64::from(u8::from(parts.mirrors_view)))];
+    let mirrors = f64::from(u8::from(parts.mirrored.is_some()));
     let entry_point = match (parts.has_depth, parts.copies_bed, parts.hides_rays) {
         (false, _, false) => "water_pixel",
         (false, _, true) => "water_pixel_marked",
@@ -294,7 +294,7 @@ fn pipeline(
             entry_point: Some(entry_point),
             targets: &targets,
             compilation_options: PipelineCompilationOptions {
-                constants: &mirrors,
+                constants: &[("mirrors_view", mirrors)],
                 ..Default::default()
             },
         }),
