@@ -52,7 +52,7 @@ fn pad(change: GamepadChange) -> WindowReport {
     WindowReport::Gamepad { pad: 0, change }
 }
 
-const HELD: GamepadChange = GamepadChange::Axis {
+const HELD: GamepadChange = GamepadChange::Stands {
     axis: GamepadAxis::RightTrigger,
     value: 0.75,
 };
@@ -129,6 +129,39 @@ fn req_input_021_a_trigger_that_is_held_counts_again_with_the_focus() {
         Some(0.75),
         "one frame after the focus at the latest"
     );
+}
+
+/// The trigger of the gamepad 0 is held all the time, and the gamepad 1 was used last.
+#[test]
+fn req_input_021_a_trigger_that_is_held_takes_no_other_gamepad_out_of_the_hand() {
+    let press = |pressed| {
+        let button = GamepadButton::East;
+        let change = GamepadChange::Button { button, pressed };
+        WindowReport::Gamepad { pad: 1, change }
+    };
+    let in_hand = |app: &App| {
+        let pads = app.world().resource::<Gamepads>();
+        pads.in_hand().map(crate::Gamepad::id)
+    };
+    let mut app = app_with_a_pad();
+    frame(&mut app);
+    assert_eq!(in_hand(&app), Some(0));
+    for report in [press(true), press(false)] {
+        app.world_mut().send_event(report);
+    }
+    frame(&mut app);
+    assert_eq!(in_hand(&app), Some(1));
+    for focused in [false, true] {
+        app.world_mut().send_event(WindowReport::Focused(focused));
+        app.update();
+    }
+    assert_eq!(frame(&mut app), Some(0.75));
+    assert_eq!(in_hand(&app), Some(1), "with the focus again");
+
+    app.world_mut().resource_mut::<InputRecorder>().start();
+    app.world_mut().send_event(press(true));
+    assert_eq!(frame(&mut app), Some(0.75));
+    assert_eq!(in_hand(&app), Some(1), "at the start of a recording");
 }
 
 #[test]

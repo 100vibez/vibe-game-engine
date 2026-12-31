@@ -111,4 +111,12 @@ pub enum GamepadChange {
         /// From -1 to 1 for a stick, from 0 to 1 for a trigger.
         value: f32,
     },
+    /// Where a stick or a trigger stands, said when it is asked for and not because somebody
+    /// moved it: at the start, when the window has the focus again, around a recording.
+    Stands {
+        /// The stick and its direction, or the trigger.
+        axis: GamepadAxis,
+        /// As for [`Self::Axis`].
+        value: f32,
+    },
 }

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use vibe_audio::{AudioSource, RainSound, SoundWaits, WindSound};
 use vibe_core::ecs::{Commands, Entity, OptionalRes, Query, ResMut, With, Without, World};
 use vibe_core::{hold_time, Clock};
-use vibe_input::{Keyboard, Mouse, StepsWait, Touches};
+use vibe_input::{Gamepads, Keyboard, Mouse, StepsWait, Touches};
 use vibe_renderer::SceneBouncedLight;
 
 use super::{SceneHandovers, Staged};
@@ -190,6 +190,7 @@ pub(crate) fn withhold_input(
     mut keyboard: ResMut<Keyboard>,
     mut mouse: ResMut<Mouse>,
     mut touches: ResMut<Touches>,
+    mut pads: ResMut<Gamepads>,
 ) {
     if held.get().is_none() {
         return;
@@ -197,6 +198,7 @@ pub(crate) fn withhold_input(
     keyboard.take_all();
     mouse.take_all();
     touches.take_all();
+    pads.take_all();
 }
 
 /// Shows the held change if it is ready. Runs in every frame after the requests for scenes.
@@ -253,6 +255,9 @@ fn release_all(world: &mut World) {
     }
     if let Some(mut touches) = world.get_resource_mut::<Touches>() {
         touches.release_all();
+    }
+    if let Some(mut pads) = world.get_resource_mut::<Gamepads>() {
+        pads.release_all();
     }
 }
 

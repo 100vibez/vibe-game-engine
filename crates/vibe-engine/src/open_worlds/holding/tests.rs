@@ -2,8 +2,10 @@
 //! tests say what a renderer would say, so they need no GPU.
 
 use vibe_core::ecs::{EventReader, Res, With};
-use vibe_core::{App, Clock, Name, Phase, Time, WindowReport};
-use vibe_input::KeyCode;
+use vibe_core::{
+    App, Clock, GamepadAxis, GamepadButton, GamepadChange, Name, Phase, Time, WindowReport,
+};
+use vibe_input::{Gamepad, Gamepads, KeyCode};
 
 use super::*;
 use crate::frame_trace::FrameTrace;
@@ -284,15 +286,36 @@ fn req_scene_045_a_held_change_can_be_removed_or_replaced_in_one_frame() {
 struct Seen {
     w: bool,
     w_new: bool,
+    throttle: f32,
     pressed: Vec<String>,
 }
 vibe_core::resource!(Seen);
 
-fn look(keys: Res<Keyboard>, mut menus: EventReader<MenuPressed>, mut seen: ResMut<Seen>) {
+fn look(
+    keys: Res<Keyboard>,
+    pads: Res<Gamepads>,
+    mut menus: EventReader<MenuPressed>,
+    mut seen: ResMut<Seen>,
+) {
+    seen.throttle = pads.in_hand().map_or(0.0, Gamepad::right_trigger);
     seen.w = keys.pressed(KeyCode::W);
     seen.w_new = keys.just_pressed(KeyCode::W);
     let pressed = menus.read().map(|event| event.button.clone());
     seen.pressed.extend(pressed);
+}
+
+const SOUTH: GamepadChange = GamepadChange::Button {
+    button: GamepadButton::South,
+    pressed: true,
+};
+const THROTTLE: GamepadChange = GamepadChange::Axis {
+    axis: GamepadAxis::RightTrigger,
+    value: 1.0,
+};
+
+fn pad(app: &mut App, change: GamepadChange) {
+    let report = WindowReport::Gamepad { pad: 0, change };
+    app.world_mut().send_event(report);
 }
 
 fn key(app: &mut App, key: KeyCode, pressed: bool) {
@@ -319,12 +342,14 @@ fn req_scene_045_menus_answer_and_the_new_scene_gets_no_input() {
     app.world_mut().insert(staged, in_front);
 
     key(&mut app, KeyCode::W, true);
+    pad(&mut app, THROTTLE);
     key(&mut app, KeyCode::Enter, true);
     app.update();
     key(&mut app, KeyCode::Enter, false);
     app.update();
     let seen = app.world().resource::<Seen>();
     assert!(!seen.w && !seen.w_new, "no key for the new scene");
+    assert_eq!(seen.throttle, 0.0, "nor a gamepad");
     assert_eq!(seen.pressed, ["quit"], "the menu that is seen answers");
 
     // A modal menu keeps every key from the game.
@@ -340,6 +365,7 @@ fn req_scene_045_menus_answer_and_the_new_scene_gets_no_input() {
         "a key that is still held counts in the first picture"
     );
     assert!(!seen.w_new);
+    assert_eq!(seen.throttle, 1.0);
 }
 
 #[test]
@@ -404,6 +430,7 @@ fn req_scene_045_the_first_picture_of_a_game_waits_too() {
         pressed: true,
     };
     app.world_mut().send_event(key);
+    pad(&mut app, SOUTH);
     app.update();
     assert!(app.world().contains_resource::<StepsWait>());
     say(&mut app, &[], None);
@@ -411,6 +438,9 @@ fn req_scene_045_the_first_picture_of_a_game_waits_too() {
     assert!(!app.world().contains_resource::<StepsWait>());
     let keyboard = app.world().resource::<Keyboard>();
     assert!(!keyboard.pressed(KeyCode::W), "a new press is needed");
+    let pad = app.world().resource::<Gamepads>().get(0);
+    let south = pad.map(|pad| pad.pressed(GamepadButton::South));
+    assert_eq!(south, Some(false), "also of a gamepad");
     assert!(!app.world().contains_resource::<HeldScene>());
     app.update();
     assert_eq!(app.world().resource::<Time>().elapsed(), elapsed + FRAME);

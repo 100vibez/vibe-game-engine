@@ -58,7 +58,12 @@ impl DeadZone {
 
 /// Whether a change says something. A value that is no number does not.
 pub(crate) fn is_valid(change: &GamepadChange) -> bool {
-    !matches!(change, GamepadChange::Axis { value, .. } if !value.is_finite())
+    match change {
+        GamepadChange::Axis { value, .. } | GamepadChange::Stands { value, .. } => {
+            value.is_finite()
+        }
+        _ => true,
+    }
 }
 
 /// `value`, from 0 to 1, without the part of the way that does not count. A dead zone as wide
@@ -79,6 +84,8 @@ pub struct Gamepad {
     buttons: HashMap<GamepadButton, KeyState>,
     axes: HashMap<GamepadAxis, f32>,
     dead: DeadZone,
+    /// Something else has it for the rest of the frame.
+    is_taken: bool,
 }
 
 impl Gamepad {
@@ -89,6 +96,7 @@ impl Gamepad {
             buttons: HashMap::new(),
             axes: HashMap::new(),
             dead,
+            is_taken: false,
         }
     }
 
@@ -99,7 +107,8 @@ impl Gamepad {
     }
 
     fn state(&self, button: GamepadButton) -> KeyState {
-        self.buttons.get(&button).copied().unwrap_or_default()
+        let state = self.buttons.get(&button).filter(|_| !self.is_taken);
+        state.copied().unwrap_or_default()
     }
 
     /// Whether a button is down.
@@ -159,7 +168,8 @@ impl Gamepad {
     /// the [`GamepadLayout`] says so.
     #[must_use]
     pub fn raw(&self, axis: GamepadAxis) -> f32 {
-        self.axes.get(&axis).copied().unwrap_or(0.0)
+        let value = self.axes.get(&axis).filter(|_| !self.is_taken);
+        value.copied().unwrap_or(0.0)
     }
 
     /// Notes a button of the device. Returns whether it is a new press.
@@ -263,7 +273,7 @@ impl Gamepads {
 
     /// The gamepad for a game with one player: the one that was used last, or the first one
     /// while none was. Used is a button that is pressed anew, and a stick or a trigger that
-    /// moves outside its dead zone.
+    /// moves outside its dead zone. While none is in hand, one that is held there will do.
     #[must_use]
     pub fn in_hand(&self) -> Option<&Gamepad> {
         let used = self.in_hand.and_then(|id| self.pads.get(&id));
@@ -313,6 +323,7 @@ impl Gamepads {
             return;
         }
         let (dead, layout) = (self.dead, &self.layout);
+        let is_free = self.in_hand.is_none();
         let pad = self
             .pads
             .entry(id)
@@ -320,6 +331,10 @@ impl Gamepads {
         let is_used = match change {
             GamepadChange::Button { button, pressed } => pad.press(button, pressed, layout),
             GamepadChange::Axis { axis, value } => pad.set(axis, layout.value(axis, value)),
+            // It is held, but nobody took it up now: another one that is in hand stays so.
+            GamepadChange::Stands { axis, value } => {
+                pad.set(axis, layout.value(axis, value)) && is_free
+            }
             GamepadChange::Connected | GamepadChange::Removed => false,
         };
         if is_used {
@@ -342,6 +357,21 @@ impl Gamepads {
         self.told = false;
     }
 
+    /// Takes every gamepad for the rest of this frame: for the systems that run after, no
+    /// button is down and no stick or trigger moved. They are back in the next frame.
+    pub fn take_all(&mut self) {
+        for pad in self.pads.values_mut() {
+            pad.is_taken = true;
+        }
+    }
+
+    /// Releases everything and forgets which gamepad was in hand, as after a wait in which the
+    /// game did not run. Only what is done from now on counts, in the game and in a recording.
+    pub fn release_all(&mut self) {
+        self.let_go();
+        self.in_hand = None;
+    }
+
     /// Has the reader say again which gamepads there are and how their sticks and triggers
     /// stand, without letting go of anything.
     pub(crate) fn ask(&mut self) {
@@ -362,13 +392,12 @@ impl Gamepads {
             self.source = source;
             self.forget();
         }
-        for state in self
-            .pads
-            .values_mut()
-            .flat_map(|pad| pad.buttons.values_mut())
-        {
-            state.just_pressed = false;
-            state.just_released = false;
+        for pad in self.pads.values_mut() {
+            pad.is_taken = false;
+            for state in pad.buttons.values_mut() {
+                state.just_pressed = false;
+                state.just_released = false;
+            }
         }
     }
 

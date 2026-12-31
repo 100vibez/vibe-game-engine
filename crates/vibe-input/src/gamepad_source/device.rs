@@ -191,7 +191,7 @@ impl Device for Gilrs {
                 trigger_of(button).zip(value)
             });
             for (axis, value) in sticks.into_iter().chain(triggers).flatten() {
-                say(GamepadChange::Axis { axis, value });
+                say(GamepadChange::Stands { axis, value });
             }
         }
         reports

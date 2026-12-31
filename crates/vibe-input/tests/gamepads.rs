@@ -154,6 +154,33 @@ fn req_input_021_the_focus_said_again_releases_nothing() {
 }
 
 #[test]
+fn req_input_021_a_gamepad_that_is_taken_reads_as_let_go_until_the_next_frame() {
+    let mut app = app();
+    let held = [
+        button(GamepadButton::South, true),
+        axis(GamepadAxis::LeftStickX, 1.0),
+        axis(GamepadAxis::RightTrigger, 1.0),
+    ];
+    frame(&mut app, 0, &held);
+    app.world_mut().resource_mut::<Gamepads>().take_all();
+    let taken = pad(&app, 0);
+    assert!(!taken.pressed(GamepadButton::South) && !taken.just_pressed(GamepadButton::South));
+    assert_eq!(taken.down().count(), 0);
+    assert_eq!(
+        (taken.stick(Stick::Left).0, taken.right_trigger()),
+        (0.0, 0.0)
+    );
+
+    frame(&mut app, 0, &[]);
+    let back = pad(&app, 0);
+    assert!(back.pressed(GamepadButton::South) && !back.just_pressed(GamepadButton::South));
+    assert_eq!(
+        (back.stick(Stick::Left).0, back.right_trigger()),
+        (1.0, 1.0)
+    );
+}
+
+#[test]
 fn req_input_022_a_stick_grows_from_the_end_of_its_dead_zone_to_one() {
     let mut app = app();
     let mut at = |x: f32, y: f32| {

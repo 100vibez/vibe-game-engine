@@ -2,7 +2,9 @@
 //! and while it plays, and whose gamepad it is before, between and after.
 
 use vibe_core::{App, GamepadAxis, GamepadButton, GamepadChange, InputGate, WindowReport};
-use vibe_input::{Gamepad, Gamepads, InputPlayer, InputPlugin, InputRecorder, InputRecording};
+use vibe_input::{
+    Gamepad, Gamepads, InputPlayer, InputPlugin, InputRecorder, InputRecording, StepsWait,
+};
 
 const SOUTH: GamepadChange = GamepadChange::Button {
     button: GamepadButton::South,
@@ -203,6 +205,69 @@ fn req_input_021_a_recording_that_follows_another_has_only_its_own_gamepads() {
     play(&mut app, recorded(7));
     app.update();
     assert_eq!(ids(&app), [7]);
+}
+
+/// REQ-SCENE-045: the game does not run before its first picture, and then everything is let go.
+#[test]
+fn req_input_021_what_was_done_before_the_first_picture_is_in_neither() {
+    let mut app = app();
+    app.insert_resource(StepsWait);
+    record(&mut app);
+    frame(&mut app, 0, &[GamepadChange::Connected]);
+    let held = axis(GamepadAxis::RightTrigger, 0.75);
+    frame(&mut app, 1, &[GamepadChange::Connected, SOUTH, held]);
+    app.world_mut().remove_resource::<StepsWait>();
+    app.world_mut().resource_mut::<Gamepads>().release_all();
+    let mut live = Vec::new();
+    for changes in [&[][..], &[held], &[SOUTH]] {
+        frame(&mut app, 1, changes);
+        live.push(read(&app));
+    }
+    assert_eq!(live[2].0, Some(1), "pressed anew");
+    let recording = stop(&mut app);
+    assert_eq!(played(&mut self::app(), recording), live);
+}
+
+/// The window loses the focus between the last frame of a recording and the next one.
+#[test]
+fn req_input_021_the_focus_that_is_lost_at_the_end_of_a_recording_lets_go() {
+    let mut app = app();
+    play(&mut app, recorded(2));
+    app.update();
+    app.update();
+    let held = [SOUTH, axis(GamepadAxis::RightTrigger, 0.75)];
+    admit(&mut app, 4, &held);
+    InputGate::default().admit(app.world_mut(), WindowReport::Focused(false));
+    app.update();
+    let (_, pads) = read(&app);
+    assert_eq!(
+        pads,
+        [(4, [0.0; 6], false, true)],
+        "a tap, and nothing is held"
+    );
+}
+
+/// The game stops a recording while it loads, with the news of the gamepad told or not yet.
+#[test]
+fn req_input_021_a_recording_that_stops_during_a_load_keeps_no_gamepad_that_is_gone() {
+    for is_told in [true, false] {
+        let mut app = app();
+        app.world_mut()
+            .resource_mut::<InputRecorder>()
+            .start_with_loads();
+        frame(&mut app, 4, &[GamepadChange::Connected]);
+        let mut recorder = app.world_mut().resource_mut::<InputRecorder>();
+        recorder.loads().request("town");
+        app.update();
+        admit(&mut app, 4, &[GamepadChange::Removed]);
+        admit(&mut app, 9, &[GamepadChange::Connected]);
+        if is_told {
+            app.update();
+        }
+        app.world_mut().resource_mut::<InputRecorder>().stop();
+        app.update();
+        assert_eq!(ids(&app), [9], "told: {is_told}");
+    }
 }
 
 /// REQ-INPUT-020: the loading view alone has the input during a load.

@@ -158,8 +158,9 @@ fn outlasts_wait(report: &WindowReport) -> bool {
         }
         WindowReport::Focused(focused) => !focused,
         WindowReport::PointerMoved { .. } => true,
+        // Where its sticks and triggers stand is asked for again after the wait.
         WindowReport::Gamepad { change, .. } => {
-            !matches!(change, GamepadChange::Button { pressed: true, .. })
+            matches!(change, GamepadChange::Connected | GamepadChange::Removed)
         }
         _ => false,
     }

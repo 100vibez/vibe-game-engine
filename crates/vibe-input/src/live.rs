@@ -70,8 +70,10 @@ pub(crate) fn route(world: &mut World, report: WindowReport) -> bool {
     let is_pad = matches!(report, WindowReport::Gamepad { .. });
     // The next frame is the first one of a recording, which has gamepads of its own.
     let is_too_late = is_pad && player.is_starting();
-    // Or the first one after it, in which those of the machine count.
-    let returns = player.returning_to_window() || is_pad && player.is_returning();
+    // Or the first one after it, in which those of the machine count, as far as the window has
+    // the focus.
+    let is_for_pads = is_pad || matches!(report, WindowReport::Focused(_));
+    let returns = player.returning_to_window() || is_for_pads && player.is_returning();
     let mut live = world.resource_mut::<Live>();
     if active {
         live.input.push(report);
@@ -94,6 +96,15 @@ impl Live {
                 reports.send(report);
             }
         }
+    }
+
+    /// Ends a run with loads. It can end during one, with reports that nobody was told yet.
+    fn end(&mut self, playback: bool, reports: &mut EventWriter<WindowReport>) {
+        self.game = Down::default();
+        self.waited = false;
+        let untold = self.input.drain(..).filter(comes_or_goes);
+        self.missed.extend(untold);
+        self.catch_up(playback, reports);
     }
 
     fn deliver(
@@ -150,9 +161,7 @@ pub(crate) fn prepare(
         if let Some((old, max, played)) = live.before.take() {
             *fixed = old;
             clock.set_max_frame(max);
-            live.game = Down::default();
-            live.catch_up(played, &mut reports);
-            live.waited = false;
+            live.end(played, &mut reports);
             // Playback emits the remaining releases itself.
             if !played {
                 keyboard.release_all();
