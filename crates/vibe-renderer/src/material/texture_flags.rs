@@ -1,5 +1,7 @@
 //! Which textures a material has.
 
+use super::Material;
+
 /// Bit flags indicating which textures are present in a material.
 ///
 /// These flags are used in the shader to determine which texture samples
@@ -57,4 +59,17 @@ impl TextureFlags {
     pub const THROUGH_HAS_COLOUR: u32 = 1 << 16;
     /// The alpha of the picture of a thin surface multiplies the share (bit 17).
     pub const THROUGH_HAS_SHARE: u32 = 1 << 17;
+    /// The surface asks to be left out of the reflections of the screen (bit 18, REQ-RND-175).
+    pub const SKIP_SCREEN_REFLECTIONS: u32 = 1 << 18;
+}
+
+impl Material {
+    /// The flags that the material sets by itself, whatever textures it has.
+    pub(crate) fn own_flags(&self) -> u32 {
+        if self.skip_screen_reflections {
+            TextureFlags::SKIP_SCREEN_REFLECTIONS
+        } else {
+            TextureFlags::NONE
+        }
+    }
 }

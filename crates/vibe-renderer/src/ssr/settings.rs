@@ -56,6 +56,12 @@ pub struct SsrSettings {
     /// surface that is close to a mirror.
     #[serde(default = "SsrSettings::has_cone_borders")]
     pub cone_borders: bool,
+
+    /// Whether rays are sent from every material, also from one that asks to be left out
+    /// ([`Material::skip_screen_reflections`](crate::Material::skip_screen_reflections),
+    /// REQ-RND-175). Only the highest level does.
+    #[serde(default)]
+    pub every_material: bool,
 }
 
 impl Default for SsrSettings {
@@ -72,6 +78,7 @@ impl Default for SsrSettings {
             intensity: 1.0,
             debug_mode: 0,
             cone_borders: true,
+            every_material: false,
         }
     }
 }
@@ -122,6 +129,7 @@ impl SsrSettings {
             refinement_steps: 16,
             half_resolution: false,
             roughness_threshold: 0.7,
+            every_material: true,
             ..Default::default()
         }
     }

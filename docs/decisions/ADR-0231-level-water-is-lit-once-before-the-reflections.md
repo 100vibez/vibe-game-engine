@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-29 |
-| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), [REQ-RND-163](../requirements/rendering/REQ-RND-163.md), issue #1711 |
+| Serves | [REQ-RND-093](../requirements/rendering/REQ-RND-093.md), [REQ-RND-163](../requirements/rendering/REQ-RND-163.md), [REQ-RND-164](../requirements/rendering/REQ-RND-164.md), issues #1711 and #1736 |
 | Rests on | [ADR-0173](ADR-0173-level-water-mirror.md), [ADR-0223](ADR-0223-a-clear-coat-over-a-material.md) |
 
 ## Context
@@ -59,6 +59,32 @@ The plan of issue #1711 had put it after them, so that the reflections of the be
 
 The map is a picture with 8 bits a channel and no format of its own. It is a new kind of texture, `Numbers`, which no setting can compress in blocks. A height field of floats was the other way: four times the memory for steps that nobody sees in deep water.
 
+## Water in a wind
+
+`WaterWind` gives the water the waves of a wind ([REQ-RND-164](../requirements/rendering/REQ-RND-164.md)). The three waves that `LevelWater` has without it stay as they are.
+
+- **The waves are a sum in the shader**, 4 to 16 of them, and no picture that repeats. The processor gives each its length, its direction and its phase at the time of the world, counted from the camera, so that a far place of the world has no coarser waves. The lengths go down in even steps of their logarithm from the longest that the wind and the open water allow, and each step has the same share of the slope. Their crests come in groups, which take no slope away and add none.
+- **The wind says how steep they are, and the water how long.** The mean square slope is that of Cox and Munk. The longest wave is that of Hasselmann and others for a wind that has gone over so much water. A pond of 100 m has waves of less than half a metre, so waves of 4 m, which the issue asked for at first, are not on it.
+- **What a pixel cannot show goes into the roughness.** Each wave is kept by `exp(-h² / 4)`, where `h` is how many radians of it the pixel holds. The part that is lost is added to the variance of the slopes, with that of the waves that are too short to be drawn.
+- **The mirrored picture is read along the tilt to the eye.** At a flat angle the ripples stretch a thing far down and hardly aside. So a pixel looks 6 to 16 times, with the normal tilted to the eye and away from it, each time as far as the thing there is away. How much is mirrored is the closed form of Bruneton and others (2010). On water whose waves lie level it is within 0.04 of the sum over all tilts, for slopes from 0.04 to 0.2 and from 1 to 60 degrees. On the side of a steep wave it is farther off: 0.37 for 0.42, for a wave as steep as 0.6 that is seen from 38 degrees.
+- **The glare of the sun is a formula and not in the mirrored picture.** The disc is so small that single looks find it or miss it, and the water sparkles. So the mirrored sky has no disc for water in a wind, and the sun and the lamps are added as on any other surface of that roughness.
+- **The steepest slope is held** at three standard deviations, so that the cut of the mirrored view (ADR-0173) has a limit to go by. Both sides read the same two numbers.
+- **Not built:** looks that are shifted from pixel to pixel in squares of 2 × 2. With four looks the squares can be seen, and they flicker.
+
+Cost on an Apple M5 at 2560 × 1440, release build, the pond of 110 × 75 m from 1.2 m above its bank, where the water has a quarter of the picture. Medians of 200 whole frames, the middle one of five rounds in turns, 30 December 2026, on a quiet machine:
+
+| | Sky and probes | Mirrored view |
+|---|---|---|
+| Without a wind | 2.03 ms | 2.29 ms |
+| 4 waves, 6 looks | 2.23 | 2.80 |
+| 8 waves, 8 looks | 2.32 | 2.99 |
+| 12 waves, 10 looks | 2.41 | 3.20 |
+| 16 waves, 16 looks | 2.50 | 3.70 |
+
+So 12 waves take 0.38 ms, and 0.91 with the mirrored view. A wave takes 0.023 ms, and the looks into the mirrored picture take the rest.
+
+**The aim for the time.** The first one was 0.1 ms for 12 waves in this very picture. It was a guess from before the first measurement, it is missed, and it was wrong: at 0.023 ms a wave, it leaves room for four waves and for no look into the mirrored picture. The aim now is a fiftieth of a frame at 60 pictures a second: **0.3 ms for the wind at High, with the mirrored view, at 1920 × 1080 on an RTX 2080 SUPER, at the pond of a real place.** It was set before anything was measured there. If it is missed, what gives way is fewer looks or fewer waves on High, not the aim a second time. A cheaper way to draw a wave has not been tried. The fold into the roughness takes less than 0.01 ms.
+
 ## Consequences
 
 - A shiny surface beside the water mirrors the finished water.
@@ -86,4 +112,4 @@ With the reflections on the screen at `High`, the rays that the hidden ground se
 
 ## Evidence
 
-`crates/vibe-renderer/src/water/`, `crates/vibe-renderer/src/objects/lists.rs`, `crates/vibe-engine/tests/render_features/level_water_order.rs`, `level_water_marks.rs`, `level_water_hidden.rs`.
+`crates/vibe-renderer/src/water/`, `crates/vibe-renderer/src/objects/lists.rs`, `crates/vibe-engine/tests/render_features/level_water_order.rs`, `level_water_marks.rs`, `level_water_hidden.rs`, `level_water_wind.rs`.

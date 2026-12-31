@@ -103,7 +103,7 @@ fn asked_at(pixel: vec2<u32>, depth: f32) -> Asked {
     let normal = to_world(oct_decode(normals.xy));
     let viewer = toward_viewer(position);
     let reflected = reflect(-viewer, normal);
-    let flat_normal = to_world(oct_decode(normals.zw));
+    let flat_normal = to_world(oct_decode(flat_part(normals.zw)));
     let both = any(normal != reflected);
     return Asked(position, flat_normal, viewer, oct_encode(normal), oct_encode(reflected), both);
 }
@@ -268,7 +268,7 @@ fn surface_at(pixel: vec2<u32>) -> Surface {
     let size = textureDimensions(gbuffer_depth);
     let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size);
     let world = camera.inverse_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    let normal = to_world(oct_decode(textureLoad(gbuffer_normals, vec2<i32>(pixel), 0).zw));
+    let normal = to_world(oct_decode(flat_part(textureLoad(gbuffer_normals, vec2<i32>(pixel), 0).zw)));
     return Surface(world.xyz / world.w, normal, depth < 1.0);
 }
 

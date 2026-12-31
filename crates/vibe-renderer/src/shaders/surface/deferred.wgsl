@@ -48,7 +48,7 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
     surface.position = world.xyz / world.w;
     surface.viewer = toward_viewer(surface.position);
     surface.normal = to_world(oct_decode(normals.xy));
-    surface.flat_normal = to_world(oct_decode(normals.zw));
+    surface.flat_normal = to_world(oct_decode(flat_part(normals.zw)));
     surface.albedo = base_color.rgb;
     surface.metallic = base_color.a;
     let reflectance = textureLoad(gbuffer_reflectance, pixel, 0);

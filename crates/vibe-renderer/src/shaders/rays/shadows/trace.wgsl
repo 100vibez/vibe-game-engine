@@ -127,7 +127,7 @@ fn one_sample(receiver: Receiver, random: vec2f, guide: ShadowSample) -> ShadowS
 
 fn trace_receiver(pixel: vec2u, depth: f32) -> ShadowSample {
     let view = view_at(shadow_frame, pixel, depth);
-    let normal = oct_decode(textureLoad(shadow_normals, vec2i(pixel), 0).zw);
+    let normal = oct_decode(flat_part(textureLoad(shadow_normals, vec2i(pixel), 0).zw));
     let world = (shadow_frame.inverse_view * vec4f(view, 1.0)).xyz;
     let world_normal = normalize((shadow_frame.inverse_view * vec4f(normal, 0.0)).xyz);
     let guide = ShadowSample(pack2x16float(vec2f(1.0, 0.0)), -view.z, pack2x16snorm(oct_encode(world_normal)), 0u);

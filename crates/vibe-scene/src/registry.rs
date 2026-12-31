@@ -134,6 +134,7 @@ impl ComponentRegistry {
         self.register::<ProbeVolume>("ProbeVolume");
         self.register_with_defaults::<vibe_renderer::LevelWater>("LevelWater");
         self.register::<vibe_renderer::WaterDepth>("WaterDepth");
+        self.register::<vibe_renderer::WaterWind>("WaterWind");
         self.register_with_defaults::<vibe_renderer::SurfaceLooks>("SurfaceLooks");
         self.register::<ReflectionProbe>("ReflectionProbe");
         self.register::<Skybox>("Skybox");
