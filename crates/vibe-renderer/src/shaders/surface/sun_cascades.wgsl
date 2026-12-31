@@ -124,7 +124,7 @@ fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, turn: f32, cascade_idx: 
     let edge = find_sun_edge(place, depth, slope, widening, turn, cascade_idx);
     var lit = 0.0;
     for (var i = 0u; i < csm.edge_taps; i++) {
-        let away = edge.radius * sqrt((f32(i) + 0.5) / f32(csm.edge_taps));
+        let away = edge.radius * sqrt((f32(i) + sun_edge_inner) / f32(csm.edge_taps));
         let angle = turn + f32(i) * EDGE_TURN;
         let offset = away * vec2<f32>(cos(angle), sin(angle));
         // Beside things count only from the distance at which they hide the sun this far aside.
@@ -148,13 +148,32 @@ fn sample_sun_map(clip: vec3<f32>, normal: vec3<f32>, turn: f32, cascade_idx: u3
 /// one texel of a map, and reads that lie the same for all pixels show it once for each of them,
 /// side by side. Turned by another angle in each pixel and frame, smoothing over time makes one
 /// soft spot of them.
+var<private> sun_edge_inner: f32 = 0.5;
 fn sun_edge_turn(pixel: vec2<i32>) -> f32 {
     if csm.edge_turn < 0.0 {
         return 0.0;
     }
-    // Interleaved gradient noise (Jimenez 2014), as in `lens.wgsl`.
-    let noise = fract(52.9829189 * fract(dot(vec2<f32>(pixel), vec2<f32>(0.06711056, 0.00583715))));
-    return 6.2831853 * fract(noise + csm.edge_turn);
+    let way = u32(csm.edge_turn) / 100u;
+    let frame = u32(csm.edge_turn) % 100u;
+    let turned = fract(csm.edge_turn) / 0.99;
+    var at = vec2<f32>(pixel);
+    if way == 2u {
+        at += 5.588238 * f32(frame);
+    }
+    var noise = fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715))));
+    if way == 1u || way == 3u {
+        var n = u32(pixel.x) * 1664525u + u32(pixel.y) * 1013904223u;
+        n = ((n >> ((n >> 28u) + 4u)) ^ n) * 277803737u;
+        n = (n >> 22u) ^ n;
+        noise = f32(n & 0xffffu) / 65536.0;
+        if way == 3u {
+            sun_edge_inner = fract(f32(n >> 16u) / 65536.0 + turned * 1.3247);
+        }
+    }
+    if way == 2u {
+        return 6.2831853 * noise;
+    }
+    return 6.2831853 * fract(noise + turned);
 }
 
 /// Part of the light of the sun that arrives at a place.

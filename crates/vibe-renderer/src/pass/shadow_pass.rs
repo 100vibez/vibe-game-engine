@@ -307,7 +307,12 @@ fn edge_turn(resources: &PassResources) -> f32 {
     if resources.jitter_offset == [0.0, 0.0] {
         return -1.0;
     }
-    (resources.taa_frame_index as f32 * 0.618_034).fract()
+    let turn = (resources.taa_frame_index as f32 * 0.618_034).fract();
+    // Local only: which way the turn goes from pixel to pixel, and the number of the frame.
+    let way = std::env::var("VIBE_LOOK_DOTS")
+        .ok()
+        .and_then(|way| way.parse::<u32>().ok());
+    (way.unwrap_or(0) * 100 + resources.taa_frame_index as u32 % 64) as f32 + turn * 0.99
 }
 
 /// The centre of the cascades of the camera, and how many times further than the settings
