@@ -161,6 +161,8 @@ struct RayMarchResult {
     uv: vec2<f32>,
     depth: f32,
     confidence: f32,
+    // The ray stayed hidden to its end: nobody knows what it met.
+    is_lost: bool,
 }
 
 /// Whether a depth of the picture is of something farther away than a ray was when it went
@@ -213,6 +215,7 @@ fn trace_ray(
     result.uv = vec2<f32>(0.0);
     result.depth = 0.0;
     result.confidence = 0.0;
+    result.is_lost = false;
 
     let start_uv = ndc_to_uv(ray_start_ndc.xy);
     let end_uv = ndc_to_uv(ray_end_ndc.xy);
@@ -292,6 +295,8 @@ fn trace_ray(
         prev_t = t;
         prev_behind = is_behind;
     }
+
+    result.is_lost = !result.hit && prev_behind;
 
     // Calculate confidence
     if result.hit {
@@ -398,7 +403,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // The fade towards the limit of roughness is the resolve's (`reflection_of`), with
     // the roughness that it resolves for.
 
-    // Store results
+    // Store results. The alpha of the mask is 1 for a ray that has an answer. A lost one has
+    // none, as if it had not been sent: the rays beside it answer for it (REQ-RND-174).
     textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, 0.0));
-    textureStore(output_mask, pixel, vec4<f32>(result.confidence, 0.0, 0.0, 1.0));
+    textureStore(output_mask, pixel, vec4<f32>(result.confidence, 0.0, 0.0, select(1.0, 0.0, result.is_lost)));
 }
