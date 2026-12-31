@@ -37,7 +37,9 @@ struct SsaoParams {
     steps: u32,
     // Pixels of the picture for one result, in both directions.
     scale: u32,
-    _padding: vec2<u32>,
+    // The most that the radius covers on the screen, as a part of its height.
+    largest_reach: f32,
+    _padding: u32,
 }
 
 struct CameraUniform {
@@ -194,9 +196,10 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec2<f32> {
     let perspective = camera.proj[3].w == 0.0;
     let to_camera = select(vec3<f32>(0.0, 0.0, 1.0), normalize(-origin), perspective);
 
-    // Pixels that the radius covers.
+    // Pixels that the radius covers, and no more than the settings allow (REQ-RND-177).
     let distance = select(1.0, -origin.z, perspective);
-    let reach = params.radius * camera.proj[1].y * 0.5 * size.y / distance;
+    let covered = params.radius * camera.proj[1].y * 0.5 * size.y / distance;
+    let reach = min(covered, params.largest_reach * size.y);
 
     // Every pixel of a 4x4 block looks in another direction, and at other distances.
     let turn = f32((((cell.x + cell.y) & 3) << 2u) + (cell.x & 3)) / 16.0 + 0.5 / 16.0;

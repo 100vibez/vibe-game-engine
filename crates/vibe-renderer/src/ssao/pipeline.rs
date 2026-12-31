@@ -297,7 +297,8 @@ fn params(settings: &SsaoSettings) -> SsaoParams {
         slices: settings.slices.max(1),
         steps: settings.steps.max(1),
         scale: settings.scale(),
-        _padding: [0; 2],
+        largest_reach: settings.reach_limit(),
+        _padding: 0,
     }
 }
 

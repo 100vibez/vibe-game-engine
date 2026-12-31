@@ -160,10 +160,19 @@ fn occlusion_works_at_any_size() {
 /// The part of the surroundings that the engine finds free, for each point.
 /// The only light is a sky that is the same everywhere.
 fn visible(scene: &mut TestScene, points: &[Vec3]) -> Option<Vec<f32>> {
+    visible_with(scene, points, &QualityTier::High.ssao_settings())
+}
+
+/// The same with other settings.
+fn visible_with(
+    scene: &mut TestScene,
+    points: &[Vec3],
+    settings: &SsaoSettings,
+) -> Option<Vec<f32>> {
     // Without any light, the engine adds one of its own.
     scene.sun(sun_light().with_intensity(0.0));
     let draw = |ssao| {
-        let mut config = with_settings(ssao, QualityTier::High.ssao_settings());
+        let mut config = with_settings(ssao, settings.clone());
         config.debug.uniform_sky = Some(1.0);
         let mut renderer = scene.renderer(&config)?;
         renderer.world_mut().insert_resource(AmbientLight {
@@ -227,4 +236,72 @@ fn light_passes_behind_thin_things() {
             point.x
         );
     }
+}
+
+/// The settings with samples in no more than a tenth of the height of the picture.
+fn with_largest_reach() -> SsaoSettings {
+    SsaoSettings {
+        largest_reach: Some(0.1),
+        ..QualityTier::High.ssao_settings()
+    }
+}
+
+/// A corner of a floor and a wall, seen from a distance, and points on the floor 5, 10 and
+/// 15 cm from the wall. The eye looks down by 45 degrees.
+fn corner_from(distance: f32) -> (TestScene, [Vec3; 3]) {
+    let aim = Vec3::new(0.0, 0.0, -0.9);
+    let eye = aim + Vec3::new(0.0, 1.0, 1.0).normalize() * distance;
+    let mut scene = TestScene::with_floor(eye, aim);
+    let wall = matte(0.5, 0.5, 0.5);
+    scene.cube(Vec3::new(0.0, 2.0, -1.5), Vec3::new(12.0, 4.0, 1.0), wall);
+    (scene, [-0.95, -0.9, -0.85].map(|z| Vec3::new(0.0, 0.0, z)))
+}
+
+// REQ-RND-177, criteria 1 and 3
+#[test]
+fn close_to_the_eye_the_samples_stay_within_the_largest_reach() {
+    // From 60 cm, a tenth of the height is 7 cm on a surface that faces the eye.
+    let (mut scene, points) = corner_from(0.6);
+    let free = require_gpu!(visible(&mut scene, &points));
+    let limited = visible_with(&mut scene, &points, &with_largest_reach());
+    let limited = limited.expect("there is a GPU");
+    assert!(free[2] < 0.8, "the wall closes a part of the sky: {free:?}");
+    assert!(limited[2] > 0.97, "no sample is on the wall: {limited:?}");
+    assert!(limited[0] < 0.9, "the corner itself is dark: {limited:?}");
+}
+
+// REQ-RND-177, criterion 2
+#[test]
+fn further_away_the_largest_reach_changes_nothing() {
+    let (mut scene, points) = corner_from(6.0);
+    let free = require_gpu!(visible(&mut scene, &points));
+    let limited = visible_with(&mut scene, &points, &with_largest_reach());
+    assert_eq!(limited.as_ref(), Some(&free));
+    assert!(free[0] < 0.8, "the corner is dark: {free:?}");
+}
+
+// REQ-RND-177, criterion 3
+#[test]
+fn the_largest_reach_is_a_part_of_the_height() {
+    let (scene, points) = corner_from(1.2);
+    let found = [(480, 270), (960, 540), (1920, 1080)].map(|(width, height)| {
+        let draw = |settings: Option<SsaoSettings>| {
+            let on = settings.is_some();
+            let config = with_settings(on, settings.unwrap_or_default());
+            let mut renderer =
+                HeadlessRenderer::new(scene.doc.clone(), config, width, height).ok()?;
+            Some(renderer.render(1).expect("frame should render"))
+        };
+        let (without, with) = (draw(None)?, draw(Some(with_largest_reach()))?);
+        let value = |image: &image::RgbaImage| {
+            let (x, y) = scene.pixel(points[2], width, height);
+            f32::from(image.get_pixel(x, y).0[1])
+        };
+        Some(value(&without) - value(&with))
+    });
+    let [small, middle, large] = found.map(|loss| loss.unwrap_or_default());
+    assert!(
+        (small - large).abs() <= 2.0 && (middle - large).abs() <= 2.0,
+        "the same place loses {small}, {middle} and {large} of 255 at the three sizes"
+    );
 }
