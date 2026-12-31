@@ -25,10 +25,6 @@ fn cone_spread(roughness: f32) -> f32 {
 const IN_THE_SCENE: f32 = 0.25;
 const IN_THE_RAYS: f32 = 0.96824584;
 
-/// Something nearer to the camera than this part of the way to a ray, or to what the ray hit,
-/// is a body before it, such as the pillar of a car before the road (REQ-RND-174).
-const MUCH_NEARER: f32 = 0.5;
-
 /// The size of a picture whose pixels are `width` pixels of its first size wide, between
 /// two sizes. Below zero where the width is under a pixel.
 fn size_as_wide_as(width: f32) -> f32 {

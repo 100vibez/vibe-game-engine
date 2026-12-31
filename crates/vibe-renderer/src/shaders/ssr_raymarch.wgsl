@@ -161,7 +161,7 @@ struct RayMarchResult {
     uv: vec2<f32>,
     depth: f32,
     confidence: f32,
-    // A near body hid the ray to its end: nobody knows what it met.
+    // The ray stayed hidden to its end: nobody knows what it met.
     is_lost: bool,
 }
 
@@ -239,7 +239,6 @@ fn trace_ray(
     var prev_behind = false;
     // How far from the camera the ray was when it went behind what hides it now.
     var hidden_since = 0.0;
-    var is_by_a_body = false;
 
     for (var i = 1u; i <= step_count; i = i + 1u) {
         let t = f32(i) * inv_steps;
@@ -279,7 +278,6 @@ fn trace_ray(
                 break;
             }
             hidden_since = view_distance(hit_ndc.z);
-            is_by_a_body = view_distance(hit_depth) < MUCH_NEARER * hidden_since;
         } else if is_behind && scene_distance > hidden_since {
             // The ray went behind something nearer, and what is seen here is farther away
             // than the ray was then: it went through this surface while it was hidden
@@ -298,7 +296,7 @@ fn trace_ray(
         prev_behind = is_behind;
     }
 
-    result.is_lost = !result.hit && prev_behind && is_by_a_body;
+    result.is_lost = !result.hit && prev_behind;
 
     // Calculate confidence
     if result.hit {
