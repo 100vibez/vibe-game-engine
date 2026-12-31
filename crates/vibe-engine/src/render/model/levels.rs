@@ -20,7 +20,8 @@ pub(in crate::render) struct ModelLevels {
     /// The ball around it.
     ball: Bounds,
     sizes: Arc<[f32]>,
-    count: usize,
+    /// See [`Leveled::has_objects`].
+    has_mesh: Arc<[bool]>,
 }
 
 impl ModelLevels {
@@ -38,12 +39,16 @@ impl ModelLevels {
         let finest = merged.iter().map(|(levels, _)| levels.start).min()?;
         let meshes = merged.iter().filter(|(levels, _)| levels.contains(&finest));
         let points = meshes.flat_map(|(_, mesh)| &mesh.data.vertices);
+        let ball = Bounds::around(points.map(|vertex| Vec3::from(vertex.position)));
+        let meshes: Arc<[_]> = merged.into_iter().map(|(levels, _)| levels).collect();
+        // A name may stand for a level without a mesh, as the last one of many trees.
+        let has_mesh = |level| meshes.iter().any(|levels| levels.contains(&level));
         Some(Self {
             finest,
-            ball: Bounds::around(points.map(|vertex| Vec3::from(vertex.position))),
-            meshes: merged.into_iter().map(|(levels, _)| levels).collect(),
+            ball,
+            has_mesh: (0..scene.level_count()).map(has_mesh).collect(),
+            meshes,
             sizes: sizes.into(),
-            count: scene.level_count(),
         })
     }
 
@@ -60,7 +65,7 @@ impl ModelLevels {
             objects,
             local: self.ball,
             sizes: Arc::clone(&self.sizes),
-            count: self.count,
+            has_objects: Arc::clone(&self.has_mesh),
         }
     }
 }

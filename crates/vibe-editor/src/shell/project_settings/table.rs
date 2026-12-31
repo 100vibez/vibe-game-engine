@@ -32,8 +32,9 @@ const INDIRECT: [(IndirectLight, &str); 2] = [
     (IndirectLight::Probes, "Probes (bounced light)"),
 ];
 
-const WATER_REFLECTIONS: [(WaterReflection, &str); 2] = [
+const WATER_REFLECTIONS: [(WaterReflection, &str); 3] = [
     (WaterReflection::MirroredView, "Mirrored view"),
+    (WaterReflection::CoarseMirroredView, "Coarse mirrored view"),
     (WaterReflection::SkyAndProbes, "Sky and probes"),
 ];
 
@@ -305,7 +306,7 @@ fn clear_coat() -> Setting {
 fn water_reflection() -> Setting {
     Setting {
         name: "Water reflection",
-        hint: "What level water mirrors. Mirrored view is for level Ultra: it draws the scene a second time. Sky and probes does not: the bank and what stands in the water are not mirrored unless a reflection probe holds them.",
+        hint: "What level water mirrors. Mirrored view is for level Ultra: it draws the scene a second time. The coarse one draws less of it: simpler models, and no small things. Sky and probes draws it once: the bank and what stands in the water are not mirrored unless a reflection probe holds them.",
         draw: |ui, name, choices| {
             pick(ui, name, &mut choices.water_reflection, &WATER_REFLECTIONS)
         },
