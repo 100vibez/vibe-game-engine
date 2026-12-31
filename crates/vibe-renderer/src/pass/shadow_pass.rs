@@ -1,7 +1,8 @@
 //! The shadow maps of the sun.
 //!
 //! A map is kept from frame to frame. It is drawn again when the camera has moved away
-//! from its centre, when the light turns, or when something in it changes. While objects
+//! from its centre, when the light turns, or when something in it changes. Of several maps
+//! that the camera has moved away from, a frame draws one (`turns`). While objects
 //! move, they are drawn in every frame, on top of a copy of the map with those that do not.
 //! Shipped engines do the same and call it mixed cached shadow maps.
 //!
@@ -23,15 +24,13 @@ use crate::objects::{Bounds, DrawObject, ObjectTable, Viewer};
 use crate::shadow::{ShadowLight, ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::texture_utils::DefaultTextures;
 
+use turns::Need;
+
 use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
-/// Part of its reach that the camera may move away from the centre of a map, or that the
-/// reach may change by while the camera comes nearer to the scene or goes away from it
-/// (`reach_scale`), before the map is drawn again. What is outside of the map is covered by
-/// the next one.
-const FREE_MOVE: f32 = 0.1;
+mod turns;
 
 /// One map and what it shows.
 struct KeptCascade {
@@ -40,6 +39,38 @@ struct KeptCascade {
     setting: f32,
     /// Whether objects that are still by now are missing in the map of the still ones.
     lacks_settled: bool,
+    /// For how many frames it has waited to be drawn again.
+    waited: u32,
+}
+
+impl KeptCascade {
+    /// Whether the map has to be drawn again, and whether something that moves has changed
+    /// in it. The camera is at `eye`, `setting` is the reach that the settings give, and
+    /// `scale` how much further it reaches.
+    fn look(
+        &mut self,
+        table: &ObjectTable,
+        (eye, setting, scale): (Vec3, f32, f32),
+    ) -> (Need, bool) {
+        let (cascade, reach) = (self.cascade, setting * scale);
+        let sees = |places: &[Bounds]| places.iter().any(|p| cascade.sees(p.center, p.radius));
+        // What casts no shadow changes no map when it moves (REQ-RND-157).
+        let changed = (table.caster_changes()).any(|(_, p)| cascade.sees(p.center, p.radius));
+        let (still_changes, settled) = table.still_casters();
+        self.lacks_settled |= sees(settled);
+        if sees(still_changes)
+            || (changed && self.lacks_settled)
+            || (self.setting - setting).abs() >= 1e-3
+        {
+            return (Need::AtOnce, changed);
+        }
+        let off = cascade.center.distance(eye) + (cascade.reach - reach).abs();
+        let need = Need::of_move(off, reach, self.waited);
+        if need != Need::Nothing {
+            self.waited += 1;
+        }
+        (need, changed)
+    }
 }
 
 /// The maps, which are replaced when their size changes.
@@ -60,6 +91,25 @@ struct State {
     frame: u32,
     /// The view and projection of each map, for drawing it.
     lights: [ShadowLight; MAX_CASCADES],
+}
+
+impl State {
+    /// What each map of these `reaches` needs, as `KeptCascade::look`.
+    fn look(
+        &mut self,
+        table: &ObjectTable,
+        reaches: &[f32],
+        (eye, scale): (Vec3, f32),
+    ) -> [(Need, bool); MAX_CASCADES] {
+        let mut found = [(Need::Nothing, false); MAX_CASCADES];
+        for ((found, kept), &setting) in found.iter_mut().zip(&mut self.kept).zip(reaches) {
+            // A map that shows nothing yet does not wait.
+            *found = kept.as_mut().map_or((Need::AtOnce, false), |kept| {
+                kept.look(table, (eye, setting, scale))
+            });
+        }
+        found
+    }
 }
 
 /// Draws the shadow maps of the first directional light that casts shadows.
@@ -96,8 +146,9 @@ impl ShadowPass {
         }
     }
 
-    /// Draws a map again, or only the moving objects on it, as far as needed. `setting` is
-    /// the reach that the settings give, and `scale` how much further it reaches.
+    /// Draws a map again, if it is to be drawn (`redraw`), or only the moving objects on it,
+    /// if one has `changed`. `setting` is the reach that the settings give, and `scale` how
+    /// much further it reaches.
     fn update(
         &self,
         ctx: &mut NodeContext<'_>,
@@ -105,27 +156,16 @@ impl ShadowPass {
         state: &mut State,
         layer: usize,
         (eye, setting, scale): (Vec3, f32, f32),
+        (redraw, changed): (bool, bool),
     ) -> Cascade {
-        let reach = setting * scale;
-        let mut changed = false;
-        let valid = state.kept[layer].take().and_then(|mut kept| {
-            let cascade = kept.cascade;
-            let sees = |places: &[Bounds]| places.iter().any(|p| cascade.sees(p.center, p.radius));
-            // What casts no shadow changes no map when it moves (REQ-RND-157).
-            changed = (table.caster_changes()).any(|(_, p)| cascade.sees(p.center, p.radius));
-            let (still_changes, settled) = table.still_casters();
-            kept.lacks_settled |= sees(settled);
-            let off = cascade.center.distance(eye) + (cascade.reach - reach).abs();
-            let moved = off > FREE_MOVE * reach;
-            let is_outdated = sees(still_changes) || (changed && kept.lacks_settled);
-            ((kept.setting - setting).abs() < 1e-3 && !moved && !is_outdated).then_some(kept)
-        });
-        let redraw = valid.is_none();
         let resolution = state.config.cascade_resolution;
+        let valid = state.kept[layer].take().filter(|_| !redraw);
+        let redraw = valid.is_none();
         let kept = valid.unwrap_or_else(|| KeptCascade {
-            cascade: Cascade::new(eye, reach, state.to_light, resolution),
+            cascade: Cascade::new(eye, setting * scale, state.to_light, resolution),
             setting,
             lacks_settled: false,
+            waited: 0,
         });
         let cascade = kept.cascade;
         state.kept[layer] = Some(kept);
@@ -280,12 +320,16 @@ impl Node for ShadowPass {
             }
             state.frame = table.frame();
             let (center, scale) = placement(resources, &table, &config);
-            let cascades: Vec<_> = config
-                .reaches()
+            let reaches = config.reaches();
+            let found = state.look(&table, &reaches, (center, scale));
+            let drawn = turns::drawn(&found.map(|(need, _)| need));
+            let cascades: Vec<_> = reaches
                 .into_iter()
                 .enumerate()
                 .map(|(layer, setting)| {
-                    self.update(ctx, &table, &mut state, layer, (center, setting, scale))
+                    let place = (center, setting, scale);
+                    let what = (drawn[layer], found[layer].1);
+                    self.update(ctx, &table, &mut state, layer, place, what)
                 })
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);

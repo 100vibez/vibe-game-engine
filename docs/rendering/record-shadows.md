@@ -73,7 +73,10 @@ flowchart TD
 ```
 
 The camera's offset and the change of the reach count together against `FREE_MOVE = 0.1`
-(`pass/shadow_pass.rs:33`, `:115-116`). A new resolution, a new light direction or a lost frame
+(`pass/shadow_pass/turns.rs`). Of the cascades that are due for this reason alone, a frame draws one:
+the one that has waited longest, and of equals the nearest (REQ-RND-176). From `NO_WAIT = 0.3` on, a
+cascade does not wait, nor does it when it is new or when something still has changed in it. A frame
+that draws such a cascade draws none of those that can wait. A new resolution, a new light direction or a lost frame
 sequence clears all kept cascades (`pass/shadow_pass.rs:252-268`).
 
 - **Filtering.** A comparison sampler with `LessEqual` and a linear filter, so each tap mixes 2×2
@@ -177,7 +180,8 @@ Pass times do not add up to the cost of the frame
 
 - One directional light casts shadows (`crates/vibe-engine/src/render/extraction.rs:154-156`).
 - Moving objects are drawn into their cascades in every frame (`pass/shadow_pass.rs:142-147`).
-  A kept map is drawn again whole when the camera passes 0.1 of the reach; it is not scrolled.
+  A kept map is drawn again whole when the camera passes 0.1 of the reach, or a few frames later if
+  other maps are due as well; it is not scrolled.
 - A square around the camera covers more area than a frustum fit, so shadows are a little less
   sharp (`docs/requirements/rendering/REQ-RND-006.md:43`).
 - No soft edges that grow with the distance from the caster

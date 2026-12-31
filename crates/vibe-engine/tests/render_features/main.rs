@@ -119,6 +119,7 @@ mod scene_tone_curve;
 mod settings;
 mod settling;
 mod shadow_maps;
+mod shadow_maps_in_turn;
 mod shadow_only;
 mod shadows;
 mod sharpness;
