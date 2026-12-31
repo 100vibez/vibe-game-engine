@@ -3,6 +3,9 @@
 //! The four parts, in the order in which the driver misses them: the engine at the turns of
 //! the dial, the iron grate at station 118 with one hit for each axle, the engine as the
 //! slate at the left gives it back, and the tyres on the wet road.
+//!
+//! The grate, the slate and the pools stand on the first road. The route of a pack has none
+//! of them, so there the car is heard without them: see [`Beside`].
 
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -29,6 +32,7 @@ use crate::car::MASS;
 use crate::chase::Chase;
 use crate::game::{Car, Driven, EngineNow};
 use crate::road::{surface, Course};
+use crate::route::Route;
 
 pub use mixer::{Mixer, Now, HIT_DELAY, IDLE};
 
@@ -104,9 +108,29 @@ pub fn crossing(from: f64, to: f64) -> Option<f64> {
     is_over.then(|| before / (before - after))
 }
 
+/// What stands on a road and beside it that is heard as the car goes by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Beside {
+    /// The iron grate, the slate and the pools of the first road, at its stations.
+    #[default]
+    FirstRoad,
+    /// Nothing. The stations of a route are its own, and none of the three is there.
+    Nothing,
+}
+
+impl Beside {
+    /// What stands beside the road of a game: that of the first drive, or a route.
+    #[must_use]
+    pub fn of(route: Option<&Route>) -> Self {
+        route.map_or(Self::FirstRoad, |_| Self::Nothing)
+    }
+}
+
 /// What the sound of the car is told, and what is kept from step to step.
 #[derive(Debug, Default)]
 pub struct Heard {
+    /// What stands beside the road.
+    beside: Beside,
     /// What the car does now.
     now: Arc<Now>,
     /// The seconds of the steps so far.
@@ -137,12 +161,14 @@ const NAME: &str = "made/car";
 /// Makes the sound and plays it. It is not placed in the world: the ear is always at the
 /// car, and the sound itself says what is left and right.
 fn start(
-    heard: Res<Heard>,
+    route: Option<Res<Route>>,
+    mut heard: ResMut<Heard>,
     mut names: ResMut<AssetNames>,
     mut holds: ResMut<AssetHolds>,
     mut sounds: ResMut<Assets<Sound>>,
     mut commands: Commands,
 ) {
+    heard.beside = Beside::of(route.as_deref());
     let handle = holds.hold::<Sound>(&mut names, NAME);
     sounds.insert_with_id(handle.id(), car(heard.now.clone()));
     commands.spawn((
@@ -218,7 +244,13 @@ impl Heard {
         now.inside.store(said.inside, Ordering::Relaxed);
         now.speed.set(said.speed);
         now.wet_load.set(said.wet_load);
-        now.rock.set(slate_at(said.station));
+        let is_first_road = self.beside == Beside::FirstRoad;
+        let slate = if is_first_road {
+            slate_at(said.station)
+        } else {
+            0.0
+        };
+        now.rock.set(slate);
         let foot = slate_foot(said.station, said.half);
         now.rock_delay.set(slate_delay(foot, said.right));
         let Some(last) = self.axles.replace(said.axles) else {
@@ -228,6 +260,9 @@ impl Heard {
         if (said.axles[0] - last[0]).abs() > MOST_IN_A_STEP {
             now.resets.fetch_add(1, Ordering::Relaxed);
             self.wheels = [None; 4];
+            return;
+        }
+        if !is_first_road {
             return;
         }
         for axle in 0..2 {

@@ -262,3 +262,53 @@ fn nothing_is_louder_than_3_decibels_under_the_top() {
     let frames = render(&mut mixer, &now, 1.0);
     assert!(frames.iter().flatten().all(|x| x.abs() <= 0.708));
 }
+
+/// What the game says of a car that drives past `station` at 16 m/s with its wheels in the
+/// gutter, a step before it and a step after it.
+fn past(station: f64) -> [Said; 2] {
+    [-0.14, 0.14].map(|along| {
+        let rolls = Rolls {
+            station: station + along,
+            inward: 0.2,
+            load: 1.0,
+        };
+        Said {
+            step: 1.0 / 60.0,
+            engine: EngineNow::default(),
+            speed: 16.0,
+            station: station + along,
+            axles: [station + along; 2],
+            right: 1.65,
+            half: 3.3,
+            wet_load: 1.0,
+            wheels: [Some(rolls); 4],
+            inside: false,
+        }
+    })
+}
+
+#[test]
+fn a_route_is_driven_without_the_grate_the_slate_and_the_pools_of_the_first_road() {
+    // Whether the iron was struck, the slate gives the engine back, and a pool was met.
+    let heard = |beside: Beside| {
+        let mut heard = Heard {
+            beside,
+            ..Default::default()
+        };
+        let mut rock = 0.0_f32;
+        // Each metre of the first drive, so that the grate and all pools are among them.
+        for metre in 0..420 {
+            for said in past(f64::from(metre)) {
+                heard.tell(&said);
+                rock = rock.max(heard.now.rock.get());
+            }
+        }
+        let is_told = |moments: &[AtomicU64; 2]| {
+            (moments.iter()).any(|moment| moment.load(Ordering::Relaxed) > 0)
+        };
+        (is_told(&heard.now.hits), rock, is_told(&heard.now.pools))
+    };
+    assert_eq!(heard(Beside::of(None)), (true, 1.0, true));
+    let route = crate::route::parse(&crate::route::tests::made_up()).expect("a route");
+    assert_eq!(heard(Beside::of(Some(&route))), (false, 0.0, false));
+}
