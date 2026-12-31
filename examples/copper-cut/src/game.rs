@@ -7,7 +7,9 @@
 use std::f32::consts::TAU;
 
 use vibe_engine::core::{FixedTime, PhysicsSystems};
-use vibe_engine::ecs::{Commands, Entity, OptionalRes, Query, Res, ResMut, SystemOrder};
+use vibe_engine::ecs::{
+    Commands, Entity, OptionalRes, OptionalResMut, Query, Res, ResMut, SystemOrder,
+};
 use vibe_engine::physics::{PhysicsWorld, Vehicle, VehicleDrive, VehicleState, Velocity};
 use vibe_engine::prelude::*;
 
@@ -250,7 +252,11 @@ fn place_car(
     (course, route): (Res<Course>, OptionalRes<Route>),
     is_plain: Res<Plain>,
     mut cars: Query<(Entity, &mut Car, &mut Transform, &mut Velocity)>,
-    mut state: (ResMut<Waited>, ResMut<Chase>),
+    mut state: (
+        ResMut<Waited>,
+        ResMut<Chase>,
+        OptionalResMut<flow::dip::Dip>,
+    ),
     mut commands: Commands,
 ) {
     let (waited, chase) = (&mut state.0, &mut state.1);
@@ -267,6 +273,10 @@ fn place_car(
             *transform = pose;
             *velocity = Velocity::default();
             chase.seed();
+            // An eye of the design is put here too, and its picture is not to be dark.
+            if let (Some(dip), None) = (state.2.get_mut(), keys.check) {
+                dip.put();
+            }
         }
         if let Some(check) = keys.check.and_then(|check| CHECKS.get(check)) {
             chase.stand_at(check);

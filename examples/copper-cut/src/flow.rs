@@ -220,7 +220,8 @@ pub fn set_up(app: &mut App, end: Option<f64>) {
         COUNTDOWN
     };
     app.insert_resource(Flow::on(end, countdown));
-    app.add_startup_system(written::make);
+    // After the block of the speed, so that the texts always have the same order.
+    app.add_startup_system(written::make.after(crate::screen::make));
     // It changes what the keys ask for, and the car is put where they say in the next frame.
     app.add_system(run.after(crate::game::read_keys));
     app.add_system(written::fit);

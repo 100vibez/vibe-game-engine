@@ -90,7 +90,7 @@ fn placed(text: usize, unit: f32) -> (f32, [f32; 2]) {
 
 /// Makes the texts. The block gets its sizes and places in every frame, by the height of
 /// the picture.
-fn make(mut commands: Commands) {
+pub(crate) fn make(mut commands: Commands) {
     let text = || TextOnScreen::new("").at(ScreenPlace::BottomRight, [0.0, 0.0]);
     commands.spawn((Written::Speed, text()));
     commands.spawn((Written::Unit, text()));
