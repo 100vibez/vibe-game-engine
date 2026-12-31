@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut};
-use vibe_core::{Clock, FixedTime, TouchPhase, WindowHandle, WindowReport};
+use vibe_core::{Clock, FixedTime, GamepadChange, TouchPhase, WindowHandle, WindowReport};
 
 use crate::{InputLoads, InputRecording};
 
@@ -84,6 +84,11 @@ impl InputRecorder {
         self.loads.enabled && self.is_recording()
     }
 
+    /// Whether the next frame is the first one of a recording.
+    pub(crate) fn is_starting(&self) -> bool {
+        matches!(self.state, State::Starting)
+    }
+
     /// Ends the recording and gives it: every frame since the start. Without a recording, a
     /// recording of no frames. From the next frame, the clock gives the frames the lengths
     /// that it gave before the start.
@@ -152,6 +157,9 @@ fn outlasts_wait(report: &WindowReport) -> bool {
         }
         WindowReport::Focused(focused) => !focused,
         WindowReport::PointerMoved { .. } => true,
+        WindowReport::Gamepad { change, .. } => {
+            !matches!(change, GamepadChange::Button { pressed: true, .. })
+        }
         _ => false,
     }
 }

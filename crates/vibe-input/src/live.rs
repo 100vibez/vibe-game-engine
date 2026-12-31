@@ -1,5 +1,5 @@
 //! Route real reports separately from reports delivered to gameplay.
-use crate::{InputLoads, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
+use crate::{Gamepads, InputLoads, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
 use vibe_core::ecs::{EventWriter, ResMut};
 use vibe_core::{
     Clock, CursorGrab, FixedTime, KeyCode, MouseButton, TouchPhase, WindowReport, World,
@@ -106,6 +106,7 @@ pub(crate) fn prepare(
     mut keyboard: ResMut<Keyboard>,
     mut mouse: ResMut<Mouse>,
     mut touches: ResMut<Touches>,
+    mut pads: ResMut<Gamepads>,
     mut fixed: ResMut<FixedTime>,
     mut clock: ResMut<Clock>,
     mut cursor: ResMut<CursorGrab>,
@@ -122,6 +123,7 @@ pub(crate) fn prepare(
                 keyboard.release_all();
                 mouse.release_all();
                 touches.release_all();
+                pads.let_go();
             }
         }
         live.input.clear();
@@ -146,6 +148,7 @@ pub(crate) fn prepare(
         *keyboard = Keyboard::default();
         *mouse = Mouse::default();
         *touches = Touches::default();
+        pads.let_go();
     }
     if loads.failure().is_none() {
         live.deliver(loads, playing, &mut cursor, &mut reports);

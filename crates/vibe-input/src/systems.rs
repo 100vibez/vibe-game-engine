@@ -2,13 +2,13 @@
 
 use crate::player::play_input;
 use crate::recorder::record_input;
-use crate::{InputActions, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
-use vibe_core::ecs::{EventReader, ResMut, SystemOrder};
-use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowInput, WindowReport};
+use crate::{Gamepads, InputActions, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
+use vibe_core::ecs::{EventReader, Res, ResMut, SystemOrder};
+use vibe_core::{App, InputSource, Phase, Plugin, StartOfFrame, WindowInput, WindowReport};
 
-/// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`] and
-/// [`InputActions`], and the systems of the phase `Input` that write the first three in
-/// each frame.
+/// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`],
+/// [`Gamepads`] and [`InputActions`], and the systems of the phase `Input` that write the
+/// first four in each frame.
 ///
 /// It also adds [`InputPlayer`] and [`InputRecorder`], and their systems first in the phase
 /// `Input`, before the clock, whose length of the frame they set while they play or record.
@@ -23,6 +23,8 @@ impl Plugin for InputPlugin {
         world.init_resource::<Keyboard>();
         world.init_resource::<Mouse>();
         world.init_resource::<Touches>();
+        world.init_resource::<Gamepads>();
+        crate::gamepad_source::install(world);
         world.init_resource::<InputActions>();
         world.init_resource::<InputPlayer>();
         world.init_resource::<crate::live::Live>();
@@ -36,7 +38,7 @@ impl Plugin for InputPlugin {
         );
         app.add_system_in(
             Phase::Input,
-            (write_keyboard, write_mouse, write_touches)
+            (write_keyboard, write_mouse, write_touches, write_gamepads)
                 .after(StartOfFrame)
                 .in_group(WindowInput),
         );
@@ -81,6 +83,21 @@ fn write_touches(mut touches: ResMut<Touches>, mut reports: EventReader<WindowRe
         match *report {
             WindowReport::Touch { id, x, y, phase } => touches.process_touch(id, (x, y), phase),
             WindowReport::Focused(false) => touches.release_all(),
+            _ => {}
+        }
+    }
+}
+
+fn write_gamepads(
+    mut pads: ResMut<Gamepads>,
+    source: Res<InputSource>,
+    mut reports: EventReader<WindowReport>,
+) {
+    pads.start_frame(*source);
+    for report in reports.read() {
+        match *report {
+            WindowReport::Gamepad { pad, change } => pads.process(pad, change),
+            WindowReport::Focused(_) => pads.let_go(),
             _ => {}
         }
     }

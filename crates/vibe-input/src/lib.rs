@@ -4,6 +4,7 @@
 //! - Keyboard input
 //! - Mouse and pointer input
 //! - Touch input for mobile devices
+//! - Gamepads: sticks and triggers with a dead zone, and buttons ([`Gamepads`])
 //! - Named actions that are pressed or have a value, and their bindings read from a file
 //! - The cursor held in the window for a camera that turns with the mouse ([`CursorGrab`])
 //! - Input recorded frame by frame and played again with a fixed time step
@@ -13,6 +14,9 @@
 pub mod action;
 mod action_value;
 mod bindings_file;
+pub mod gamepad;
+mod gamepad_layout;
+mod gamepad_source;
 pub mod keyboard;
 mod live;
 mod loads;
@@ -26,6 +30,8 @@ pub mod touch;
 // Re-export commonly used types
 pub use action::{ActionBindings, InputActions, InputBinding};
 pub use bindings_file::BindingsError;
+pub use gamepad::{DeadZone, Gamepad, Gamepads, Stick};
+pub use gamepad_layout::GamepadLayout;
 pub use keyboard::{KeyState, Keyboard};
 pub use loads::{InputLoads, InputVisit};
 pub use mouse::{ButtonState, Mouse};
@@ -35,7 +41,10 @@ pub use recording::{InputRecording, RecordingError};
 pub use systems::InputPlugin;
 pub use touch::{Touch, Touches};
 // The types of keys, buttons and touches are those of the window reports.
-pub use vibe_core::{CursorGrab, KeyCode, MouseButton, TouchPhase, WindowReport};
+pub use vibe_core::{
+    CursorGrab, GamepadAxis, GamepadButton, GamepadChange, KeyCode, MouseButton, TouchPhase,
+    WindowReport,
+};
 
 /// Version information for the input crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

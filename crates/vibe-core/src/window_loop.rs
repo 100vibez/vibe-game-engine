@@ -3,7 +3,7 @@
 //! changes nothing else in the world.
 
 use crate::ecs::{Commands, EventReader};
-use crate::input_gate::InputGate;
+use crate::input_gate::{InputGate, InputPoll};
 use crate::WindowReport;
 use crate::{
     App, KeyCode, MouseButton, PendingResize, ScrollUnit, TouchPhase, WindowConfig, WindowHandle,
@@ -163,6 +163,17 @@ impl AppRunner {
     fn admit(&mut self, report: WindowReport) {
         self.gate.admit(self.app.world_mut(), report);
     }
+
+    /// Asks for what the devices did that the window does not know, such as gamepads.
+    fn poll(&mut self) {
+        let poll = self.app.world().get_resource::<InputPoll>();
+        let Some(poll) = poll.map(|poll| poll.0) else {
+            return;
+        };
+        for report in poll(self.app.world_mut()) {
+            self.admit(report);
+        }
+    }
 }
 
 impl ApplicationHandler for AppRunner {
@@ -215,6 +226,7 @@ impl ApplicationHandler for AppRunner {
                 if self.app.end_asked() {
                     return;
                 }
+                self.poll();
                 self.app.update();
                 if self.app.end_asked() {
                     log::info!("The game asked to end, exiting application");

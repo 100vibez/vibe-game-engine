@@ -1,0 +1,288 @@
+//! The state of the gamepads in an app without a window (REQ-INPUT-021, REQ-INPUT-022), from
+//! the reports that a window would hand over.
+
+use vibe_core::{App, GamepadAxis, GamepadButton, GamepadChange, WindowReport};
+use vibe_input::{
+    DeadZone, Gamepad, GamepadLayout, Gamepads, InputPlayer, InputPlugin, InputRecorder,
+    InputRecording, Stick,
+};
+
+fn app() -> App {
+    let mut app = App::new();
+    app.add_plugin(InputPlugin);
+    app
+}
+
+/// A frame in which the gamepad `pad` reports `changes`.
+fn frame(app: &mut App, pad: u32, changes: &[GamepadChange]) {
+    for &change in changes {
+        app.world_mut()
+            .send_event(WindowReport::Gamepad { pad, change });
+    }
+    app.update();
+}
+
+fn button(button: GamepadButton, pressed: bool) -> GamepadChange {
+    GamepadChange::Button { button, pressed }
+}
+
+fn axis(axis: GamepadAxis, value: f32) -> GamepadChange {
+    GamepadChange::Axis { axis, value }
+}
+
+fn pads(app: &App) -> &Gamepads {
+    app.world().resource::<Gamepads>()
+}
+
+fn pad(app: &App, id: u32) -> &Gamepad {
+    pads(app).get(id).expect("the gamepad is connected")
+}
+
+fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1e-5
+}
+
+#[test]
+fn req_input_021_a_gamepad_is_there_from_its_connection_to_its_removal() {
+    let mut app = app();
+    app.update();
+    assert!(pads(&app).is_empty() && pads(&app).in_hand().is_none());
+
+    frame(&mut app, 3, &[GamepadChange::Connected]);
+    assert_eq!(pads(&app).in_hand().map(Gamepad::id), Some(3));
+    let held = [
+        button(GamepadButton::South, true),
+        axis(GamepadAxis::RightTrigger, 1.0),
+    ];
+    frame(&mut app, 3, &held);
+    frame(&mut app, 3, &[GamepadChange::Connected]);
+    assert!(pad(&app, 3).pressed(GamepadButton::South), "said again");
+
+    frame(&mut app, 3, &[GamepadChange::Removed]);
+    assert!(pads(&app).is_empty() && pads(&app).in_hand().is_none());
+}
+
+#[test]
+fn req_input_021_a_button_is_just_pressed_and_just_released_for_one_frame() {
+    let mut app = app();
+    let start = GamepadButton::Start;
+    let now = |app: &App| {
+        let pad = pad(app, 0);
+        [
+            pad.pressed(start),
+            pad.just_pressed(start),
+            pad.just_released(start),
+        ]
+    };
+    frame(&mut app, 0, &[button(start, true)]);
+    assert_eq!(now(&app), [true, true, false]);
+    frame(&mut app, 0, &[]);
+    assert_eq!(now(&app), [true, false, false]);
+    frame(&mut app, 0, &[button(start, false)]);
+    assert_eq!(now(&app), [false, false, true]);
+    frame(&mut app, 0, &[button(start, true), button(start, false)]);
+    assert_eq!(now(&app), [false, true, true], "a tap within a frame");
+}
+
+#[test]
+fn req_input_021_the_gamepad_that_was_used_last_is_the_one_in_hand() {
+    let mut app = app();
+    frame(&mut app, 0, &[GamepadChange::Connected]);
+    frame(&mut app, 1, &[GamepadChange::Connected]);
+    let in_hand = |app: &App| pads(app).in_hand().map(Gamepad::id);
+    assert_eq!(in_hand(&app), Some(0));
+
+    frame(&mut app, 1, &[axis(GamepadAxis::LeftStickX, 0.1)]);
+    assert_eq!(in_hand(&app), Some(0), "a stick that nobody touches");
+    frame(&mut app, 1, &[axis(GamepadAxis::LeftStickX, 0.9)]);
+    assert_eq!(in_hand(&app), Some(1));
+    frame(&mut app, 0, &[axis(GamepadAxis::RightStickY, -0.02)]);
+    assert_eq!(in_hand(&app), Some(1));
+    frame(&mut app, 1, &[GamepadChange::Removed]);
+    assert_eq!(in_hand(&app), Some(0));
+}
+
+#[test]
+fn req_input_022_a_stick_grows_from_the_end_of_its_dead_zone_to_one() {
+    let mut app = app();
+    let mut at = |x: f32, y: f32| {
+        let to = [
+            axis(GamepadAxis::LeftStickX, x),
+            axis(GamepadAxis::LeftStickY, y),
+        ];
+        frame(&mut app, 0, &to);
+        pad(&app, 0).stick(Stick::Left)
+    };
+    assert_eq!(at(0.15, 0.0), (0.0, 0.0));
+    assert_eq!(at(-0.1, 0.1), (0.0, 0.0), "the dead zone is round");
+    let (x, _) = at(0.151, 0.0);
+    assert!(x > 0.0 && x < 0.002, "no step at the end: {x}");
+    assert!(near(at(0.575, 0.0).0, 0.5));
+    assert_eq!(at(-1.0, 0.0), (-1.0, 0.0));
+    let (x, y) = at(1.0, 1.0);
+    assert!(near(x.hypot(y), 1.0) && near(x, y), "({x}, {y})");
+}
+
+#[test]
+fn req_input_022_a_trigger_grows_from_the_end_of_its_dead_zone_to_one() {
+    let mut app = app();
+    let mut at = |value: f32| {
+        let to = [
+            axis(GamepadAxis::LeftTrigger, value),
+            axis(GamepadAxis::RightTrigger, value),
+        ];
+        frame(&mut app, 0, &to);
+        let pad = pad(&app, 0);
+        assert_eq!(pad.left_trigger(), pad.right_trigger());
+        pad.right_trigger()
+    };
+    assert_eq!([at(0.0), at(0.05), at(1.0)], [0.0, 0.0, 1.0]);
+    assert!(near(at(0.525), 0.5));
+    assert_eq!(at(-1.0), 0.0);
+}
+
+#[test]
+fn req_input_022_the_game_sets_the_dead_zone_also_for_what_is_connected() {
+    let mut app = app();
+    let full = [
+        axis(GamepadAxis::LeftStickX, 0.3),
+        axis(GamepadAxis::LeftTrigger, 0.3),
+    ];
+    frame(&mut app, 0, &full);
+    let mut set = |stick, trigger| {
+        let mut pads = app.world_mut().resource_mut::<Gamepads>();
+        pads.set_dead_zone(DeadZone { stick, trigger });
+        frame(&mut app, 1, &full);
+        [0, 1].map(|id| {
+            let pad = pad(&app, id);
+            (pad.stick(Stick::Left).0, pad.left_trigger())
+        })
+    };
+    assert_eq!(set(0.0, 0.0), [(0.3, 0.3); 2]);
+    assert_eq!(set(0.4, 0.4), [(0.0, 0.0); 2]);
+    assert_eq!(set(1.0, 2.0), [(0.0, 0.0); 2], "nothing counts any more");
+    assert_eq!(pad(&app, 0).raw(GamepadAxis::LeftStickX), 0.3);
+}
+
+#[test]
+fn req_input_022_a_value_that_is_no_number_changes_nothing() {
+    let mut app = app();
+    frame(&mut app, 0, &[axis(GamepadAxis::LeftStickX, 0.8)]);
+    let bad = [f32::NAN, f32::INFINITY].map(|value| axis(GamepadAxis::LeftStickX, value));
+    frame(&mut app, 0, &bad);
+    assert_eq!(pad(&app, 0).raw(GamepadAxis::LeftStickX), 0.8);
+}
+
+#[test]
+fn req_input_021_the_window_without_the_focus_lets_go_of_everything() {
+    let mut app = app();
+    let held = [
+        button(GamepadButton::East, true),
+        axis(GamepadAxis::LeftStickX, 1.0),
+        axis(GamepadAxis::RightTrigger, 1.0),
+    ];
+    frame(&mut app, 0, &held);
+    app.world_mut().send_event(WindowReport::Focused(false));
+    app.update();
+
+    let pad = pad(&app, 0);
+    assert!(!pad.pressed(GamepadButton::East) && pad.just_released(GamepadButton::East));
+    assert_eq!((pad.stick(Stick::Left).0, pad.right_trigger()), (0.0, 0.0));
+}
+
+/// What a game reads of the gamepad in hand in a frame.
+fn read(app: &App) -> Option<(f32, f32, bool)> {
+    pads(app).in_hand().map(|pad| {
+        let steer = pad.stick(Stick::Left).0;
+        (
+            steer,
+            pad.right_trigger(),
+            pad.just_pressed(GamepadButton::North),
+        )
+    })
+}
+
+#[test]
+fn req_input_021_a_recording_gives_every_frame_the_same_gamepad_again() {
+    let mut app = app();
+    app.world_mut().resource_mut::<InputRecorder>().start();
+    let frames: [&[GamepadChange]; 5] = [
+        &[
+            GamepadChange::Connected,
+            axis(GamepadAxis::LeftStickX, 0.123_456_79),
+        ],
+        &[
+            axis(GamepadAxis::RightTrigger, 0.7),
+            button(GamepadButton::North, true),
+        ],
+        &[],
+        &[
+            button(GamepadButton::North, false),
+            axis(GamepadAxis::LeftStickX, -0.9),
+        ],
+        &[GamepadChange::Removed],
+    ];
+    let mut live = Vec::new();
+    for changes in frames {
+        frame(&mut app, 0, changes);
+        live.push(read(&app));
+    }
+    let recording = app.world_mut().resource_mut::<InputRecorder>().stop();
+    let recording = InputRecording::from_json(&recording.to_json()).expect("a recording");
+
+    // Another gamepad is in hand when the recording starts, with a trigger held.
+    frame(&mut app, 7, &[axis(GamepadAxis::RightTrigger, 1.0)]);
+    app.world_mut()
+        .resource_mut::<InputPlayer>()
+        .play(recording);
+    let played: Vec<_> = (0..live.len())
+        .map(|_| {
+            app.update();
+            read(&app)
+        })
+        .collect();
+    assert_eq!(played, live);
+    app.update();
+    assert_eq!(read(&app), None, "nothing of the recording is left");
+}
+
+#[test]
+fn req_input_023_the_game_puts_buttons_and_sticks_right_that_are_reported_wrongly() {
+    let mut app = app();
+    let (south, east) = (GamepadButton::South, GamepadButton::East);
+    let up = GamepadAxis::LeftStickY;
+    frame(&mut app, 0, &[button(south, true), axis(up, -1.0)]);
+
+    let layout = GamepadLayout {
+        buttons: vec![(south, east), (east, south)],
+        turned: vec![up, GamepadAxis::RightTrigger],
+    };
+    let mut pads = app.world_mut().resource_mut::<Gamepads>();
+    pads.set_layout(layout.clone());
+    assert_eq!(pads.layout(), &layout);
+    assert!(!pad(&app, 0).pressed(south), "held under another name");
+
+    let changes = [
+        button(south, true),
+        axis(up, -1.0),
+        axis(GamepadAxis::LeftStickX, 0.5),
+        axis(GamepadAxis::RightTrigger, 1.0),
+    ];
+    frame(&mut app, 0, &changes);
+    let pad = pad(&app, 0);
+    assert!(pad.pressed(east) && !pad.pressed(south));
+    assert_eq!(pad.raw(up), 1.0, "turned round");
+    assert_eq!(pad.raw(GamepadAxis::LeftStickX), 0.5, "left alone");
+    assert_eq!(pad.right_trigger(), 1.0, "a trigger has one direction");
+}
+
+#[test]
+fn req_input_023_a_layout_is_read_from_the_settings_of_a_player() {
+    let text = r#"{"buttons": [["South", "East"]]}"#;
+    let layout: GamepadLayout = serde_json::from_str(text).expect("a layout");
+    assert_eq!(
+        layout.buttons,
+        [(GamepadButton::South, GamepadButton::East)]
+    );
+    assert!(layout.turned.is_empty());
+}

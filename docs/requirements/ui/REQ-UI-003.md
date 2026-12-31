@@ -43,4 +43,4 @@ The tests of `ui_menus.rs` send what a window reports to an app without a window
 
 **As built (issue #579).** The logic is `react` in `crates/vibe-engine/src/ui/react.rs`; the system of the phase `Input` is in `crates/vibe-engine/src/ui/input.rs`. The event is `MenuPressed`, and the state `MenuState`.
 
-Not covered: gamepads, which the engine does not have, and moving the focus to the left and right.
+Not covered: gamepads, which the engine reads (REQ-INPUT-021) but not for menus, and moving the focus to the left and right.

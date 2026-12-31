@@ -3,7 +3,7 @@
 //! The window loop sends a [`WindowReport`] for each thing that happened. Systems of the
 //! phase `Input` read them: `vibe-input` builds the state of keyboard, mouse and touch.
 
-use crate::KeyCode;
+use crate::{GamepadChange, KeyCode};
 use serde::{Deserialize, Serialize};
 
 /// Represents mouse buttons. In a file of bindings a button is written as `"Left"`,
@@ -146,6 +146,15 @@ pub enum WindowReport {
         y: f32,
         /// What the finger did.
         phase: TouchPhase,
+    },
+    /// Something of a gamepad changed. A window does not know gamepads: the loop asks the
+    /// input plugin for these before each frame ([`InputPoll`](crate::InputPoll)), and hands
+    /// them over with the rest.
+    Gamepad {
+        /// The number of the gamepad, the same for as long as it is connected.
+        pad: u32,
+        /// What happened to it.
+        change: GamepadChange,
     },
     /// The window has a new size, in pixels.
     Resized {
