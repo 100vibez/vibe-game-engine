@@ -35,7 +35,7 @@ Shadows end at the tier's distance or at the light's `shadow_distance`, whicheve
 
 A camera far from every object, such as a view of the editor from high above, would waste the maps on the air around it. Once the nearest object is further away than the first map reaches, all maps reach that many times further, so that the first one reaches the nearest object and the shadows cover what the view shows, as sharp for its pixels as near the ground. An orthographic view's maps reach at least to the corners of its picture. Neither reaches beyond the camera's far plane (REQ-RND-072, ADR-0117).
 
-The maps lie around the camera, so turning it does not change them. They are kept from frame to frame. A map is drawn again when the camera has moved far enough, when the light turns, or when something in the map changes. Objects that move are drawn on top of the still ones in every frame, until they stop. Many moving objects therefore cost more than many still ones.
+The maps lie around the camera, so turning it does not change them. They are kept from frame to frame. A map is drawn again when the camera has moved far enough, when the light turns, or when something in the map changes. If the camera has moved far enough for several maps at once, a frame draws one of them and the others follow in the next frames ([REQ-RND-176](../requirements/rendering/REQ-RND-176.md)). Objects that move are drawn on top of the still ones in every frame, until they stop. Many moving objects therefore cost more than many still ones.
 
 An object throws its shadow from any height. On a GPU without the feature `DEPTH_CLIP_CONTROL`, an object that is more than 100 m closer to the light than the area of a map throws none into it.
 
