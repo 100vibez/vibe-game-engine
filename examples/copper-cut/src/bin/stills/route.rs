@@ -32,6 +32,8 @@ use vibe_engine::physics::PhysicsWorld;
 use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 
+use super::film::Drives;
+
 /// How far apart the pictures are when no station is named, in metres.
 const APART: usize = 120;
 /// The eye straight above: how high it is, and how much of the road its picture shows from top
@@ -45,7 +47,16 @@ const CUT: f32 = 4.0;
 pub fn is_asked(name: &str) -> bool {
     matches!(
         name,
-        "route" | "size" | "route-drive" | "views" | "cost" | "film" | "times" | "swing"
+        "route"
+            | "size"
+            | "route-drive"
+            | "views"
+            | "cost"
+            | "film"
+            | "times"
+            | "swing"
+            | "keys"
+            | "hand"
     )
 }
 
@@ -53,6 +64,9 @@ pub fn is_asked(name: &str) -> bool {
 pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Result<(), String> {
     let pack = route::folder().ok_or("COPPER_ROUTE names no folder")?;
     let route = route::read(&pack)?;
+    if asked.iter().any(|name| name == "hand") {
+        return super::hand::drive(&route, Path::new(folder));
+    }
     let start = Instant::now();
     let (mut renderer, car) = super::scene(kits, size)?;
     println!("{}, {} x {}", renderer.gpu(), size.0, size.1);
@@ -72,7 +86,8 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
         return draw_size(&mut renderer, car, &route.recovery(at), folder);
     }
     let is_swing = asked.iter().any(|name| name == "swing");
-    let is_film = is_swing || asked.iter().any(|name| name == "film");
+    let is_keyed = asked.iter().any(|name| name == "keys");
+    let is_film = is_swing || is_keyed || asked.iter().any(|name| name == "film");
     if is_film || asked.iter().any(|name| name == "views" || name == "times") {
         let named = |view: &View| asked.contains(&format!("view-{}", view.number() + 1));
         let mut views: Vec<View> = View::ROUND.into_iter().chain([View::COMING]).collect();
@@ -80,8 +95,12 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
             views.retain(named);
         }
         if is_film || !asked.iter().any(|name| name == "views") {
-            let swing = stations.first().copied().filter(|_| is_swing);
-            let to = (folder, is_film, swing);
+            let drives = match stations.first() {
+                _ if is_keyed => Drives::Keys,
+                Some(&from) if is_swing => Drives::Swing(from),
+                _ => Drives::Itself,
+            };
+            let to = (folder, is_film, drives);
             return super::film::draw(&mut renderer, car, (&route, &pack), &views, to);
         }
         return draw_views(
