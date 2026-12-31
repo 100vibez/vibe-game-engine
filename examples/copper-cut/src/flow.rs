@@ -11,15 +11,17 @@
 use std::time::Duration;
 
 use vibe_engine::core::Clock;
-use vibe_engine::ecs::{Commands, OptionalRes, Query, Res, ResMut, SystemOrder};
+use vibe_engine::ecs::{OptionalRes, Query, Res, ResMut, SystemOrder};
 use vibe_engine::prelude::*;
-use vibe_engine::render::{DisplayScale, ScreenSize};
 
 use crate::chase::Chase;
 use crate::driving::Controls;
 use crate::game::{Driven, Keys};
 use crate::road::FIRST_DRIVE;
-use crate::screen::{self, Block};
+use crate::screen::Block;
+
+mod written;
+pub use written::Line;
 
 /// Over this speed the driver who has passed the finish is told to brake, in m/s.
 const ROLLS: f32 = 0.3;
@@ -40,13 +42,8 @@ const KEYS: (&str, &str) = (
     "R  back on the road      Backspace  to the start      Esc  pause      1 to 6  each view      \
      Q E or mouse held  look around",
 );
-/// The ivory and the copper of the letters, and the charcoal around them.
-const COLOURS: (Vec4, Vec4, Vec4) = (
-    Vec4::new(0.95, 0.92, 0.84, 1.0),
-    Vec4::new(0.85, 0.47, 0.26, 1.0),
-    Vec4::new(0.07, 0.07, 0.08, 0.84),
-);
-
+/// What stands before the best time.
+const BEST: &str = "Best of this sitting";
 /// Where the drive is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Stage {
@@ -89,6 +86,8 @@ pub struct Flow {
     pub time: Duration,
     /// The best time of the sitting.
     pub best: Option<Duration>,
+    /// How many runs of the sitting had a time that counts.
+    counted: u32,
     /// Whether the program drove a part of this run. Such a run is no best time.
     pub by_program: bool,
     /// The station at which the road ends, where it is not that of the first drive: the
@@ -106,6 +105,7 @@ impl Default for Flow {
             left: Duration::ZERO,
             time: Duration::ZERO,
             best: None,
+            counted: 0,
             by_program: false,
             end: None,
         }
@@ -187,6 +187,7 @@ impl Flow {
         if !self.by_program {
             let best = self.best.map_or(self.time, |best| best.min(self.time));
             self.best = Some(best);
+            self.counted += 1;
         }
     }
 
@@ -207,22 +208,6 @@ pub fn clock(time: Duration, digits: usize) -> String {
     format!("{minutes}:{seconds:02}.{rest:0digits$}")
 }
 
-/// One of the texts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Line {
-    /// The name, the countdown or the time, in the middle.
-    Name,
-    /// The keys, or what the time was worth, under it.
-    Keys,
-    /// The other keys, under them.
-    More,
-    /// The clock of the run, at the top.
-    Clock,
-    /// What to do now, at the lower left.
-    Strip,
-}
-component!(Line);
-
 /// Adds the start and the finish to a game that a person drives. The road ends at `end`,
 /// where it is not that of the first drive.
 pub fn set_up(app: &mut App, end: Option<f64>) {
@@ -234,49 +219,10 @@ pub fn set_up(app: &mut App, end: Option<f64>) {
         COUNTDOWN
     };
     app.insert_resource(Flow::on(end, countdown));
-    app.add_startup_system(make);
+    app.add_startup_system(written::make);
     // It changes what the keys ask for, and the car is put where they say in the next frame.
     app.add_system(run.after(crate::game::read_keys));
-    app.add_system(fit);
-}
-
-/// The texts, with the size of the type and the place of each in a picture 1080 high.
-const PLACES: [(Line, f32, ScreenPlace, [f32; 2]); 5] = [
-    (Line::Name, 84.0, ScreenPlace::Center, [0.0, -70.0]),
-    (Line::Keys, 26.0, ScreenPlace::Center, [0.0, 40.0]),
-    (Line::More, 22.0, ScreenPlace::Center, [0.0, 84.0]),
-    (Line::Clock, 44.0, ScreenPlace::Top, [0.0, 34.0]),
-    (Line::Strip, 34.0, ScreenPlace::BottomLeft, [47.0, -62.0]),
-];
-
-fn make(mut commands: Commands) {
-    for (line, _, place, offset) in PLACES {
-        commands.spawn((line, TextOnScreen::new("").at(place, offset)));
-    }
-}
-
-/// Gives the texts their sizes and places for the height of the picture.
-fn fit(
-    screen: (OptionalRes<ScreenSize>, OptionalRes<DisplayScale>),
-    mut texts: Query<(&Line, &mut TextOnScreen)>,
-) {
-    let unit = screen::unit(screen.0.get(), screen.1.get());
-    for (line, mut text) in &mut texts {
-        for (_, size, _, offset) in PLACES.iter().filter(|place| place.0 == *line) {
-            let colour = if *line == Line::Name {
-                COLOURS.1
-            } else {
-                COLOURS.0
-            };
-            let look = TextLook::new(size * unit)
-                .with_color(colour)
-                .with_outline(3.0 * unit, COLOURS.2);
-            let offset = offset.map(|away| away * unit);
-            if text.look != look || text.offset != offset {
-                (text.look, text.offset) = (look, offset);
-            }
-        }
-    }
+    app.add_system(written::fit);
 }
 
 /// What stands in the middle: the large line, and the two under it.
@@ -296,10 +242,8 @@ fn middle(flow: &Flow) -> [String; 3] {
         Stage::Finished => {
             let worth = match flow.best {
                 _ if flow.by_program => "Driven by the program: not counted".to_owned(),
-                Some(best) if best < flow.time => {
-                    format!("Best of this sitting  {}", clock(best, 2))
-                }
-                _ => "Best of this sitting".to_owned(),
+                Some(best) if flow.counted > 1 => format!("{BEST}  {}", clock(best, 2)),
+                _ => String::new(),
             };
             lines(&clock(flow.time, 2), &worth, "Enter  drive again")
         }
@@ -436,6 +380,8 @@ mod tests {
         assert_eq!(flow.stage, Stage::Finished);
         let first = flow.time;
         assert_eq!(clock(first, 1), "1:00.0");
+        // The first time has none to stand beside.
+        assert_eq!(middle(&flow)[1], "");
         // It stands from there on, and Enter goes to the start.
         frames(&mut flow, 100, 1220.0);
         assert_eq!(flow.time, first);
@@ -450,6 +396,7 @@ mod tests {
         frames(&mut flow, 180 + 3000, 600.0);
         flow.advance(NOTHING, 1198.0, FRAME);
         assert!(flow.best == Some(flow.time) && flow.time < first);
+        assert!(middle(&flow)[1].ends_with(&clock(flow.time, 2)));
     }
 
     #[test]
