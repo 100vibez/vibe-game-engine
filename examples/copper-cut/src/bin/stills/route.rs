@@ -85,31 +85,15 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
         let at = stations.first().copied().unwrap_or(0.0);
         return draw_size(&mut renderer, car, &route.recovery(at), folder);
     }
-    let is_swing = asked.iter().any(|name| name == "swing");
-    let is_keyed = asked.iter().any(|name| name == "keys");
-    let is_film = is_swing || is_keyed || asked.iter().any(|name| name == "film");
-    if is_film || asked.iter().any(|name| name == "views" || name == "times") {
-        let named = |view: &View| asked.contains(&format!("view-{}", view.number() + 1));
-        let mut views: Vec<View> = View::ROUND.into_iter().chain([View::COMING]).collect();
-        if views.iter().any(named) {
-            views.retain(named);
-        }
-        if is_film || !asked.iter().any(|name| name == "views") {
-            let drives = match stations.first() {
-                _ if is_keyed => Drives::Keys,
-                Some(&from) if is_swing => Drives::Swing(from),
-                _ => Drives::Itself,
-            };
-            let to = (folder, is_film, drives);
-            return super::film::draw(&mut renderer, car, (&route, &pack), &views, to);
-        }
-        return draw_views(
-            &mut renderer,
-            car,
-            (&route, &pack),
-            (&stations, &views),
-            folder,
-        );
+    let asks = |name: &str| asked.iter().any(|asked| asked == name);
+    if ["film", "swing", "keys", "times"].into_iter().any(asks) {
+        let to = (folder, !asks("times"), who_drives(asked, &stations));
+        let views = chosen_views(asked);
+        return super::film::draw(&mut renderer, car, (&route, &pack), &views, to);
+    }
+    if asks("views") {
+        let what = (&stations[..], &chosen_views(asked)[..]);
+        return draw_views(&mut renderer, car, (&route, &pack), what, folder);
     }
     let is_cost = asked.iter().any(|name| name == "cost");
     for at in stations {
@@ -120,6 +104,26 @@ pub fn draw(kits: &Kits, size: (u32, u32), folder: &str, asked: &[String]) -> Re
         }
     }
     Ok(())
+}
+
+/// The views that are named, or all of them.
+fn chosen_views(asked: &[String]) -> Vec<View> {
+    let named = |view: &View| asked.contains(&format!("view-{}", view.number() + 1));
+    let mut views: Vec<View> = View::ROUND.into_iter().chain([View::COMING]).collect();
+    if views.iter().any(named) {
+        views.retain(named);
+    }
+    views
+}
+
+/// Who drives the film that is asked for.
+fn who_drives(asked: &[String], stations: &[f64]) -> Drives {
+    let asks = |name: &str| asked.iter().any(|asked| asked == name);
+    match stations.first() {
+        _ if asks("keys") => Drives::Keys,
+        Some(&from) if asks("swing") => Drives::Swing(from),
+        _ => Drives::Itself,
+    }
 }
 
 /// What a frame costs from the seat while the car stands at a station.

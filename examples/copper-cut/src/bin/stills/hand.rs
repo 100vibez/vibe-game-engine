@@ -114,6 +114,16 @@ impl Hand<'_> {
         self.does = (next, frame);
     }
 
+    /// Presses the keys that it wants down now, and lets the others go.
+    fn presses(&mut self, game: &mut Keyed, seen: Controls, frame: u32) {
+        let wants = self.wants(game, seen, frame);
+        for (key, (down, wanted)) in KEYS.iter().zip(self.down.iter_mut().zip(wants)) {
+            if std::mem::replace(down, wanted) != wanted {
+                game.press(*key, wanted);
+            }
+        }
+    }
+
     /// Which keys it wants down now.
     fn wants(&self, game: &Keyed, seen: Controls, frame: u32) -> [bool; KEYS.len()] {
         let lasted = frame - self.does.1;
@@ -166,32 +176,30 @@ pub fn drive(route: &Route, folder: &Path) -> Result<(), String> {
         hand.goes_on(&game, frame);
         let is_new = hand.does.1 == frame;
         if is_new || frame % DECIDES == 0 {
-            let wants = hand.wants(&game, seen, frame);
-            for (key, (down, wanted)) in KEYS.iter().zip(hand.down.iter_mut().zip(wants)) {
-                if std::mem::replace(down, wanted) != wanted {
-                    game.press(*key, wanted);
-                }
-            }
+            hand.presses(&mut game, seen, frame);
         }
         game.frame();
         if hand.does.0 == Does::StartsAgain && frame - hand.does.1 > 200 {
-            let recording = game.app.world_mut().resource_mut::<InputRecorder>().stop();
-            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
-            let file = folder.join("keys.json");
-            println!("{} frames of keys in {}", frame + 1, file.display());
-            recording
-                .write_file(file)
-                .map_err(|error| error.to_string())?;
-            // Played again at once, for the table of what those keys do.
-            let ends = game.body().0.position;
-            let played = super::keys::frames(route, &[], folder, super::size())?;
-            let same = played.last().is_some_and(|last| last.body.position == ends);
-            println!("played again, the car ends at the same place: {same}");
-            return Ok(());
+            return keep(&mut game, route, folder);
         }
     }
     let at = game.driven().station;
     Err(format!(
         "the hand did not come to the end, only to {at:.0} m"
     ))
+}
+
+/// Writes the keys to the file, and plays them again at once for the table of what they do.
+fn keep(game: &mut Keyed, route: &Route, folder: &Path) -> Result<(), String> {
+    let recording = game.app.world_mut().resource_mut::<InputRecorder>().stop();
+    std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    let (frames, file) = (recording.frame_count(), folder.join("keys.json"));
+    println!("{frames} frames of keys in {}", file.display());
+    let written = recording.write_file(file);
+    written.map_err(|error| error.to_string())?;
+    let ends = game.body().0.position;
+    let played = super::keys::frames(route, &[], folder, super::size())?;
+    let same = played.last().is_some_and(|last| last.body.position == ends);
+    println!("played again, the car ends at the same place: {same}");
+    Ok(())
 }
