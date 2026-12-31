@@ -31,11 +31,12 @@ The window library of the engine, `winit` 0.30, has no event for a gamepad on an
 
 Option 2 of each.
 
-- `gilrs` is used in one file, `crates/vibe-input/src/gamepad_source.rs`. No public type of the engine names it, so it can be changed without a change in a game.
+- `gilrs` is used in one file, `crates/vibe-input/src/gamepad_source/device.rs`. No public type of the engine names it, so it can be changed without a change in a game.
 - `WindowReport` gets one variant, `Gamepad { pad, change }`. A recording keeps it as it keeps a key.
-- The input plugin puts a function into the world (`InputPoll`), and the window loop calls it before each frame. A program without a window does not, and opens no device.
+- The input plugin puts a function into the world (`InputPoll`). The window loop calls it before each frame, and before the window gets or loses the focus, so that what was pressed in another program does not count in the game. A program without a window does not do so by itself, and then opens no device. One that calls it, as the example `gamepads` does, opens them.
 - The library's own dead zone is off. The game sets one (REQ-INPUT-022), and a recording has the values of the device, so that a later dead zone applies to an old recording too.
-- When the window gets the focus back, when a recording starts, and when one has ended, the reader says again which gamepads there are and how their sticks and triggers stand. Otherwise a trigger that is held through would read 0 until it moves.
+- At the start of the game, when the window gets the focus back, when a recording starts, and when one has ended, the reader says which gamepads there are and how their sticks and triggers stand. The library sends no event for a gamepad that was there before the game, and without this a trigger that is held through would read 0 until it moves.
+- A recording starts without a gamepad, and the reader says in its first frame which there are. So the game that is recorded and the one that is played begin the same, and a button that was held before counts in neither.
 - A button is named by its place (`South`, `East`, `West`, `North`), because what is printed on it differs from maker to maker.
 
 ## What the library brings with it
@@ -46,11 +47,11 @@ Option 2 of each.
 | macOS | The HID manager of IOKit | `objc2-io-kit`, `objc2-core-foundation`. Only frameworks of the system |
 | Windows | The gaming interface of the system | `windows` |
 
-On Linux and macOS the library has a thread that sleeps until the system reports something. On Windows its thread asks every 8 ms. It is started with the first frame of a window, with a gamepad or without. The force feedback is on by default, and its thread wakes every 50 ms, 20 times a second, also when nothing shakes (read in its source). It is switched off, so that thread is never started.
+On Linux and macOS the library has a thread that sleeps until the system reports something. On Windows its thread asks every 8 ms. It is started before the first frame of a window, with a gamepad or without. The force feedback is on by default, and its thread wakes every 50 ms, 20 times a second, also when nothing shakes (read in its source). It is switched off, so that thread is never started.
 
 ## Levels of hardware
 
-There is no level for this. Every level, the lowest too, reads gamepads in the same way: nothing of it is on the graphics card, and the work of a frame is to take the reports that have come in. A game without a gamepad has the thread above and asks once a frame whether there is something new. On an i7-9700K with Linux, dev profile, that question took 0.004 to 0.005 ms in the middle of all frames, with a gamepad or without. Three single frames took longer: 6 ms to open the library in the first one, 10 ms when a gamepad was plugged in, and 7 ms when it was removed.
+There is no level for this. Every level, the lowest too, reads gamepads in the same way: nothing of it is on the graphics card, and the work of a frame is to take the reports that have come in. A game without a gamepad has the thread above and asks once a frame whether there is something new. On an i7-9700K with Linux, dev profile, that question took 0.004 to 0.005 ms in the middle of all frames, with a gamepad or without. Three single frames took longer: 6 ms to open the library in the first one, 10 ms when a gamepad was plugged in, and 7 ms when it was removed. Each of these times is one question, up to its answer and before the gate and the update of the frame, in one run on one machine. They say what was seen, and set no bound for a frame.
 
 ## What is known to go wrong
 
@@ -58,6 +59,9 @@ Reports that are open in the tracker of the library for macOS on 2026-12-31: up 
 
 - **The corrections are data of the game** (`GamepadLayout`, REQ-INPUT-023): which button is which, and which direction of a stick is turned round. The library takes lines for its table too, but reads its own table after them, so they cannot correct a gamepad that it has wrong. Only the environment variable `SDL_GAMECONTROLLERCONFIG` can, which it reads last, and which a player can set.
 - **A missing gamepad is said.** When macOS does not let a program read a device, the library opens as if there were none, and only writes to the log. Its log is ours, both use `log`. When none was found 3 s after the first frame, one line of the log says so, as information and not as an error. Whether macOS asks for a permission for a gamepad alone is not known yet.
+
+- **A trigger can be missing on an unknown gamepad.** A gamepad that is not in the table of the library is read by the codes of the system. On Linux many gamepads report their triggers as the axes Z and RZ. The library does not take these for triggers, since on others they are a stick, and the engine does not guess either: such a gamepad steers and its triggers give nothing. A line for the table in `SDL_GAMECONTROLLERCONFIG` puts it right.
+- **A stick that is held when its gamepad is found reads 0 until it moves.** The library gives a value only when one has come.
 
 **Tried so far:** no real gamepad on any system. The way through the library was tried on Linux with a gamepad that the kernel made for the test, with the numbers of a common model: every button, the cross, both sticks and both triggers came through, and it was seen to come and to go.
 

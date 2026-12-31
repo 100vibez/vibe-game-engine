@@ -16,5 +16,9 @@ vibe-core = { path = "../vibe-core" }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 gilrs.workspace = true
 
+# Its codes can only be made from a text without a device, and the tests need some.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+gilrs = { workspace = true, features = ["serde-serialize"] }
+
 [lints]
 workspace = true

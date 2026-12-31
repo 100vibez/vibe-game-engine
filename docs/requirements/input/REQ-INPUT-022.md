@@ -24,7 +24,7 @@ A stick that nobody touches does not stand exactly in its middle, and it differs
 3. The same holds for a trigger, with a dead zone of its own.
 4. The default is 0.15 for a stick and 0.05 for a trigger. A game can set both at any time, for the gamepads that are connected and for later ones.
 5. The value without a dead zone can be read too, and is what a recording keeps.
-6. A value that is not a number changes nothing.
+6. A value that is not a number changes nothing, connects no gamepad and is not recorded. A dead zone is held between 0 and 1, and one that is no number is the default.
 
 ## Verification
 
@@ -34,8 +34,8 @@ Tests in `crates/vibe-input/tests/gamepads.rs`:
 |---|---|
 | 1, 2 | `req_input_022_a_stick_grows_from_the_end_of_its_dead_zone_to_one` |
 | 3 | `req_input_022_a_trigger_grows_from_the_end_of_its_dead_zone_to_one` |
-| 4, 5 | `req_input_022_the_game_sets_the_dead_zone_also_for_what_is_connected` |
-| 6 | `req_input_022_a_value_that_is_no_number_changes_nothing` |
+| 4, 5 | `req_input_022_the_game_sets_the_dead_zone_also_for_what_is_connected`; for the recording `req_input_021_a_recording_gives_every_frame_the_same_gamepad_again` in `crates/vibe-input/tests/gamepad_recording.rs` |
+| 6 | `req_input_022_a_value_that_is_no_number_changes_nothing`, `req_input_022_a_dead_zone_that_is_none_does_not_move_a_gamepad`; `req_input_022_a_value_that_is_no_number_is_not_recorded` in `crates/vibe-input/tests/gamepad_recording.rs` |
 
 ## Notes
 

@@ -73,8 +73,9 @@ impl InputGate {
 pub struct InputRoute(pub fn(&mut World, WindowReport) -> bool);
 crate::resource!(InputRoute);
 
-/// Gives what devices that the window does not know did since the last frame. The window loop
-/// calls it before each frame and hands the reports over through its [`InputGate`]. A program
+/// Gives what devices that the window does not know did since the last call. The window loop
+/// calls it before each frame, and before the window gets or loses the focus, and hands the
+/// reports over through its [`InputGate`]. A program
 /// without a window does not call it, so a test never reads a device of the machine. The
 /// input plugin sets it, for gamepads (REQ-INPUT-021).
 #[doc(hidden)]

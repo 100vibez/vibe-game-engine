@@ -146,11 +146,11 @@ fn drive(pads: Res<Gamepads>) {
 
 A button is named by its place, not by what is printed on it: `South` is the lowest of the four under the right thumb, `Start` the small one right of the middle.
 
-A stick that nobody touches does not stand exactly in its middle, so a part of its way does not count: 0.15 for a stick and 0.05 for a trigger, and the value grows from 0 after that ([REQ-INPUT-022](../requirements/input/REQ-INPUT-022.md)). `Gamepads::set_dead_zone` changes both.
+A stick that nobody touches does not stand exactly in its middle, so a part of its way does not count: 0.15 for a stick and 0.05 for a trigger, and the value grows from 0 after that ([REQ-INPUT-022](../requirements/input/REQ-INPUT-022.md)). `Gamepads::set_dead_zone` changes both, each between 0 and 1.
 
-A gamepad that the engine does not know can have its buttons in other places or a stick turned round. `Gamepads::set_layout` puts that right with a `GamepadLayout`, which a game can keep with the settings of the player ([REQ-INPUT-023](../requirements/input/REQ-INPUT-023.md)). The log names every gamepad that is connected, and says once when none was found.
+A gamepad that the engine does not know can have its buttons in other places or a stick turned round. `Gamepads::set_layout` puts that right with a `GamepadLayout`, which a game can keep with the settings of the player ([REQ-INPUT-023](../requirements/input/REQ-INPUT-023.md)). The log names every gamepad that is connected, and says once when none was found. On a gamepad that the engine does not know the triggers can be missing altogether, which a layout does not put right. A player can then name them in the environment variable `SDL_GAMECONTROLLERCONFIG`.
 
-As the keys, a gamepad counts only while the window has the focus, and is in a [recording](#recording-and-playing-input). A program without a window reads no gamepad of the machine; a test sends `WindowReport::Gamepad`. `cargo run -p vibe-input --example gamepads` writes what the gamepads of the machine do. Gamepads are read on Linux, macOS and Windows. There are none yet in a browser, on phones and tablets, in named actions, in the menus of the engine, and in a game that the editor plays in its Viewport ([ADR-0238](../decisions/ADR-0238-gamepads-read-beside-the-window.md)).
+As the keys, a gamepad counts only while the window has the focus, and is in a [recording](#recording-and-playing-input). When a recording starts, every gamepad is let go, so a button that is held through it counts when it is pressed anew. A program without a window reads no gamepad of the machine by itself; a test sends `WindowReport::Gamepad`. `cargo run -p vibe-input --example gamepads` writes what the gamepads of the machine do. Gamepads are read on Linux, macOS and Windows. There are none yet in a browser, on phones and tablets, in named actions, in the menus of the engine, and in a game that the editor plays in its Viewport ([ADR-0238](../decisions/ADR-0238-gamepads-read-beside-the-window.md)).
 
 ## Named actions
 
@@ -369,4 +369,4 @@ The camera turns left and right about the world's up axis, and up and down to 89
 
 ## Known limitations
 
-Whether a recorded frame waits for its time with a real window is checked by hand. What a real gamepad gives is checked by hand, not by a test in the checks. There is no text input in the characters that the keyboard layout gives, no binding of an action to the wheel or to a combination of keys, and no processor of a value beyond the sensitivity and the inverted y of the mouse, such as a dead zone. Whether a real window holds the cursor is checked by hand, not by a test.
+Whether a recorded frame waits for its time with a real window is checked by hand. What a real gamepad gives is checked by hand, not by a test in the checks. There is no text input in the characters that the keyboard layout gives, no binding of an action to the wheel or to a combination of keys, and no processor of a value of a named action beyond the sensitivity and the inverted y of the mouse. The dead zone of a gamepad is one of `Gamepads`, not of an action. Whether a real window holds the cursor is checked by hand, not by a test.

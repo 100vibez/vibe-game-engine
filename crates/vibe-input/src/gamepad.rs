@@ -1,6 +1,6 @@
 //! The state of the gamepads (REQ-INPUT-021, REQ-INPUT-022).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use vibe_core::{GamepadAxis, GamepadButton, GamepadChange, InputSource};
 
@@ -38,6 +38,29 @@ impl Default for DeadZone {
     }
 }
 
+impl DeadZone {
+    /// Each part from 0 to 1. One that is no number is the default.
+    fn valid(self) -> Self {
+        let part = |value: f32, default: f32| {
+            if value.is_finite() {
+                value.clamp(0.0, 1.0)
+            } else {
+                default
+            }
+        };
+        let default = Self::default();
+        Self {
+            stick: part(self.stick, default.stick),
+            trigger: part(self.trigger, default.trigger),
+        }
+    }
+}
+
+/// Whether a change says something. A value that is no number does not.
+pub(crate) fn is_valid(change: &GamepadChange) -> bool {
+    !matches!(change, GamepadChange::Axis { value, .. } if !value.is_finite())
+}
+
 /// `value`, from 0 to 1, without the part of the way that does not count. A dead zone as wide
 /// as the way leaves nothing.
 fn past(dead: f32, value: f32) -> f32 {
@@ -51,6 +74,8 @@ fn past(dead: f32, value: f32) -> f32 {
 #[derive(Debug, Clone)]
 pub struct Gamepad {
     id: u32,
+    /// The buttons of the device that are down, before the corrections.
+    held: HashSet<GamepadButton>,
     buttons: HashMap<GamepadButton, KeyState>,
     axes: HashMap<GamepadAxis, f32>,
     dead: DeadZone,
@@ -60,6 +85,7 @@ impl Gamepad {
     fn new(id: u32, dead: DeadZone) -> Self {
         Self {
             id,
+            held: HashSet::new(),
             buttons: HashMap::new(),
             axes: HashMap::new(),
             dead,
@@ -136,7 +162,21 @@ impl Gamepad {
         self.axes.get(&axis).copied().unwrap_or(0.0)
     }
 
-    fn press(&mut self, button: GamepadButton, pressed: bool) {
+    /// Notes a button of the device. Returns whether it is a new press.
+    fn press(&mut self, button: GamepadButton, pressed: bool, layout: &GamepadLayout) -> bool {
+        let is_new = pressed && self.held.insert(button);
+        if !pressed {
+            self.held.remove(&button);
+        }
+        // Another button of the device can count as the same one of the game.
+        let button = layout.button(button);
+        let is_down = self.held.iter().any(|&held| layout.button(held) == button);
+        self.put(button, is_down);
+        is_new
+    }
+
+    /// Puts a button of the game down or up.
+    fn put(&mut self, button: GamepadButton, pressed: bool) {
         let state = self.buttons.entry(button).or_default();
         if pressed != state.pressed {
             state.pressed = pressed;
@@ -145,22 +185,30 @@ impl Gamepad {
         }
     }
 
-    fn set(&mut self, axis: GamepadAxis, value: f32) {
+    /// Returns whether the stick or the trigger moved, and stands outside its dead zone.
+    fn set(&mut self, axis: GamepadAxis, value: f32) -> bool {
         let least = match axis {
             GamepadAxis::LeftTrigger | GamepadAxis::RightTrigger => 0.0,
             _ => -1.0,
         };
-        if value.is_finite() {
-            self.axes.insert(axis, value.clamp(least, 1.0));
-        }
+        let value = value.clamp(least, 1.0);
+        let before = self.raw(axis);
+        self.axes.insert(axis, value);
+        value != before && self.is_moved(axis)
     }
 
-    /// Whether somebody has a hand on it.
-    fn is_used(&self) -> bool {
-        self.buttons.values().any(|state| state.pressed)
-            || [Stick::Left, Stick::Right].map(|stick| self.stick(stick)) != [(0.0, 0.0); 2]
-            || self.left_trigger() > 0.0
-            || self.right_trigger() > 0.0
+    /// Whether the stick or the trigger of the axis stands outside its dead zone.
+    fn is_moved(&self, axis: GamepadAxis) -> bool {
+        match axis {
+            GamepadAxis::LeftStickX | GamepadAxis::LeftStickY => {
+                self.stick(Stick::Left) != (0.0, 0.0)
+            }
+            GamepadAxis::RightStickX | GamepadAxis::RightStickY => {
+                self.stick(Stick::Right) != (0.0, 0.0)
+            }
+            GamepadAxis::LeftTrigger => self.left_trigger() > 0.0,
+            GamepadAxis::RightTrigger => self.right_trigger() > 0.0,
+        }
     }
 }
 
@@ -189,8 +237,9 @@ pub struct Gamepads {
     layout: GamepadLayout,
     in_hand: Option<u32>,
     source: InputSource,
-    /// The reader has to say again what is connected and how its sticks and triggers stand.
-    ask: bool,
+    /// The reader has said what is connected and how its sticks and triggers stand. Not yet
+    /// at the start: it hears nothing of a gamepad that was there before.
+    told: bool,
 }
 vibe_core::resource!(Gamepads);
 
@@ -213,7 +262,8 @@ impl Gamepads {
     }
 
     /// The gamepad for a game with one player: the one that was used last, or the first one
-    /// while none was.
+    /// while none was. Used is a button that is pressed anew, and a stick or a trigger that
+    /// moves outside its dead zone.
     #[must_use]
     pub fn in_hand(&self) -> Option<&Gamepad> {
         let used = self.in_hand.and_then(|id| self.pads.get(&id));
@@ -226,8 +276,10 @@ impl Gamepads {
         self.dead
     }
 
-    /// Sets the dead zone of every gamepad, also of those that are connected later.
+    /// Sets the dead zone of every gamepad, also of those that are connected later. Each part
+    /// is held between 0 and 1, and one that is no number is the default.
     pub fn set_dead_zone(&mut self, dead: DeadZone) {
+        let dead = dead.valid();
         self.dead = dead;
         for pad in self.pads.values_mut() {
             pad.dead = dead;
@@ -249,24 +301,28 @@ impl Gamepads {
         }
     }
 
-    /// Notes what happened to a gamepad. One that was not known is connected by it.
+    /// Notes what happened to a gamepad. One that was not known is connected by it. A value
+    /// that is no number changes nothing.
     pub fn process(&mut self, id: u32, change: GamepadChange) {
-        if change == GamepadChange::Removed {
-            self.pads.remove(&id);
+        if !is_valid(&change) {
             return;
         }
-        let change = self.layout.correct(change);
-        let dead = self.dead;
+        if change == GamepadChange::Removed {
+            self.pads.remove(&id);
+            self.in_hand = self.in_hand.filter(|&in_hand| in_hand != id);
+            return;
+        }
+        let (dead, layout) = (self.dead, &self.layout);
         let pad = self
             .pads
             .entry(id)
             .or_insert_with(|| Gamepad::new(id, dead));
-        match change {
-            GamepadChange::Button { button, pressed } => pad.press(button, pressed),
-            GamepadChange::Axis { axis, value } => pad.set(axis, value),
-            GamepadChange::Connected | GamepadChange::Removed => {}
-        }
-        if pad.is_used() {
+        let is_used = match change {
+            GamepadChange::Button { button, pressed } => pad.press(button, pressed, layout),
+            GamepadChange::Axis { axis, value } => pad.set(axis, layout.value(axis, value)),
+            GamepadChange::Connected | GamepadChange::Removed => false,
+        };
+        if is_used {
             self.in_hand = Some(id);
         }
     }
@@ -278,11 +334,25 @@ impl Gamepads {
         for pad in self.pads.values_mut() {
             let down: Vec<GamepadButton> = pad.buttons.keys().copied().collect();
             for button in down {
-                pad.press(button, false);
+                pad.put(button, false);
             }
+            pad.held.clear();
             pad.axes.clear();
         }
-        self.ask = true;
+        self.told = false;
+    }
+
+    /// Has the reader say again which gamepads there are and how their sticks and triggers
+    /// stand, without letting go of anything.
+    pub(crate) fn ask(&mut self) {
+        self.told = false;
+    }
+
+    /// Forgets the gamepads, until the reader has said again which there are.
+    pub(crate) fn forget(&mut self) {
+        self.pads.clear();
+        self.in_hand = None;
+        self.told = false;
     }
 
     /// Forgets what held for one frame only. When a recording starts or ends, forgets the
@@ -290,9 +360,7 @@ impl Gamepads {
     pub(crate) fn start_frame(&mut self, source: InputSource) {
         if source != self.source {
             self.source = source;
-            self.pads.clear();
-            self.in_hand = None;
-            self.ask = true;
+            self.forget();
         }
         for state in self
             .pads
@@ -306,8 +374,8 @@ impl Gamepads {
 
     /// Whether the reader has to say everything again, once.
     // Nothing reads a gamepad in a browser yet (ADR-0238).
-    #[cfg_attr(target_arch = "wasm32", expect(dead_code))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn take_ask(&mut self) -> bool {
-        std::mem::take(&mut self.ask)
+        !std::mem::replace(&mut self.told, true)
     }
 }

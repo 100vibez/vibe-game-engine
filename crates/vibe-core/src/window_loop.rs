@@ -164,6 +164,15 @@ impl AppRunner {
         self.gate.admit(self.app.world_mut(), report);
     }
 
+    /// Hands over what the window reported of itself and of its pointer.
+    fn reported(&mut self, report: WindowReport) {
+        if matches!(report, WindowReport::Focused(_)) {
+            // What a gamepad did until now counts by the focus that the window had until now.
+            self.poll();
+        }
+        self.admit(report);
+    }
+
     /// Asks for what the devices did that the window does not know, such as gamepads.
     fn poll(&mut self) {
         let poll = self.app.world().get_resource::<InputPoll>();
@@ -255,7 +264,7 @@ impl ApplicationHandler for AppRunner {
                     self.keys.focus_lost();
                 }
                 if let Some(report) = report_of(&event) {
-                    self.admit(report);
+                    self.reported(report);
                 }
             }
         }
@@ -282,6 +291,9 @@ impl ApplicationHandler for AppRunner {
         }
     }
 }
+
+#[cfg(test)]
+mod gamepad_tests;
 
 #[cfg(test)]
 mod tests {

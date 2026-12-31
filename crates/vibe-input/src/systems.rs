@@ -97,7 +97,9 @@ fn write_gamepads(
     for report in reports.read() {
         match *report {
             WindowReport::Gamepad { pad, change } => pads.process(pad, change),
-            WindowReport::Focused(_) => pads.let_go(),
+            WindowReport::Focused(false) => pads.let_go(),
+            // What was held without the focus counts again, as far as the reader knows it.
+            WindowReport::Focused(true) => pads.ask(),
             _ => {}
         }
     }

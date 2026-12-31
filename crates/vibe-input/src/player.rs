@@ -111,9 +111,17 @@ impl InputPlayer {
     }
 
     pub(crate) fn returning_to_window(&self) -> bool {
-        self.loads.was_started()
-            && !self.is_playing()
-            && matches!(self.before, Some((_, _, InputSource::Window)))
+        self.loads.was_started() && self.is_returning()
+    }
+
+    /// Whether the input of the next frame comes from the window again after a playing.
+    pub(crate) fn is_returning(&self) -> bool {
+        !self.is_playing() && matches!(self.before, Some((_, _, InputSource::Window)))
+    }
+
+    /// Whether the next frame is the first one that plays.
+    pub(crate) fn is_starting(&self) -> bool {
+        self.starting
     }
 
     pub(crate) fn steps(&self) -> bool {

@@ -2,7 +2,8 @@
 use crate::{Gamepads, InputLoads, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
 use vibe_core::ecs::{EventWriter, ResMut};
 use vibe_core::{
-    Clock, CursorGrab, FixedTime, KeyCode, MouseButton, TouchPhase, WindowReport, World,
+    Clock, CursorGrab, FixedTime, GamepadChange, KeyCode, MouseButton, TouchPhase, WindowReport,
+    World,
 };
 
 #[derive(Default)]
@@ -55,27 +56,46 @@ pub(crate) struct Live {
     input: Vec<WindowReport>,
     physical: Down,
     game: Down,
+    /// The gamepads that came and went during a load, which only the loading view was told.
+    missed: Vec<WindowReport>,
+    /// The frame before this one was one of a load.
+    waited: bool,
     before: Option<(FixedTime, std::time::Duration, bool)>,
 }
 vibe_core::resource!(Live);
 
 pub(crate) fn route(world: &mut World, report: WindowReport) -> bool {
-    let active =
-        world.resource::<InputPlayer>().steps() || world.resource::<InputRecorder>().steps();
+    let player = world.resource::<InputPlayer>();
+    let active = player.steps() || world.resource::<InputRecorder>().steps();
+    let is_pad = matches!(report, WindowReport::Gamepad { .. });
+    // The next frame is the first one of a recording, which has gamepads of its own.
+    let is_too_late = is_pad && player.is_starting();
+    // Or the first one after it, in which those of the machine count.
+    let returns = player.returning_to_window() || is_pad && player.is_returning();
     let mut live = world.resource_mut::<Live>();
     if active {
         live.input.push(report);
     } else {
         live.physical.accept(report);
     }
-    if !active && world.resource::<InputPlayer>().returning_to_window() {
+    if !active && returns {
         world.resource_mut::<InputPlayer>().returning.push(report);
         return true;
     }
-    active
+    active || is_too_late
 }
 
 impl Live {
+    /// Says at the first step after a load which gamepads came and went during it. A
+    /// recording that plays has its own.
+    fn catch_up(&mut self, playback: bool, reports: &mut EventWriter<WindowReport>) {
+        for report in self.missed.drain(..) {
+            if !playback {
+                reports.send(report);
+            }
+        }
+    }
+
     fn deliver(
         &mut self,
         loads: &mut InputLoads,
@@ -89,6 +109,7 @@ impl Live {
                 continue;
             }
             if loads.waiting() {
+                self.missed.extend(comes_or_goes(&report).then_some(report));
                 cursor.note(&report);
                 loading.push(report);
             } else if !playback && self.game.accept(report) {
@@ -97,6 +118,13 @@ impl Live {
         }
         loads.collect(loading);
     }
+}
+
+fn comes_or_goes(report: &WindowReport) -> bool {
+    let WindowReport::Gamepad { change, .. } = report else {
+        return false;
+    };
+    matches!(change, GamepadChange::Connected | GamepadChange::Removed)
 }
 
 pub(crate) fn prepare(
@@ -112,12 +140,19 @@ pub(crate) fn prepare(
     mut cursor: ResMut<CursorGrab>,
     mut reports: EventWriter<WindowReport>,
 ) {
+    if recorder.is_starting() || player.is_starting() {
+        // A recording holds no gamepad from before it, so the game that it is made of has none
+        // either, nor has one that plays it: the reader says for its first frame which there are.
+        pads.forget();
+    }
     let playing = player.steps();
     if !playing && !recorder.steps() {
         if let Some((old, max, played)) = live.before.take() {
             *fixed = old;
             clock.set_max_frame(max);
             live.game = Down::default();
+            live.catch_up(played, &mut reports);
+            live.waited = false;
             // Playback emits the remaining releases itself.
             if !played {
                 keyboard.release_all();
@@ -151,6 +186,11 @@ pub(crate) fn prepare(
         pads.let_go();
     }
     if loads.failure().is_none() {
+        if !loads.waiting() && std::mem::take(&mut live.waited) {
+            live.catch_up(playing, &mut reports);
+            pads.ask();
+        }
+        live.waited = loads.waiting();
         live.deliver(loads, playing, &mut cursor, &mut reports);
     }
 }

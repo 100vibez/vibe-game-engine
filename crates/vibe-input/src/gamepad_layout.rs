@@ -2,7 +2,7 @@
 //! (REQ-INPUT-023).
 
 use serde::{Deserialize, Serialize};
-use vibe_core::{GamepadAxis, GamepadButton, GamepadChange};
+use vibe_core::{GamepadAxis, GamepadButton};
 
 /// Corrections for gamepads that the table of the library does not know or has wrong: buttons
 /// that lie elsewhere, and sticks that read the wrong way round.
@@ -27,6 +27,7 @@ use vibe_core::{GamepadAxis, GamepadButton, GamepadChange};
 #[serde(default)]
 pub struct GamepadLayout {
     /// The button that is reported, and the one that it is. The first entry of a button counts.
+    /// When two buttons are the same one, it is down while either is.
     pub buttons: Vec<(GamepadButton, GamepadButton)>,
     /// The directions of a stick that read the wrong way round. A trigger has only one
     /// direction, and is left as it is.
@@ -34,20 +35,18 @@ pub struct GamepadLayout {
 }
 
 impl GamepadLayout {
-    /// What a report means with the corrections.
-    pub(crate) fn correct(&self, change: GamepadChange) -> GamepadChange {
-        match change {
-            GamepadChange::Button { button, pressed } => {
-                let entry = self.buttons.iter().find(|entry| entry.0 == button);
-                let button = entry.map_or(button, |entry| entry.1);
-                GamepadChange::Button { button, pressed }
-            }
-            GamepadChange::Axis { axis, value } if self.turns(axis) => GamepadChange::Axis {
-                axis,
-                value: -value,
-            },
-            change => change,
+    /// Which button of the game a button of the device is.
+    pub(crate) fn button(&self, button: GamepadButton) -> GamepadButton {
+        let entry = self.buttons.iter().find(|entry| entry.0 == button);
+        entry.map_or(button, |entry| entry.1)
+    }
+
+    /// What a value of the device is for the game.
+    pub(crate) fn value(&self, axis: GamepadAxis, value: f32) -> f32 {
+        if self.turns(axis) {
+            return -value;
         }
+        value
     }
 
     fn turns(&self, axis: GamepadAxis) -> bool {

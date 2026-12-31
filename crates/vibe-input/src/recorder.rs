@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut};
 use vibe_core::{Clock, FixedTime, GamepadChange, TouchPhase, WindowHandle, WindowReport};
 
+use crate::gamepad::is_valid;
 use crate::{InputLoads, InputRecording};
 
 /// Records the input of a run, frame by frame, for [`InputPlayer`](crate::InputPlayer) to
@@ -85,8 +86,6 @@ impl InputRecorder {
     }
 
     /// Whether the next frame is the first one of a recording.
-    // Nothing reads a gamepad in a browser yet (ADR-0238).
-    #[cfg_attr(target_arch = "wasm32", expect(dead_code))]
     pub(crate) fn is_starting(&self) -> bool {
         matches!(self.state, State::Starting)
     }
@@ -166,6 +165,15 @@ fn outlasts_wait(report: &WindowReport) -> bool {
     }
 }
 
+/// Whether a report is input that a recording can keep. A value that is no number changes
+/// nothing in the game, and a file has no way to write it.
+fn counts(report: &WindowReport) -> bool {
+    match report {
+        WindowReport::Gamepad { change, .. } => is_valid(change),
+        report => report.is_input(),
+    }
+}
+
 /// The system at the start of the phase `Input`, before the clock, that records the reports of
 /// input of the frame.
 pub(crate) fn record_input(
@@ -177,7 +185,7 @@ pub(crate) fn record_input(
     mut reports: EventReader<WindowReport>,
 ) {
     // Read in every frame, so that a recording starts with the reports of its own frame.
-    let input: Vec<WindowReport> = reports.read().filter(|r| r.is_input()).copied().collect();
+    let input: Vec<WindowReport> = reports.read().filter(|r| counts(r)).copied().collect();
     let recorder = &mut *recorder;
     if let Some(frames) = recorder.put_back.take() {
         frames.put_back(&mut clock);
