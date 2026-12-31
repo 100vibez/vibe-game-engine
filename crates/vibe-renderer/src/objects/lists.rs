@@ -86,8 +86,9 @@ impl ObjectTable {
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
         let levels = self.levels_for(viewer);
-        self.list_all(queue, eye, |object| {
-            self.is_seen(object) && self.is_listed(object, viewer, &levels) && sees(object)
+        let seen = self.walk(viewer, &levels);
+        self.list_all(queue, eye, seen, |object| {
+            self.is_seen(object) && sees(object)
         })
     }
 
@@ -99,8 +100,9 @@ impl ObjectTable {
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
         let levels = self.levels_for(viewer);
-        self.list_all(queue, None, |object| {
-            object.is_caster() && self.is_listed(object, viewer, &levels) && sees(object)
+        let cast = self.walk(viewer, &levels);
+        self.list_all(queue, None, cast, |object| {
+            object.is_caster() && sees(object)
         })
     }
 
@@ -119,17 +121,18 @@ impl ObjectTable {
         self.shows_shadow_only = shown;
     }
 
-    /// The same with every level of detail that `sees` lets through.
-    fn list_all(
+    /// The same of the objects that `walk` gives with their numbers, in the order of the table.
+    fn list_all<'a>(
         &self,
         queue: &Queue,
         eye: Option<Vec3>,
+        walk: impl Iterator<Item = (usize, &'a DrawObject)>,
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
         let mut counts = vec![0_u32; self.batch_objects.len()];
         let mut near = vec![f32::MAX; if eye.is_some() { counts.len() } else { 0 }];
         let mut seen = Vec::new();
-        for (index, object) in self.objects.iter().enumerate() {
+        for (index, object) in walk {
             if !sees(object) {
                 continue;
             }
@@ -196,20 +199,20 @@ impl ObjectTable {
         let sees = |kind| {
             move |object: &DrawObject| {
                 self.is_seen(object)
-                    && self.is_listed(object, Viewer::Camera, &[])
                     && self.kind_now(object) == kind
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             }
         };
         // Water over a bed is in no depth and in no shadow, like everything that is seen through.
         let has_depth = water.is_some_and(|water| water.depth.is_some());
+        let walk = || self.walk(Viewer::Camera, &[]);
         let water_objects = water.map_or_else(Vec::new, |water| {
             let is_seen = sees(if has_depth {
                 SurfaceKind::Transparent
             } else {
                 SurfaceKind::Opaque
             });
-            water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
+            water_pieces(walk(), water.entity, (&frustum, eye.y), is_seen)
         });
         let mirrored = water.zip(mirror).and_then(|(water, size)| {
             self.mirrored_part((view, projection), water, (&water_objects, size))
@@ -223,16 +226,16 @@ impl ObjectTable {
         let water = if has_depth || water_objects.is_empty() {
             DrawList::default()
         } else {
-            self.list_all(queue, None, is_water)
+            self.list_all(queue, None, walk(), is_water)
         };
         let is_opaque = sees(SurfaceKind::Opaque);
         let is_transparent = sees(SurfaceKind::Transparent);
         CameraLists {
-            opaque: self.list_all(queue, Some(eye), |object| {
+            opaque: self.list_all(queue, Some(eye), walk(), |object| {
                 is_opaque(object) && !is_water(object)
             }),
             water,
-            masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
+            masked: self.list_all(queue, Some(eye), walk(), sees(SurfaceKind::Masked)),
             transparent: self.list_back_to_front(queue, order, |object| {
                 is_transparent(object) && !is_water(object)
             }),

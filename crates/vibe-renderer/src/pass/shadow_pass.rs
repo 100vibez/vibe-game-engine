@@ -140,11 +140,7 @@ impl ShadowPass {
             self.draw(ctx, table, still, light, LoadOp::Clear(1.0), false);
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
-        if table
-            .objects()
-            .iter()
-            .any(|o| o.moving && o.is_caster() && sees(o))
-        {
+        if table.any_moving(|o| o.is_caster() && sees(o)) {
             self.draw(
                 ctx,
                 table,
@@ -303,14 +299,13 @@ impl Node for ShadowPass {
 /// they reach (REQ-RND-006, criterion 5; REQ-RND-072).
 fn placement(resources: &PassResources, table: &ObjectTable, config: &CsmConfig) -> (Vec3, f32) {
     let projection = &resources.camera_projection_unjittered;
-    let finest = || table.objects().iter().filter(|o| o.is_finest());
     let center = cascade_center(
         resources.camera_position,
         (&resources.camera_view, projection),
         (resources.camera_near, resources.camera_far),
-        finest().map(|o| (o.bounds.center, o.bounds.radius)),
+        table.finest().map(|o| (o.bounds.center, o.bounds.radius)),
     );
-    let objects = finest().map(|o| o.bounds);
+    let objects = table.finest().map(|o| o.bounds);
     let scale = reach_scale(config, (center, projection), resources.camera_far, objects);
     (center, scale)
 }
