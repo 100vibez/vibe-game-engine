@@ -20,7 +20,7 @@ use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
     AerialPerspective, AmbientLight, Bloom, CameraExposure, CsmConfig, GroundLayers, LitAir,
     LocalExposure, Occlusion, QualityTier, ReflectionProbe, Reflections, SceneBloom, SceneGrade,
-    Skybox, Smoothing, SsrSettings, SunShadows, Tonemapping,
+    Skybox, Smoothing, SsaoSettings, SsrSettings, SunShadows, Tonemapping,
 };
 
 /// The sun stands 16 degrees over the ground, 28 degrees to the left of where the road
@@ -279,6 +279,16 @@ pub fn level() -> QualityTier {
     }
 }
 
+/// The shade in corners at a level of hardware. It looks a tenth of the height of the picture
+/// far at most: the dashboard is so close to the eye of the driver that the samples would lie
+/// all over the picture, which is slow. The corners of the cabin are a little lighter by it.
+fn corner_shade(level: QualityTier) -> SsaoSettings {
+    SsaoSettings {
+        largest_reach: Some(0.1),
+        ..level.ssao_settings()
+    }
+}
+
 /// The settings of the renderer for this look. The exposure is fixed, so that it is the
 /// same from the first bend to the valley.
 pub fn render_config() -> RenderConfig {
@@ -291,7 +301,7 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
     let mut config = RenderConfig {
         sun_shadows: SunShadows::Cascades(shadows(level)),
         reflections: Reflections::ScreenSpace(wet_reflections(level)),
-        occlusion: Occlusion::ScreenSpace(level.ssao_settings()),
+        occlusion: Occlusion::ScreenSpace(corner_shade(level)),
         aerial_perspective: AerialPerspective::Volume(Default::default()),
         // Shafts of the sun in the air are the first thing to leave out.
         lit_air: if low { LitAir::None } else { LitAir::Volume },
@@ -461,6 +471,22 @@ mod tests {
         // Back again, and a change half way turns round without a jump.
         let back = eased(0.45, 0.0, SEAT_STOPS, frame);
         assert!((0.45 - back - SEAT_STOPS / 30.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_shade_of_corners_looks_a_tenth_of_the_picture_far_at_every_level() {
+        for level in [QualityTier::Low, QualityTier::Medium, QualityTier::High] {
+            let Occlusion::ScreenSpace(shade) = render_config_at(level).occlusion else {
+                panic!("no shade in the corners at {level:?}");
+            };
+            assert_eq!(shade.largest_reach, Some(0.1), "{level:?}");
+            // Nothing else of the level changes.
+            let of_the_level = SsaoSettings {
+                largest_reach: shade.largest_reach,
+                ..level.ssao_settings()
+            };
+            assert_eq!(shade, of_the_level);
+        }
     }
 
     #[test]
