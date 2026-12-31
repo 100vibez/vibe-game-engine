@@ -54,6 +54,10 @@ pub(crate) fn placed(
 }
 
 /// The points of every placed mesh in the space of the model, and the triangles.
+///
+/// A placement that mirrors a mesh turns the way its triangles are wound. They are wound
+/// back there, so that their front stays the outer side: a closed mesh pushes only to that
+/// side (REQ-PHYS-049).
 pub(crate) fn points(
     model: &Model,
     placed: &[(usize, Mat4)],
@@ -61,12 +65,19 @@ pub(crate) fn points(
     let mut vertices = Vec::new();
     let mut triangles = Vec::new();
     for (mesh, transform) in placed {
+        let is_mirrored = transform.determinant() < 0.0;
+        let before = triangles.len();
         let primitives = model.meshes.get(*mesh).map(|mesh| &mesh.parts);
         for primitive in primitives.into_iter().flatten() {
             let first = u32::try_from(vertices.len()).map_err(|_| too_many())?;
             let positions = primitive.positions.iter();
             vertices.extend(positions.map(|at| transform.transform_point3(Vec3::from(*at))));
             add_triangles(&mut triangles, primitive, first)?;
+        }
+        if is_mirrored {
+            for triangle in &mut triangles[before..] {
+                triangle.swap(1, 2);
+            }
         }
     }
     Ok((vertices, triangles))
@@ -117,6 +128,72 @@ fn index_of(model: &Model, mesh: &MeshOfModel) -> Option<usize> {
 mod tests {
     use super::*;
     use vibe_assets::{MeshInModel, ModelNode};
+
+    /// A block of 2 by 4 by 6 m whose triangles look outward, with the corners of each
+    /// triangle of its own when `is_indexed` is not set.
+    fn block(is_indexed: bool) -> MeshPart {
+        let corner = |n: u32| {
+            let side = |bit: u32| if n & bit == 0 { -1.0 } else { 1.0 };
+            [side(1), side(2) * 2.0, side(4) * 3.0]
+        };
+        let faces = [
+            [0, 4, 6, 2],
+            [1, 3, 7, 5],
+            [0, 1, 5, 4],
+            [2, 6, 7, 3],
+            [0, 2, 3, 1],
+            [4, 5, 7, 6],
+        ];
+        let halves = |[a, b, c, d]: [u32; 4]| [a, b, c, a, c, d];
+        let indices: Vec<u32> = faces.into_iter().flat_map(halves).collect();
+        let (positions, indices) = if is_indexed {
+            ((0..8).map(corner).collect(), Some(indices))
+        } else {
+            (indices.into_iter().map(corner).collect(), None)
+        };
+        MeshPart {
+            positions,
+            indices,
+            ..MeshPart::default()
+        }
+    }
+
+    /// The volume in triangles, counted by the way they are wound: above zero when they look
+    /// outward.
+    fn volume(vertices: &[Vec3], triangles: &[[u32; 3]]) -> f32 {
+        let part = |triangle: &[u32; 3]| {
+            let [a, b, c] = triangle.map(|at| vertices[at as usize]);
+            a.dot(b.cross(c)) / 6.0
+        };
+        triangles.iter().map(part).sum()
+    }
+
+    // REQ-PHYS-049, criterion 8
+    #[test]
+    fn req_phys_049_a_mirrored_placement_keeps_the_outside_outside() {
+        let mirrored = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+        let through_a_point = Mat4::from_scale(Vec3::NEG_ONE);
+        let turned = Mat4::from_scale(Vec3::new(-2.0, -1.0, 0.5));
+        for is_indexed in [true, false] {
+            let mut model = Model::default();
+            model.meshes.push(MeshInModel {
+                name: None,
+                parts: vec![block(is_indexed)],
+            });
+            for place in [Mat4::IDENTITY, mirrored, through_a_point, turned] {
+                let (vertices, triangles) = points(&model, &[(0, place)]).expect("a block");
+                let volume = volume(&vertices, &triangles);
+                assert!((volume - 48.0).abs() < 0.01, "{volume} with {place}");
+            }
+            // One that is mirrored beside one that is not: each by itself.
+            let beside = Mat4::from_translation(Vec3::Y * 50.0) * mirrored;
+            let both = points(&model, &[(0, Mat4::IDENTITY), (0, beside)]);
+            let (vertices, triangles) = both.expect("two blocks");
+            let (one, other) = triangles.split_at(12);
+            assert!((volume(&vertices, one) - 48.0).abs() < 0.01);
+            assert!((volume(&vertices, other) - 48.0).abs() < 0.01);
+        }
+    }
 
     // REQ-RND-155, criterion 9
     #[test]

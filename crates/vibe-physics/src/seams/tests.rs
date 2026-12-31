@@ -1,8 +1,10 @@
 //! What is not a triangle of a cooked mesh goes to the library unchanged (REQ-PHYS-047).
 
+use super::admitted::Folds;
 use super::Contacts;
 use crate::prelude::*;
-use crate::rapier::math::Pose;
+use crate::rapier::math::{Pose, Vector};
+use crate::rapier::parry::query::details::NormalConstraints;
 use crate::rapier::parry::query::{ContactManifold, PersistentQueryDispatcher};
 use crate::rapier::parry::shape::{Cylinder, TriMesh, TriMeshFlags};
 use crate::rapier::prelude::NarrowPhase;
@@ -311,5 +313,22 @@ fn req_phys_047_a_contact_that_is_made_again_is_admitted_where_it_then_touches()
             direction.distance(Vec3::NEG_X) < 1.0e-3,
             "triangle {triangle}: {direction}"
         );
+    }
+}
+
+/// REQ-PHYS-049: the library drops a contact when the rule says no, and one from the back of
+/// a triangle of a closed mesh is dropped.
+#[test]
+fn req_phys_049_a_contact_from_the_back_is_kept_on_two_sides_alone() {
+    let corners = [Vector::ZERO, Vector::X, Vector::Y];
+    let inside = Vector::new(0.25, 0.25, 0.0);
+    for is_two_sided in [false, true] {
+        let folds = Folds::of(corners, Vector::Z, [Vector::Z * 2.0; 3], is_two_sided);
+        let rule = folds.at(inside);
+        let mut front = (Vector::X + Vector::Z).normalize();
+        assert!(rule.project_local_normal_mut(&mut front));
+        assert!(front.distance(Vector::Z) < 1.0e-5, "{front}");
+        let mut back = (Vector::X - Vector::Z).normalize();
+        assert_eq!(rule.project_local_normal_mut(&mut back), is_two_sided);
     }
 }

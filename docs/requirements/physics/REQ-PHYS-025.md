@@ -32,7 +32,7 @@ Tests in `crates/vibe-engine/tests/model_colliders.rs`, with glTF models made in
 
 ## Notes
 
-The triangles are cooked with these options of the library: vertices at the same place are joined, triangles without area and triangles that are there twice are dropped, and a contact at an edge between two triangles of the surface pushes along the surface, from either side. So a body slides over a floor of many triangles without bumping at their edges, and a wall stops a body from either side.
+The triangles are cooked with these options of the library: vertices at the same place are joined, triangles without area and triangles that are there twice are dropped, and a contact at an edge between two triangles of the surface pushes along the surface, from either side. So a body slides over a floor of many triangles without bumping at their edges, and a wall of one layer stops a body from either side. A closed mesh pushes only outward ([REQ-PHYS-049](REQ-PHYS-049.md)).
 
 A triangle shape is for bodies that do not move. On a dynamic body it has a mass, but two triangle shapes do not touch each other; use the convex hull for a body that moves.
 
