@@ -20,6 +20,7 @@ Compare shading and transparency in the [Feature Matrix](https://github.com/100v
 | `alpha_cutoff` | None | Cuts holes where alpha is below this value |
 | `hide_repeats` | `false` | Hides that the textures repeat, for plaster, earth, grass and concrete ([below](#hiding-the-repeats-of-a-texture)) |
 | `curvature_widens_highlights` | `false` | Widens the highlight where the surface bends fast from one pixel to the next, so that small or far curved objects do not sparkle. Smooth curved surfaces get a little blurrier |
+| `skip_screen_reflections` | `false` | Leaves the surface out of the [reflections of the screen](#leaving-a-surface-out-of-screen-reflections) |
 
 ```rust,no_run
 use vibe_engine::prelude::*;
@@ -118,6 +119,19 @@ let floor = Material {
 `Box` is for meshes with flat faces: boxes, planes, walls. A face is placed by the normals of its corners, so on a round mesh the faces between two directions are stretched. The editor offers both in the Inspector of a material.
 
 A floor of kilometres can be one cube: the engine draws a built-in shape in triangles of at most 128 m, because some graphics cards place a pixel on a longer triangle so inexactly that its texture moves when the camera turns ([REQ-RND-120](../requirements/rendering/REQ-RND-120.md) has the limits). A model from a file is not divided, so give a large model triangles of no more than about a hundred metres.
+
+### Leaving a surface out of screen reflections
+
+Screen-space reflections search for every pixel that is smooth enough, and a surface that fills much of the picture costs time even where its reflection is hardly seen. With `skip_screen_reflections` no search is made for the surface ([REQ-RND-175](../requirements/rendering/REQ-RND-175.md)). It keeps its gloss in the light and the reflection of the sky and of [reflection probes](ibl.md), and other surfaces still mirror it. The quality level Ultra searches for it all the same. In the Inspector it is "Skip Screen Reflections".
+
+- **For:** small leaves, and rough walls and rock on which nobody looks for a mirror image.
+- **Not for:** flat smooth surfaces close under something else. The search is also what finds that something hides the sky from them, so without it they can shine like open sky.
+
+A material of a glTF file says it in its `extras`:
+
+```json
+{ "name": "rock", "extras": { "screen_reflections": false } }
+```
 
 ### Hiding the repeats of a texture
 

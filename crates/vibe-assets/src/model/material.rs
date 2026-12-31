@@ -135,6 +135,9 @@ pub struct ModelMaterial {
     pub occlusion_strength: f32,
     /// Whether the back of the surface is visible, too.
     pub double_sided: bool,
+    /// Whether the reflections of the screen leave the surface out: `"screen_reflections"` is
+    /// `false` in the `extras` of the material (REQ-RND-175).
+    pub skip_screen_reflections: bool,
 
     /// How alpha is used.
     pub alpha_mode: AlphaMode,
@@ -181,6 +184,7 @@ impl Default for ModelMaterial {
             normal_scale: 1.0,
             occlusion_strength: 1.0,
             double_sided: false,
+            skip_screen_reflections: false,
             alpha_mode: AlphaMode::Opaque,
             base_color_texture_index: None,
             metallic_roughness_texture_index: None,

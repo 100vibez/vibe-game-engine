@@ -481,6 +481,7 @@ fn to_material(
         normal_texture: normal,
         emissive_texture: emissive,
         ao_texture: occlusion,
+        skip_screen_reflections: source.skip_screen_reflections,
         ..Default::default()
     };
     (material, ids)

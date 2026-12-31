@@ -369,7 +369,6 @@ impl Node for SsrPass {
                 inverse_projection: projection.inverse(),
                 scene: (scene_copy.view(), scene_copy.sampler()),
                 screen_size: (self.width, self.height),
-                traced_pixel: ssr_params.traced_pixel,
             };
             let (groups, queue) = (&mut *ctx.bind_groups, ctx.queue);
             self.gathered.gather(groups, ctx.encoder, queue, &brought);

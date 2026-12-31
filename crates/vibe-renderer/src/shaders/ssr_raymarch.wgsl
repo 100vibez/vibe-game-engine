@@ -20,7 +20,7 @@ struct SsrParams {
     // Not 0 in a frame with the marks of level water.
     has_marks: u32,
 
-    // Which pixel of a block is traced, when there is one ray for several.
+    // Whose turn it is in a block, when there is one ray for several (`sender_in_block`).
     traced_pixel: vec2<u32>,
     _padding_2: vec2<u32>,
 }
@@ -119,16 +119,6 @@ fn sample_depth(uv: vec2<f32>) -> f32 {
     let coord = vec2<i32>(uv * vec2<f32>(dims));
     let clamped = clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
     return textureLoad(hiz_pyramid, clamped, 0).r;
-}
-
-/// Folds a place on a square back to a direction (octahedral map).
-fn oct_decode(place: vec2<f32>) -> vec3<f32> {
-    var v = vec3<f32>(place, 1.0 - abs(place.x) - abs(place.y));
-    if v.z < 0.0 {
-        let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), v.xy >= vec2<f32>(0.0));
-        v = vec3<f32>((1.0 - abs(v.yx)) * signs, v.z);
-    }
-    return normalize(v);
 }
 
 fn load_depth_at(uv: vec2<f32>) -> f32 {
@@ -254,6 +244,50 @@ fn trace_ray(
 }
 
 // ============================================================================
+// Who sends a ray
+// ============================================================================
+
+/// Whether a pixel sends a ray. Not the sky, nor a material that is left out (REQ-RND-175), nor
+/// what is too rough. The roughness is that of what mirrors (`mirror_of`): the surface, or its
+/// clear coat. At the limit itself a surface has no reflection left, but its rays count for the
+/// smoother ones beside it. Level water has its mirror already, whatever the limit.
+fn sends_ray(pixel: vec2<i32>, depth: f32, normals: vec4<f32>, roughness: f32) -> bool {
+    if depth >= 1.0 || is_left_out(normals.zw) || roughness > params.roughness_threshold {
+        return false;
+    }
+    return params.has_marks == 0u || textureLoad(water_marks, pixel, 0).r <= 0.0;
+}
+
+/// The number of the pixel of a block that gets the ray: of the one whose turn it is. Where that
+/// one is left out (REQ-RND-175), the first of the others that sends a ray has the turn, so that
+/// a surface keeps its reflection beside one that is left out.
+fn sender_in_block(ray: vec2<i32>, block: vec2<i32>, last: vec2<i32>) -> i32 {
+    let turn = i32(params.traced_pixel.x) + i32(params.traced_pixel.y) * block.x;
+    if all(block == vec2<i32>(1)) {
+        return turn;
+    }
+    let first = min(pixel_in_block(ray, block, turn), last);
+    if !is_left_out(textureLoad(gbuffer_normal, first, 0).zw) {
+        return turn;
+    }
+    for (var number = 0; number < block.x * block.y; number = number + 1) {
+        let pixel = min(pixel_in_block(ray, block, number), last);
+        let normals = textureLoad(gbuffer_normal, pixel, 0);
+        let roughness = mirror_of(normals, textureLoad(gbuffer_roughness, pixel, 0)).z;
+        if sends_ray(pixel, textureLoad(gbuffer_depth, pixel, 0), normals, roughness) {
+            return number;
+        }
+    }
+    return turn;
+}
+
+/// Writes that the ray hit nothing, or that there is none.
+fn write_nothing(ray: vec2<i32>, number: i32) {
+    textureStore(output_hit_uv, ray, vec4<f32>(0.0, 0.0, 0.0, f32(number)));
+    textureStore(output_mask, ray, vec4<f32>(0.0));
+}
+
+// ============================================================================
 // Main Compute Shader
 // ============================================================================
 
@@ -266,34 +300,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let pixel = vec2<i32>(global_id.xy);
-    let full_size = textureDimensions(gbuffer_depth);
-    let block = full_size / output_size;
-    let traced = min(global_id.xy * block + params.traced_pixel, full_size - vec2<u32>(1u));
+    let full_size = vec2<i32>(textureDimensions(gbuffer_depth));
+    let block = full_size / vec2<i32>(output_size);
+    let number = sender_in_block(pixel, block, full_size - 1);
+    let traced = min(pixel_in_block(pixel, block, number), full_size - 1);
     let uv = (vec2<f32>(traced) + 0.5) / vec2<f32>(full_size);
 
     // Sample GBuffer
     let depth = load_depth_at(uv);
-    let normals = textureLoad(gbuffer_normal, vec2<i32>(traced), 0);
+    let normals = textureLoad(gbuffer_normal, traced, 0);
     let reflectance = textureSampleLevel(gbuffer_roughness, gbuffer_sampler, uv, 0.0);
     let mirror = mirror_of(normals, reflectance);
     let normal_raw = oct_decode(mirror.xy);
     let roughness = mirror.z;
 
-    // Early out for sky/background
-    if depth >= 1.0 {
-        textureStore(output_hit_uv, pixel, vec4<f32>(0.0));
-        textureStore(output_mask, pixel, vec4<f32>(0.0));
-        return;
-    }
-
-    // Early out for rough surfaces. The roughness is that of what mirrors (`mirror_of`):
-    // the surface, or its clear coat. At the limit itself a surface has no reflection left, but
-    // its rays count for the smoother ones beside it.
-    // Level water has its mirror already, whatever the limit.
-    let is_water = params.has_marks != 0u && textureLoad(water_marks, traced, 0).r > 0.0;
-    if roughness > params.roughness_threshold || is_water {
-        textureStore(output_hit_uv, pixel, vec4<f32>(0.0));
-        textureStore(output_mask, pixel, vec4<f32>(0.0));
+    if !sends_ray(traced, depth, normals, roughness) {
+        write_nothing(pixel, number);
         return;
     }
 
@@ -314,8 +336,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Check if start is behind camera
     if start_clip.w <= 0.0 {
-        textureStore(output_hit_uv, pixel, vec4<f32>(0.0));
-        textureStore(output_mask, pixel, vec4<f32>(0.0));
+        write_nothing(pixel, number);
         return;
     }
 
@@ -345,6 +366,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // the roughness that it resolves for.
 
     // Store results
-    textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, 0.0));
+    textureStore(output_hit_uv, pixel, vec4<f32>(result.uv, result.depth, f32(number)));
     textureStore(output_mask, pixel, vec4<f32>(result.confidence, 0.0, 0.0, 1.0));
 }
