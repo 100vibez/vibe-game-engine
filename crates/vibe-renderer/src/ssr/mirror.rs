@@ -46,7 +46,6 @@ impl Mirror {
     /// The shader that follows the rays.
     pub(super) fn trace_source(self) -> String {
         [
-            shader_file!("ssr_cone.wgsl"),
             shader_file!("ssr_raymarch.wgsl"),
             self.on_screen(),
             self.normal_and_roughness(),

@@ -163,50 +163,11 @@ struct RayMarchResult {
     confidence: f32,
 }
 
-/// Whether a depth of the picture is of something farther away than a ray was when it went
-/// into hiding.
-fn is_beyond(depth: f32, hidden_since: f32) -> bool {
-    return depth < 1.0 && view_distance(depth) > hidden_since;
-}
-
-/// How far beside the body that hides a ray the surface behind it is mirrored, in widths of
-/// what is read there (`ssr_gather.wgsl`): at the outline itself half of that is the body.
-const BESIDE_THE_BODY: f32 = 2.0;
-
-/// The place on the screen that a ray mirrors which went through a surface while a body hid
-/// it. At the first of the two places `between` the body is seen, at the second the surface.
-/// The length of a ray on the screen grows evenly along it, and with it the width of what is
-/// read.
-fn beside_the_body(
-    start: vec3<f32>,
-    along: vec3<f32>,
-    between: vec2<f32>,
-    hidden_since: f32,
-    roughness: f32,
-) -> vec2<f32> {
-    var hidden = between.x;
-    var out = between.y;
-    for (var i = 0u; i < params.refinement_steps; i = i + 1u) {
-        let middle = (hidden + out) * 0.5;
-        if is_beyond(sample_depth(ndc_to_uv((start + along * middle).xy)), hidden_since) {
-            out = middle;
-        } else {
-            hidden = middle;
-        }
-    }
-    let width = out * cone_spread(roughness) * IN_THE_SCENE;
-    let away = ndc_to_uv((start + along * min(out + width * BESIDE_THE_BODY, 1.0)).xy);
-    // Something else may be seen there.
-    let is_there = is_beyond(sample_depth(away), hidden_since);
-    return select(ndc_to_uv((start + along * out).xy), away, is_there);
-}
-
 fn trace_ray(
     ray_start_ndc: vec3<f32>,
     ray_end_ndc: vec3<f32>,
     reflect_dir: vec3<f32>,
     tex_size: vec2<f32>,
-    roughness: f32,
 ) -> RayMarchResult {
     var result: RayMarchResult;
     result.hit = false;
@@ -234,8 +195,6 @@ fn trace_ray(
 
     var prev_t = 0.0;
     var prev_behind = false;
-    // How far from the camera the ray was when it went behind what hides it now.
-    var hidden_since = 0.0;
 
     for (var i = 1u; i <= step_count; i = i + 1u) {
         let t = f32(i) * inv_steps;
@@ -244,8 +203,8 @@ fn trace_ray(
 
         // Candidate hit: this step took the ray from in front of the visible
         // surface to behind it. Sky pixels are never hit.
-        let scene_distance = view_distance(scene_depth);
-        let is_behind = scene_depth < 1.0 && view_distance(ray_ndc.z) > scene_distance;
+        let is_behind = scene_depth < 1.0
+            && view_distance(ray_ndc.z) > view_distance(scene_depth);
         if is_behind && !prev_behind {
             // Binary search for the point where the ray goes behind the surface
             var lo_t = prev_t;
@@ -272,19 +231,6 @@ fn trace_ray(
                 result.hit = true;
                 result.uv = hit_uv;
                 result.depth = hit_depth;
-                break;
-            }
-            hidden_since = view_distance(hit_ndc.z);
-        } else if is_behind && scene_distance > hidden_since {
-            // The ray went behind something nearer, and what is seen here is farther away
-            // than the ray was then: it went through this surface while it was hidden
-            // (REQ-RND-174).
-            let between = vec2<f32>(prev_t, t);
-            let uv = beside_the_body(ray_start_ndc, ray_dir_ndc, between, hidden_since, roughness);
-            if dot(load_normal_at(uv), reflect_dir) < 0.0 {
-                result.hit = true;
-                result.uv = uv;
-                result.depth = sample_depth(uv);
                 break;
             }
         }
@@ -393,7 +339,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let tex_size = vec2<f32>(textureDimensions(hiz_pyramid));
 
     // Trace ray
-    var result = trace_ray(ray_start_ndc, ray_end_ndc, reflect_dir, tex_size, roughness);
+    var result = trace_ray(ray_start_ndc, ray_end_ndc, reflect_dir, tex_size);
 
     // The fade towards the limit of roughness is the resolve's (`reflection_of`), with
     // the roughness that it resolves for.
