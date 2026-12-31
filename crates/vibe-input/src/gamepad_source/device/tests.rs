@@ -239,6 +239,27 @@ fn req_input_021_the_log_says_once_that_no_gamepad_was_found_and_only_when_none_
     assert_eq!(said_with(true, vec![]), 0);
     let came_and_went = vec![GamepadChange::Connected, GamepadChange::Removed];
     assert_eq!(said_with(false, came_and_went), 0, "one was there");
+    let went = vec![GamepadChange::Removed];
+    assert_eq!(said_with(false, went), 0, "one was there at the opening");
+}
+
+#[test]
+fn req_input_021_a_gamepad_that_is_there_says_where_its_sticks_and_triggers_stand() {
+    let stick = |axis| match axis {
+        Axis::LeftStickX => Some(-0.5),
+        Axis::RightStickY => Some(0.25),
+        _ => None,
+    };
+    let trigger = |button| (button == Button::RightTrigger2).then_some(0.75);
+    let stands = |axis, value| GamepadChange::Stands { axis, value };
+    let expected = [
+        GamepadChange::Connected,
+        stands(GamepadAxis::LeftStickX, -0.5),
+        stands(GamepadAxis::RightStickY, 0.25),
+        stands(GamepadAxis::RightTrigger, 0.75),
+    ];
+    let expected = expected.map(|change| WindowReport::Gamepad { pad: 3, change });
+    assert_eq!(snapshot(3, stick, trigger), expected);
 }
 
 /// The library makes its codes itself, but reads them from a text, a different one on each

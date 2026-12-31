@@ -94,8 +94,9 @@ fn poll(world: &mut World) -> Vec<WindowReport> {
         return Vec::new();
     };
     let mut reports = device.changes();
-    // One that came and went since the last time was there too.
-    let is_there = device.is_there() || reports.iter().any(is_connection);
+    // One that came or went since the last time was there too, also one that was found when
+    // the library was opened and is gone at the first question.
+    let is_there = device.is_there() || reports.iter().any(comes_or_goes);
     if search.ends_with_none(is_there, Instant::now()) {
         // A system that keeps a gamepad from the program does not say so to the library.
         log::info!(
@@ -109,9 +110,11 @@ fn poll(world: &mut World) -> Vec<WindowReport> {
     reports
 }
 
-fn is_connection(report: &WindowReport) -> bool {
-    let connected = GamepadChange::Connected;
-    matches!(report, WindowReport::Gamepad { change, .. } if *change == connected)
+fn comes_or_goes(report: &WindowReport) -> bool {
+    let WindowReport::Gamepad { change, .. } = report else {
+        return false;
+    };
+    matches!(change, GamepadChange::Connected | GamepadChange::Removed)
 }
 
 /// How often a program tried to open the library.
@@ -180,19 +183,9 @@ impl Device for Gilrs {
         let mut reports = Vec::new();
         for (id, gamepad) in self.gamepads() {
             let pad = usize::from(id) as u32;
-            let mut say = |change| reports.push(WindowReport::Gamepad { pad, change });
-            say(GamepadChange::Connected);
-            let sticks = STICKS.map(|axis| {
-                let value = gamepad.axis_data(axis).map(|data| data.value());
-                stick_of(axis).zip(value)
-            });
-            let triggers = TRIGGERS.map(|button| {
-                let value = gamepad.button_data(button).map(|data| data.value());
-                trigger_of(button).zip(value)
-            });
-            for (axis, value) in sticks.into_iter().chain(triggers).flatten() {
-                say(GamepadChange::Stands { axis, value });
-            }
+            let stick = |axis| gamepad.axis_data(axis).map(|data| data.value());
+            let trigger = |button| gamepad.button_data(button).map(|data| data.value());
+            reports.extend(snapshot(pad, stick, trigger));
         }
         reports
     }
@@ -200,6 +193,21 @@ impl Device for Gilrs {
     fn is_there(&self) -> bool {
         self.gamepads().next().is_some()
     }
+}
+
+/// What is said of a gamepad that is there. What the library has no value of yet is left out.
+fn snapshot(
+    pad: u32,
+    stick: impl Fn(Axis) -> Option<f32>,
+    trigger: impl Fn(Button) -> Option<f32>,
+) -> Vec<WindowReport> {
+    let sticks = STICKS.map(|axis| stick_of(axis).zip(stick(axis)));
+    let triggers = TRIGGERS.map(|button| trigger_of(button).zip(trigger(button)));
+    let stands = sticks.into_iter().chain(triggers).flatten();
+    std::iter::once(GamepadChange::Connected)
+        .chain(stands.map(|(axis, value)| GamepadChange::Stands { axis, value }))
+        .map(|change| WindowReport::Gamepad { pad, change })
+        .collect()
 }
 
 /// What an event of the library is for the engine, if it is something.
