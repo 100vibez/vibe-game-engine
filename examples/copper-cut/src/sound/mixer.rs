@@ -3,7 +3,9 @@
 //! the thread of the sound device reads it.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::Arc;
 
+use super::bed::{Bed, Playing};
 use super::iron::Hit;
 use super::motor::Cylinders;
 use super::parts::{decibels, Echo, Glide, Low, Noise, Ring};
@@ -121,6 +123,7 @@ pub struct Mixer {
     ducked: Glide,
     sliding: Sliding,
     falling: Falling,
+    bed: Option<Playing>,
     inside: Glide,
     still: [Low; 2],
 }
@@ -155,10 +158,18 @@ impl Mixer {
             ducked: Glide::new(1.0, DUCKED.1 / 3.0, rate),
             sliding: Sliding::new(rate),
             falling: Falling::new(rate),
+            bed: None,
             // From one ear to the other in 80 ms.
             inside: Glide::new(0.0, 0.08 / 3.0, rate),
             still: [Low::default(); 2],
         }
+    }
+
+    /// With a recording that is heard under everything else.
+    #[must_use]
+    pub fn over(mut self, bed: Option<Arc<Bed>>) -> Self {
+        self.bed = bed.map(|bed| Playing::new(bed, self.rate));
+        self
     }
 
     /// Takes over what the game wrote.
@@ -242,14 +253,17 @@ impl Mixer {
         let slide = self.sliding.next(read.slide, self.rate) * beside;
         let [loud, away, side] = read.fall;
         let fall = self.falling.next(loud, away, side, self.rate);
+        // The windows keep more of it out than of what the wheels bring into the body.
+        let bed = self.bed.as_mut().map_or([0.0; 2], Playing::next);
+        let around = [0, 1].map(|side| fall[side] * beside + bed[side] * of(1.0, 0.25));
         let iron = iron * of(1.0, 0.8);
         // The two outlets are a little apart, and the rock is at the left.
         let left = straight[0] + straight[1] * 0.75 + middle + iron + rock * beside + near;
         // The pools are at the right.
-        let left = left + water * 0.5 + slide + fall[0] * beside;
+        let left = left + water * 0.5 + slide + around[0];
         let right =
             straight[1] + straight[0] * 0.75 + middle + iron + rock * 0.35 * beside + far + water;
-        let right = right + slide + fall[1] * beside;
+        let right = right + slide + around[1];
         let mut frame = [left, right];
         for (sample, still) in frame.iter_mut().zip(&mut self.still) {
             // The pulses push one way only. What does not move is not heard, and would take

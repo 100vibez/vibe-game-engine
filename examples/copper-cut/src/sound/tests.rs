@@ -319,7 +319,8 @@ fn a_route_is_driven_without_the_grate_the_slate_and_the_pools_of_the_first_road
 #[test]
 fn a_fall_of_the_pack_is_louder_and_brighter_the_nearer_it_is_and_comes_from_its_side() {
     let text = r#"{"version": 1, "falls": [{"at": [0.0, 0.0, -100.0], "level": 1.0}]}"#;
-    let beside = Beside::Route(beside::falls(text).expect("one fall"));
+    let read = |text| beside::read(text, std::path::Path::new("no such pack"));
+    let beside = Beside::Route(read(text).expect("one fall"));
     // The level of each side at a place, with the nose of the car along -Z, and how much of
     // it is hiss: what is left when neighbours are taken from one another.
     let at = |place: Vec3| {
@@ -359,16 +360,19 @@ fn a_fall_of_the_pack_is_louder_and_brighter_the_nearer_it_is_and_comes_from_its
 
 #[test]
 fn a_file_of_sounds_with_a_fault_names_no_fall() {
+    let read = |text| beside::read(text, std::path::Path::new("no such pack"));
     for text in [
         "",
+        r#"{"version": 1, "falls": [], "bed": {"file": "none.wav", "level": 1}}"#,
         r#"{"version": 2, "falls": []}"#,
         r#"{"version": 1}"#,
         r#"{"version": 1, "falls": [{"at": [0, 0], "level": 1}]}"#,
         r#"{"version": 1, "falls": [{"at": [0, 0, 0], "level": 9}]}"#,
     ] {
-        assert!(beside::falls(text).is_err(), "{text}");
+        assert!(read(text).is_err(), "{text}");
     }
-    assert_eq!(beside::falls(r#"{"version": 1, "falls": []}"#), Ok(vec![]));
+    let nothing = Ok(beside::OnRoute::default());
+    assert_eq!(read(r#"{"version": 1, "falls": []}"#), nothing);
 }
 
 #[test]

@@ -126,7 +126,7 @@ pub fn run_on(route: &Route, pack: &Path, inside: bool) -> Result<Run, String> {
         beside: Beside::of_pack(pack),
         ..Default::default()
     };
-    let mut mixer = Mixer::new(&heard.now, RATE);
+    let mut mixer = Mixer::new(&heard.now, RATE).over(heard.beside.bed());
     let mut run = Run::default();
     for step in 0..SETTLES + MOST_ON_A_ROUTE {
         let settles = step < SETTLES;

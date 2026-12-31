@@ -2,9 +2,12 @@
 //! its iron grate, its slate and its pools. A pack says in `sound.json` what its route has.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::Value;
 use vibe_engine::prelude::*;
+
+use super::bed::Bed;
 
 /// The file of a pack with what is heard beside its route.
 pub const FILE: &str = "sound.json";
@@ -52,6 +55,15 @@ impl Fall {
     }
 }
 
+/// What a pack names.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OnRoute {
+    /// The water that falls beside the route.
+    pub falls: Vec<Fall>,
+    /// What is heard everywhere along it.
+    pub bed: Option<Arc<Bed>>,
+}
+
 /// What stands beside the road.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Beside {
@@ -60,7 +72,7 @@ pub enum Beside {
     FirstRoad,
     /// What the pack of a route names. Its stations are its own, so nothing of the first
     /// road is heard there.
-    Route(Vec<Fall>),
+    Route(OnRoute),
 }
 
 impl Beside {
@@ -69,23 +81,32 @@ impl Beside {
     pub fn of_pack(folder: &Path) -> Self {
         let file = folder.join(FILE);
         if !file.exists() {
-            return Self::Route(Vec::new());
+            return Self::Route(OnRoute::default());
         }
         let text = std::fs::read_to_string(&file).map_err(|error| error.to_string());
-        let falls = text.and_then(|text| falls(&text)).unwrap_or_else(|error| {
+        let read = text.and_then(|text| read(&text, folder));
+        Self::Route(read.unwrap_or_else(|error| {
             log::error!(
                 "nothing is heard beside the route: {}: {error}",
                 file.display()
             );
-            Vec::new()
-        });
-        Self::Route(falls)
+            OnRoute::default()
+        }))
+    }
+
+    /// What is heard everywhere along the road.
+    #[must_use]
+    pub fn bed(&self) -> Option<Arc<Bed>> {
+        match self {
+            Self::FirstRoad => None,
+            Self::Route(on_route) => on_route.bed.clone(),
+        }
     }
 
     /// The loudest fall at a place.
     #[must_use]
     pub fn fall(&self, place: Vec3, right: Vec3) -> FallHeard {
-        let Self::Route(falls) = self else {
+        let Self::Route(OnRoute { falls, .. }) = self else {
             return FallHeard::default();
         };
         let heard = falls.iter().map(|fall| fall.heard(place, right));
@@ -95,12 +116,13 @@ impl Beside {
     }
 }
 
-/// The falls of the text of a file.
+/// What the text of the file of a pack in `folder` names.
 ///
 /// # Errors
 ///
-/// When it is of another version, or when a fall has no place or no level.
-pub fn falls(text: &str) -> Result<Vec<Fall>, String> {
+/// When it is of another version, when a fall has no place or no level, or when the recording
+/// cannot be read.
+pub fn read(text: &str, folder: &Path) -> Result<OnRoute, String> {
     let file: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
     if file["version"].as_u64() != Some(VERSION) {
         return Err(format!("not version {VERSION} of the form"));
@@ -115,6 +137,16 @@ pub fn falls(text: &str) -> Result<Vec<Fall>, String> {
         })
     };
     let falls = file["falls"].as_array().ok_or("no falls")?;
-    let read = falls.iter().map(fall).collect::<Option<Vec<_>>>();
-    read.ok_or_else(|| "a fall has no place or no level from 0 to 2".to_owned())
+    let falls = falls.iter().map(fall).collect::<Option<Vec<_>>>();
+    let falls = falls.ok_or("a fall has no place or no level from 0 to 2")?;
+    let bed = match file.get("bed") {
+        None => None,
+        Some(bed) => {
+            let name = bed["file"].as_str().ok_or("the bed names no file")?;
+            let level = number(&bed["level"]).ok_or("the bed has no level")?;
+            let bed = Bed::read(&folder.join(name), level.clamp(0.0, 4.0));
+            Some(Arc::new(bed.map_err(|error| format!("{name}: {error}"))?))
+        }
+    };
+    Ok(OnRoute { falls, bed })
 }

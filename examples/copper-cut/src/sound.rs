@@ -1,4 +1,5 @@
-//! The sound of the drive. No file is played: the game makes every sample.
+//! The sound of the drive. The game makes every sample, but for the recording of a forest that
+//! the pack of a route can lay under it.
 //!
 //! The four parts, in the order in which the driver misses them: the engine at the turns of
 //! the dial, the iron grate at station 118 with one hit for each axle, the engine as the
@@ -11,6 +12,7 @@
 // A system takes its parameters by value.
 #![allow(clippy::needless_pass_by_value)]
 
+mod bed;
 mod beside;
 mod iron;
 mod mixer;
@@ -37,6 +39,7 @@ use crate::game::{Car, Driven, EngineNow};
 use crate::road::{surface, Course};
 use crate::route::{self, Route};
 
+pub use bed::Bed;
 pub use beside::{Beside, Fall};
 pub use mixer::{Mixer, Now, HIT_DELAY, IDLE};
 
@@ -158,7 +161,8 @@ fn start(
         heard.beside = Beside::of_pack(&folder);
     }
     let handle = holds.hold::<Sound>(&mut names, NAME);
-    sounds.insert_with_id(handle.id(), car(heard.now.clone()));
+    let sound = car(heard.now.clone(), heard.beside.bed());
+    sounds.insert_with_id(handle.id(), sound);
     commands.spawn((
         Name::new("Sound of the car"),
         AudioSource::new(NAME).not_spatial().with_priority(100),
@@ -351,10 +355,10 @@ fn car_slide(state: &VehicleState) -> f32 {
 
 /// The sound of the car for an output, which follows `now`.
 #[must_use]
-pub fn car(now: Arc<Now>) -> Sound {
+pub fn car(now: Arc<Now>, bed: Option<Arc<Bed>>) -> Sound {
     Sound::made_by(move |rate| {
         let now = now.clone();
-        let mut mixer = Mixer::new(&now, rate);
+        let mut mixer = Mixer::new(&now, rate).over(bed.clone());
         move || Some(mixer.frame(&now))
     })
 }

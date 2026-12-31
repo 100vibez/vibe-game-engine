@@ -153,7 +153,7 @@ pedal.
 
 ## The sound
 
-The sound of the car is computed while it drives; there is no sound file. `sound.rs` tells it
+The sound of the car is computed while it drives; there is no sound file of it. `sound.rs` tells it
 in each step what the car does, and `sound/` makes the samples: the pulses of the eight
 cylinders from the same turns as the dial, the iron grate under each axle at 118 m, the
 return of the engine from the slate at the left, the tyres on the wet road, the wind, and a
@@ -164,11 +164,17 @@ The grate, the slate and the pools belong to the first road. On the route of a p
 not heard. A pack says in an optional `sound.json` where water falls beside its route:
 
 ```json
-{"version": 1, "falls": [{"at": [-171.7, 63.1, 363.9], "level": 1.0}]}
+{
+  "version": 1,
+  "falls": [{"at": [-171.7, 63.1, 363.9], "level": 1.0}],
+  "bed": {"file": "forest.wav", "level": 1.4}
+}
 ```
 
 `at` is the middle of the fall in metres in the world, and `level` is 1 for a weir of 2 m, at
-most 2. It is as loud as it gets up to 20 m from it and is not heard beyond 300 m.
+most 2. It is as loud as it gets up to 20 m from it and is not heard beyond 300 m. `bed` may be
+left out. It names a recording in the folder of the pack, a WAV file of 16 bits with two sides,
+that goes round and round under the whole drive. Its end has to lead into its beginning.
 
 `cargo run --release -p copper-cut --bin listen -- <file.wav>` writes the sound of the proof
 run to a file, heard from behind the car. After the file, `seat` is from the driver's seat,
