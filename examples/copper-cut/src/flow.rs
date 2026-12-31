@@ -11,7 +11,7 @@
 use std::time::Duration;
 
 use vibe_engine::core::Clock;
-use vibe_engine::ecs::{Commands, OptionalRes, Query, Res, ResMut};
+use vibe_engine::ecs::{Commands, OptionalRes, Query, Res, ResMut, SystemOrder};
 use vibe_engine::prelude::*;
 
 use crate::chase::Chase;
@@ -234,7 +234,8 @@ pub fn set_up(app: &mut App, end: Option<f64>) {
     };
     app.insert_resource(Flow::on(end, countdown));
     app.add_startup_system(make);
-    app.add_system(run);
+    // It changes what the keys ask for, and the car is put where they say in the next frame.
+    app.add_system(run.after(crate::game::read_keys));
 }
 
 fn make(mut commands: Commands) {

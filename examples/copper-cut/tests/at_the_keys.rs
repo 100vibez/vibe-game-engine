@@ -1,0 +1,91 @@
+//! The game itself without a window, with somebody at its keys: the start, the pause and the
+//! way back to the start, on the first 420 m, which need no pack.
+
+use copper_cut::flow::Stage;
+use copper_cut::keyed::Keyed;
+use vibe_engine::prelude::*;
+
+/// The game after Enter, with the throttle held from the first frame of the countdown.
+fn counted_down() -> Keyed {
+    let mut game = Keyed::at_the_title().expect("the car stands on the road");
+    tap(&mut game, KeyCode::Enter);
+    assert_eq!(game.flow().stage, Stage::Countdown);
+    game.press(KeyCode::W, true);
+    game
+}
+
+/// Presses a key for one frame.
+fn tap(game: &mut Keyed, key: KeyCode) {
+    game.press(key, true);
+    game.frame();
+    game.press(key, false);
+    game.frame();
+}
+
+/// Lets the game go on for so many frames.
+fn wait(game: &mut Keyed, frames: u32) {
+    for _ in 0..frames {
+        game.frame();
+    }
+}
+
+#[test]
+fn the_car_is_held_until_the_countdown_is_over_and_goes_then() {
+    let mut game = counted_down();
+    let stands = game.body().0.position;
+    while game.flow().stage == Stage::Countdown {
+        game.frame();
+        let moved = game.body().0.position.distance(stands);
+        assert!(moved < 0.01, "it moved {moved} m in the countdown");
+    }
+    wait(&mut game, 120);
+    let speed = game.driven().speed * 3.6;
+    assert!(speed > 30.0, "{speed} km/h two seconds after the start");
+}
+
+#[test]
+fn a_pause_holds_the_car_and_the_clock() {
+    let mut game = counted_down();
+    wait(&mut game, 400);
+    tap(&mut game, KeyCode::Escape);
+    let (stands, clock) = (game.body().0.position, game.flow().time);
+    assert!(clock > std::time::Duration::from_secs(2));
+    wait(&mut game, 120);
+    assert_eq!(game.body().0.position, stands);
+    assert_eq!(game.flow().time, clock);
+    tap(&mut game, KeyCode::Escape);
+    wait(&mut game, 30);
+    assert!(game.body().0.position.distance(stands) > 1.0);
+}
+
+#[test]
+fn backspace_puts_the_car_at_the_start_with_a_new_countdown() {
+    let mut game = counted_down();
+    let start = game.body().0.position;
+    wait(&mut game, 400);
+    assert!(game.body().0.position.distance(start) > 10.0);
+    game.press(KeyCode::W, false);
+    tap(&mut game, KeyCode::Backspace);
+    assert_eq!(game.flow().stage, Stage::Countdown);
+    wait(&mut game, 60);
+    let away = game.body().0.position.distance(start);
+    assert!(away < 0.2, "it stands {away} m from the start");
+}
+
+#[test]
+fn enter_after_the_finish_drives_again_from_the_start() {
+    let mut game = counted_down();
+    let start = game.body().0.position;
+    wait(&mut game, 200);
+    // Put shortly before the finish, for a drive of the whole road takes a hand that steers.
+    let finish = game.flow().finish();
+    game.put_at(finish - 20.0);
+    wait(&mut game, 240);
+    assert_eq!(game.flow().stage, Stage::Finished);
+    game.press(KeyCode::W, false);
+    tap(&mut game, KeyCode::Enter);
+    assert_eq!(game.flow().stage, Stage::Countdown);
+    wait(&mut game, 60);
+    let away = game.body().0.position.distance(start);
+    assert!(away < 0.2, "it stands {away} m from the start");
+}

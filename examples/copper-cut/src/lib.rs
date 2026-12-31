@@ -19,6 +19,7 @@ pub mod game;
 pub mod gearbox;
 pub mod ground;
 pub mod joints;
+pub mod keyed;
 pub mod look;
 pub mod pace;
 pub mod pack;

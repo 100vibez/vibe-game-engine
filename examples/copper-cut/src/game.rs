@@ -44,7 +44,7 @@ impl Plugin for CopperCutPlugin {
         let plain = shown::dress(app);
         app.insert_resource(plain);
         drawn::set_up(app);
-        app.add_system(place_car);
+        app.add_system(place_car.before(read_keys));
         app.add_system(read_keys);
         if !film::is_asked() && !pace::is_asked() {
             flow::set_up(app, route);
@@ -85,7 +85,7 @@ fn on_a_route(app: &mut App) -> Option<f64> {
 
 /// Where a car is put: at the start, or back on the road at a station of the survey. On
 /// the route of a pack, or on the road of the first drive.
-fn put(route: Option<&Route>, surveyed: Option<f64>) -> Transform {
+pub(crate) fn put(route: Option<&Route>, surveyed: Option<f64>) -> Transform {
     match (route, surveyed) {
         (Some(route), Some(station)) => route.recovery(station),
         (Some(route), None) => route.start,
