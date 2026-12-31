@@ -1181,6 +1181,22 @@
         "highest": "m",
         "loss": "/m"
       }
+    },
+    {
+      "name": "WaterWind",
+      "default": {
+        "gusts": 0.6000000238418579,
+        "open_water": 100.0,
+        "speed": 3.0,
+        "toward": [
+          1.0,
+          0.0
+        ]
+      },
+      "units": {
+        "open_water": "m",
+        "speed": "m/s"
+      }
     }
   ]
 }

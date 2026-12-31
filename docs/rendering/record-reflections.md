@@ -379,9 +379,20 @@ Its first lines describe the grid. It stops with a message when the water has no
 
 Let the sheet reach into the bank. The water ends where the ground meets it and fades over the first 3 cm of depth, so the edge of the mesh is never seen.
 
+### A wind over the water
+
+Add **WaterWind** beside `LevelWater` and the water has the ripples of a wind ([REQ-RND-164](../requirements/rendering/REQ-RND-164.md)). Without it `LevelWater` has three long, flat waves that are the same everywhere.
+
+- `speed` is the mean speed in m/s. At 1 m/s the bank is mirrored almost whole. From 3 m/s on the colour of the high sky lies over the open water, and only what is pale or tall is left of the bank, as columns.
+- `toward` is where the wind blows to, along X and Z of the world.
+- `gusts` is how much stronger and weaker the wind is from place to place: 0 for an even wind. With 0.6 to 0.9 there are still patches that drift with the wind.
+- `open_water` is how far the wind has gone over the water, in metres: the length of the pond. A short way gives short waves.
+
+`ripples` multiplies the slopes of these waves, too. **At 0 the water stays still, and a `WaterWind` on it shows nothing** and still takes its time, so set `ripples` to 1 when you add a wind. With a map of a `WaterDepth` the water is calmer near its bank. The gusts do not know what shelters the water: for a pond that lies still behind a wood, choose a lower speed.
+
 ### The levels of quality of water
 
-Two settings of the project, under Lighting, say how water is drawn. In code they are `water_reflection` and `water_bed` of `RenderConfig`, and `WaterReflection::of(tier)` and `WaterBed::of(tier)` give those of a level.
+Three settings of the project, under Lighting, say how water is drawn. In code they are `water_reflection`, `water_bed` and `water_waves` of `RenderConfig`, and `WaterReflection::of(tier)`, `WaterBed::of(tier)` and `WaterWaves::of(tier)` give those of a level. `Water waves` counts only for water with a wind: 4 on Low, 8 on Medium, 12 on High and 16 on Ultra.
 
 | Level | Water reflection | Water bed |
 |---|---|---|

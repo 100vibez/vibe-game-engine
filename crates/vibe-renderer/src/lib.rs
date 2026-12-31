@@ -115,7 +115,7 @@ pub use look::{
     rows_in_effect, rows_left_out, BandEdge, LookAir, LookNames, LookRows, LookUniform,
     SurfaceLook, SurfaceLooks, MAX_LOOKS,
 };
-pub use water::{DepthOfWater, LevelWater, WaterBody, WaterDepth};
+pub use water::{DepthOfWater, LevelWater, WaterBody, WaterDepth, WaterWind};
 
 pub use reflection_probes::{ProbePlace, ProbeScene, ReflectionProbe};
 pub use shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
@@ -156,6 +156,7 @@ pub use slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
     LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, Reflections,
     SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
+    WaterWaves,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

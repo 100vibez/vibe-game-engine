@@ -7,7 +7,9 @@ mod pass;
 mod pipeline;
 mod seen;
 mod visible;
+mod wind;
 
+use crate::WaterWaves;
 use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
 use wgpu::TextureFormat;
@@ -20,6 +22,7 @@ pub(crate) use mirror::MirroredDetail;
 pub use mirror::MirroredPart;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
+pub use wind::WaterWind;
 
 /// Mirror the scene above this horizontal opaque mesh in its water surface.
 /// A strength of zero gives still water. One gives gentle ripples.
@@ -49,6 +52,19 @@ pub struct WaterBody {
     pub time: Option<f32>,
     /// How deep it is, if the scene says so with [`WaterDepth`]. The bed is seen through it then.
     pub depth: Option<DepthOfWater>,
+    /// The wind that makes its ripples, if the scene has one for it.
+    pub wind: Option<WaterWind>,
+}
+
+impl WaterBody {
+    /// The steepest slope that its ripples can have.
+    pub(crate) fn steepest(&self) -> f32 {
+        let ripples = self.water.ripples.clamp(0.0, 2.0);
+        match &self.wind {
+            Some(wind) => wind.steepest(ripples),
+            None => mirror::STEEPEST * ripples,
+        }
+    }
 }
 
 /// What the pass of the water is made for.
@@ -65,6 +81,8 @@ pub(crate) struct WaterParts {
     /// Whether it marks its pixels, so that they and what lies under them send no rays for the
     /// reflections on the screen.
     pub hides_rays: bool,
+    /// How many waves of a wind it has, or `None` for the three that need none.
+    pub waves: Option<WaterWaves>,
 }
 
 impl WaterParts {
