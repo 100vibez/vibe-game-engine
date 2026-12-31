@@ -5,10 +5,15 @@
 //! the pools at the edge of the road, which the line of the proof run leaves out.
 //!
 //! With `COPPER_ROUTE=<pack>` it is the drive of that route to its end instead, step for step
-//! the one of its films, so the file lies under a film from its first picture on.
+//! the one of its films, so the file lies under a film from its first picture on. After it
+//! `keys <keys.json>` is the drive that is played from the keys in that file, frame for frame
+//! that of `stills -- <folder> keys`.
+
+use std::path::Path;
 
 use copper_cut::autopilot::LANE;
 use copper_cut::route;
+use copper_cut::sound::played::run_keys;
 use copper_cut::sound::run::{run_along, run_on, GUTTER, RATE};
 
 fn main() -> Result<(), String> {
@@ -17,7 +22,12 @@ fn main() -> Result<(), String> {
     let asked: Vec<String> = asked.collect();
     let is_asked = |word: &str| asked.iter().any(|asked| asked == word);
     let right = if is_asked("gutter") { GUTTER } else { LANE };
+    let keys = asked.iter().skip_while(|word| *word != "keys").nth(1);
     let run = match route::folder() {
+        _ if is_asked("keys") => {
+            let keys = keys.ok_or("name the file of the keys")?;
+            run_keys(Path::new(keys), is_asked("seat"))?
+        }
         Some(pack) => run_on(&route::read(&pack)?, &pack, is_asked("seat"))?,
         None => run_along(right, is_asked("seat")),
     };

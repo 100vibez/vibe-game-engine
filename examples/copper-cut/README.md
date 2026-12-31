@@ -196,7 +196,8 @@ that goes round and round under the whole drive. Its end has to lead into its be
 run to a file, heard from behind the car. After the file, `seat` is from the driver's seat,
 and `gutter` takes the right wheels through the pools, which the proof run leaves out. With
 `COPPER_ROUTE=<pack>` it is the whole drive of that route, step for step the one of its film,
-so the file lies under the film from its first picture on.
+so the file lies under the film from its first picture on. `keys <keys.json>` after the file is
+the sound of a drive that is played from its keys.
 
 ## Measured drives
 

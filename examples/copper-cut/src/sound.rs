@@ -18,6 +18,7 @@ mod iron;
 mod mixer;
 mod motor;
 mod parts;
+pub mod played;
 pub mod pools;
 pub mod run;
 mod rushes;
@@ -142,9 +143,14 @@ impl Plugin for CarSoundPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Heard::default());
         app.add_startup_system(start);
-        app.add_system_in(Phase::FixedStep, follow.after(PhysicsSystems::Dim3));
-        app.add_system(hush);
+        listens(app);
     }
+}
+
+/// Lets [`Heard`] hear what the car of a game does.
+fn listens(app: &mut App) {
+    app.add_system_in(Phase::FixedStep, follow.after(PhysicsSystems::Dim3));
+    app.add_system(hush);
 }
 
 /// Silences the car while the drive is paused. No step runs then, so [`follow`] says nothing,
