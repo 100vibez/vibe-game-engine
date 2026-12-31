@@ -127,6 +127,7 @@ mod sized_lamp_maps;
 mod sky_table;
 mod small_lamps;
 mod sprites;
+mod sun_shadow_edge;
 mod sun_shadow_reach;
 mod surface_looks;
 mod temporal;

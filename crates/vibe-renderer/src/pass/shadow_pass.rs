@@ -331,6 +331,8 @@ impl Node for ShadowPass {
                 })
                 .collect();
             uniform = CsmUniform::new(&config, &cascades);
+            let is_smoothed = resources.jitter_offset != [0.0, 0.0];
+            uniform.edge_turn = edge_turn(is_smoothed, resources.taa_frame_index);
         }
         ctx.queue
             .upload_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
@@ -339,6 +341,19 @@ impl Node for ShadowPass {
         outputs.cascades = Some(Arc::clone(&self.uniform));
         Ok(())
     }
+}
+
+/// How far the reads for the edge of a shadow are turned in a frame, in turns, or less than 0
+/// for reads that are the same for every pixel. Only smoothing over time makes one picture from
+/// frames whose reads differ. The golden ratio spreads any number of them evenly. It is taken
+/// as a whole number of parts of a turn, which stays exact however many frames went before.
+fn edge_turn(is_smoothed: bool, frame: u32) -> f32 {
+    const GOLDEN: u32 = 0x9E37_79B9;
+    const TURN: f32 = 4_294_967_296.0;
+    if !is_smoothed {
+        return -1.0;
+    }
+    frame.wrapping_mul(GOLDEN) as f32 / TURN
 }
 
 /// The centre of the cascades of the camera, and how many times further than the settings
@@ -360,5 +375,34 @@ fn placement(resources: &PassResources, table: &ObjectTable, config: &CsmConfig)
 impl std::fmt::Debug for ShadowPass {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ShadowPass").finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Criterion 6: eight frames that follow each other turn the reads by eight angles with no
+    /// wide gap between them, also after hours.
+    #[test]
+    fn req_rnd_173_the_turns_of_following_frames_are_spread_evenly() {
+        for first in [0, 100_000, 1_000_000, 20_000_000, u32::MAX - 3] {
+            let frames = (0..8).map(|next| first.wrapping_add(next));
+            let mut turns: Vec<_> = frames.map(|frame| edge_turn(true, frame)).collect();
+            assert!(turns.iter().all(|turn| (0.0..=1.0).contains(turn)));
+            turns.sort_by(f32::total_cmp);
+            turns.push(turns[0] + 1.0);
+            let gaps = turns.windows(2).map(|pair| pair[1] - pair[0]);
+            let widest = gaps.fold(0.0, f32::max);
+            assert!(
+                widest < 0.25,
+                "from frame {first}: {widest} of a turn, {turns:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn req_rnd_173_without_smoothing_over_time_all_reads_lie_the_same() {
+        assert!((0..100).all(|frame| edge_turn(false, frame) < 0.0));
     }
 }

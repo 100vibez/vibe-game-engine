@@ -27,11 +27,16 @@ pub struct CsmUniform {
     pub cascades: [CsmCascadeUniform; MAX_CASCADES],
     /// Number of cascades in use. 0 means that there are no shadows.
     pub cascade_count: u32,
-    /// Width of the filter in texels (1, 3 or 5).
+    /// Width of the filter in texels (1, 3 or 5), where `edge_taps` is 0.
     pub pcf_kernel_size: u32,
     /// Whether neighbouring cascades are mixed.
     pub blend_enabled: u32,
-    pub _padding: u32,
+    /// Reads for an edge as wide as the sun makes it, or 0 for the filter above.
+    pub edge_taps: u32,
+    /// How far the reads for such an edge are turned in this frame, in turns, before each pixel
+    /// adds its own. Below 0, every pixel has the same reads.
+    pub edge_turn: f32,
+    pub _padding: [u32; 3],
 }
 
 impl CsmUniform {
@@ -47,6 +52,8 @@ impl CsmUniform {
             cascade_count: cascades.len().min(MAX_CASCADES) as u32,
             pcf_kernel_size: config.pcf_kernel_size,
             blend_enabled: u32::from(config.blend_enabled),
+            edge_taps: config.edge_taps,
+            edge_turn: -1.0,
             ..Default::default()
         };
         for (target, cascade) in uniform.cascades.iter_mut().zip(cascades) {
@@ -72,7 +79,7 @@ mod tests {
     #[test]
     fn sizes_match_the_shaders() {
         assert_eq!(std::mem::size_of::<CsmCascadeUniform>(), 80);
-        assert_eq!(std::mem::size_of::<CsmUniform>(), 336);
+        assert_eq!(std::mem::size_of::<CsmUniform>(), 352);
     }
 
     #[test]

@@ -195,7 +195,7 @@ Each of the five slots has one function that the shared part calls, and one file
 
 | Slot | Function | Versions (files in `shaders/surface/`) | Bindings of the version that has some |
 |---|---|---|---|
-| Sun shadows | `fn sun_reaches(position: vec3<f32>, normal: vec3<f32>) -> f32` | `sun_cascades.wgsl`, `sun_none.wgsl` | group 3: 6 maps, 7 comparison sampler, 8 cascades |
+| Sun shadows | `fn sun_reaches(position: vec3<f32>, normal: vec3<f32>, pixel: vec2<i32>) -> f32` | `sun_cascades.wgsl`, `sun_none.wgsl` | group 3: 6 maps, 7 comparison sampler, 8 cascades |
 | Lamp shadows | `fn lamp_reaches(lamp: Lamp, position: vec3<f32>, normal: vec3<f32>, to_lamp: vec3<f32>) -> f32` | `lamps_shared_maps.wgsl`, `lamps_none.wgsl` | group 6: 2 maps, 3 matrices, 9 a comparison sampler of its own |
 | Contact shadows | `fn contact_reaches(position: vec3<f32>, normal: vec3<f32>, to_light: vec3<f32>) -> f32` | `contact_screen_space.wgsl`, `contact_none.wgsl` | group 3: 3 settings, 4 depth pyramid |
 | Ambient occlusion | `fn screen_occlusion_at(pixel: vec2<i32>) -> f32` | `occlusion_screen_space.wgsl`, `occlusion_none.wgsl` | group 6: 1 |
