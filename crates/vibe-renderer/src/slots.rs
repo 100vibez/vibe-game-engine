@@ -186,6 +186,105 @@ impl ClearCoat {
     }
 }
 
+/// What [`LevelWater`](crate::LevelWater) mirrors (REQ-RND-163).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum WaterReflection {
+    /// A view of the scene of its own, from below the surface.
+    #[default]
+    MirroredView,
+    /// The sky and the reflection probes, as every other surface does, without drawing the scene
+    /// again.
+    SkyAndProbes,
+}
+
+impl WaterReflection {
+    /// The version of a quality tier: a view of its own for [`QualityTier::Ultra`] alone. It
+    /// draws the scene a second time. In a wide valley without its ground that cost an RTX 2080
+    /// SUPER about 1 ms, and the processor 0.7 ms to record.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        match tier {
+            QualityTier::Low | QualityTier::Medium | QualityTier::High => Self::SkyAndProbes,
+            QualityTier::Ultra => Self::MirroredView,
+        }
+    }
+}
+
+/// The layers of scanned ground of a material near the camera, in place of its baked maps
+/// (REQ-RND-167). Only surfaces that are lit afterwards have them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GroundLayers {
+    /// The baked maps everywhere.
+    None,
+    /// The layers near the camera.
+    Near(GroundLayerSettings),
+}
+
+/// How much is drawn of layers of ground.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GroundLayerSettings {
+    /// How far from the camera they end, in metres. They fade into the baked maps over the last
+    /// quarter of it.
+    pub reach: f32,
+    /// The most layers that a pixel mixes: 2 for the strongest two, or 4.
+    pub mixed: u32,
+}
+
+impl GroundLayerSettings {
+    /// The constants of the shader that draws them.
+    pub(crate) fn constants(self) -> [(&'static str, f64); 2] {
+        [
+            ("ground_reach", f64::from(self.reach)),
+            ("ground_mixed", f64::from(self.mixed)),
+        ]
+    }
+}
+
+impl Default for GroundLayers {
+    /// Those of [`QualityTier::High`].
+    fn default() -> Self {
+        Self::of(QualityTier::High)
+    }
+}
+
+impl GroundLayers {
+    /// The version of a quality tier: none at [`QualityTier::Low`], the two strongest layers of a
+    /// pixel at [`QualityTier::Medium`], and all four above it.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        let (reach, mixed) = match tier {
+            QualityTier::Low => return Self::None,
+            QualityTier::Medium => (40.0, 2),
+            QualityTier::High | QualityTier::Ultra => (80.0, 4),
+        };
+        Self::Near(GroundLayerSettings { reach, mixed })
+    }
+}
+
+/// How the bed is seen through level water with a depth ([`WaterDepth`](crate::WaterDepth)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum WaterBed {
+    /// The water is blended over the bed. The bed fades evenly, with one share for all colours,
+    /// and what stands in the water has the depth of the bed around it. No copy of the picture.
+    Blended,
+    /// The water reads the bed from a copy of the picture. The bed loses each colour by itself,
+    /// red first in most water, moves with the ripples, and what stands in the water has its own
+    /// depth.
+    #[default]
+    FromPicture,
+}
+
+impl WaterBed {
+    /// The version of a quality tier: the copy from [`QualityTier::Medium`] on.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        match tier {
+            QualityTier::Low => Self::Blended,
+            QualityTier::Medium | QualityTier::High | QualityTier::Ultra => Self::FromPicture,
+        }
+    }
+}
+
 /// Which level of detail of a model is drawn, for models that have more than one (REQ-RND-155).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum MeshLevels {
@@ -323,4 +422,20 @@ pub enum Bloom {
     /// None.
     #[default]
     None,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-167, criterion 5
+    #[test]
+    fn req_rnd_167_the_levels_of_quality_of_ground_layers() {
+        let near = |reach, mixed| GroundLayers::Near(GroundLayerSettings { reach, mixed });
+        assert_eq!(GroundLayers::of(QualityTier::Low), GroundLayers::None);
+        assert_eq!(GroundLayers::of(QualityTier::Medium), near(40.0, 2));
+        assert_eq!(GroundLayers::of(QualityTier::High), near(80.0, 4));
+        assert_eq!(GroundLayers::of(QualityTier::Ultra), near(80.0, 4));
+        assert_eq!(GroundLayers::default(), near(80.0, 4));
+    }
 }

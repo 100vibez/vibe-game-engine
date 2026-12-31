@@ -3,12 +3,11 @@
 use std::ops::Range;
 
 use glam::{Mat4, Vec3};
-use vibe_core::ecs::Entity;
 use wgpu::Queue;
 
 use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
-use crate::water::water_pieces;
+use crate::water::{water_pieces, MirroredPart, WaterBody};
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
 /// Instances that are drawn with one call.
@@ -50,10 +49,15 @@ impl DrawList {
 pub struct CameraLists {
     pub opaque: DrawList,
     pub masked: DrawList,
-    /// What the pass of level water draws and lights. It is solid and in no other list.
+    /// Level water that is one of the solid surfaces in the depth. Its own pass draws and lights
+    /// it. It is empty for water whose bed is seen (REQ-RND-163).
     pub water: DrawList,
-    /// The numbers of the objects of [`Self::water`].
+    /// The numbers of the objects that the pass of level water draws. They are in no list but
+    /// [`Self::water`].
     pub(crate) water_objects: Vec<usize>,
+    /// The part of the mirrored view that this water can show, if the camera sees any and the
+    /// frame draws such a view.
+    pub mirrored: Option<MirroredPart>,
     /// From far to near.
     pub transparent: DrawList,
 }
@@ -171,17 +175,21 @@ impl ObjectTable {
     /// Lists everything that the camera sees. While one level of detail gives way to another,
     /// both are there.
     ///
-    /// `water` is the entity with the level water of the scene, or `None` without one. Its level
-    /// meshes that the camera sees from above are in [`CameraLists::water`] alone, for a pass that
-    /// lights them, and a caller without such a pass gives `None`. Everything else of the entity
-    /// is in the list of its kind.
+    /// `water` is the level water of the scene, or `None` without one. Its level meshes that the
+    /// camera sees from above are in [`CameraLists::water`] alone, or in no list if it has a
+    /// depth, for a pass that lights them. A caller without such a pass gives `None`. Everything
+    /// else of the entity is in the list of its kind.
+    ///
+    /// `mirror` is the size of the frame in pixels, if its water draws a view of the scene to mirror.
+    /// Without one [`CameraLists::mirrored`] is `None`.
     #[must_use]
     pub fn camera_lists(
         &self,
         queue: &Queue,
         (view, projection): (&Mat4, &Mat4),
         eye: Vec3,
-        water: Option<Entity>,
+        water: Option<&WaterBody>,
+        mirror: Option<(u32, u32)>,
     ) -> CameraLists {
         let frustum = Frustum::from_view_proj(&(*projection * *view));
         let order = BlendOrder::of(view);
@@ -193,9 +201,18 @@ impl ObjectTable {
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             }
         };
-        let water_objects = water.map_or_else(Vec::new, |entity| {
-            let is_seen = sees(SurfaceKind::Opaque);
-            water_pieces(&self.objects, entity, (&frustum, eye.y), is_seen)
+        // Water over a bed is in no depth and in no shadow, like everything that is seen through.
+        let has_depth = water.is_some_and(|water| water.depth.is_some());
+        let water_objects = water.map_or_else(Vec::new, |water| {
+            let is_seen = sees(if has_depth {
+                SurfaceKind::Transparent
+            } else {
+                SurfaceKind::Opaque
+            });
+            water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
+        });
+        let mirrored = water.zip(mirror).and_then(|(water, size)| {
+            self.mirrored_part((view, projection), water, (&water_objects, size))
         });
         // Each piece by itself: the pieces of a large mesh share a row, and one at another height
         // is no water.
@@ -203,21 +220,39 @@ impl ObjectTable {
             let same = |index: &usize| std::ptr::eq(&raw const self.objects[*index], object);
             water_objects.iter().any(same)
         };
-        let water = if water_objects.is_empty() {
+        let water = if has_depth || water_objects.is_empty() {
             DrawList::default()
         } else {
             self.list_all(queue, None, is_water)
         };
         let is_opaque = sees(SurfaceKind::Opaque);
+        let is_transparent = sees(SurfaceKind::Transparent);
         CameraLists {
             opaque: self.list_all(queue, Some(eye), |object| {
                 is_opaque(object) && !is_water(object)
             }),
             water,
             masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
-            transparent: self.list_back_to_front(queue, order, sees(SurfaceKind::Transparent)),
+            transparent: self.list_back_to_front(queue, order, |object| {
+                is_transparent(object) && !is_water(object)
+            }),
             water_objects,
+            mirrored,
         }
+    }
+
+    /// What the water of these objects can mirror.
+    fn mirrored_part(
+        &self,
+        camera: (&Mat4, &Mat4),
+        water: &WaterBody,
+        (objects, size): (&[usize], (u32, u32)),
+    ) -> Option<MirroredPart> {
+        let pieces = objects.iter().map(|index| &self.objects[*index]);
+        let roughness = |object: &DrawObject| self.rows[object.row as usize].metallic_roughness[1];
+        let roughest = pieces.clone().map(roughness).fold(0., f32::max);
+        let bounds: Vec<_> = pieces.map(|object| object.bounds).collect();
+        MirroredPart::of(camera, water.water, roughest, &bounds, size)
     }
 
     /// Writes row numbers for the GPU, and returns the place of the first.

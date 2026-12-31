@@ -1,16 +1,18 @@
 //! The versions of the slots that reach into the surface, and what follows from the clear coat
 //! (REQ-RND-152, ADR-0223).
 
-use super::super::scene::SurfaceParts;
 use super::FrameFeatures;
+use crate::pass::SurfaceParts;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::sky_openness::Detail;
 use crate::slots::{
-    AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows, LightThrough,
-    LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface,
+    AerialPerspective, ClearCoat, ContactShadows, GroundLayers, IndirectLight, LampShadows,
+    LightThrough, LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface, WaterBed,
+    WaterReflection,
 };
 use crate::ssr::{Mirror, SsrSettings};
+use crate::water::WaterParts;
 use crate::QualityTier;
 
 impl FrameFeatures {
@@ -57,26 +59,38 @@ impl FrameFeatures {
         deferred.map(|deferred| SurfaceParts {
             deferred,
             coats: self.clear_coat(config) != ClearCoat::None,
+            ground: match config.ground_layers {
+                // The colour of the others comes from a pass that has no layers.
+                GroundLayers::Near(settings) if deferred => Some(settings),
+                _ => None,
+            },
         })
     }
 
-    /// How level water is lit, if the scene has some and the frame draws surfaces, and whether
-    /// it marks its pixels for the reflections on the screen.
-    pub(super) fn water_shader(
+    /// How level water is drawn, if the scene has some and the frame draws surfaces.
+    pub(super) fn water_parts(
         &self,
         config: &RenderConfig,
         deferred: Option<bool>,
         shader: SurfaceShader,
-    ) -> Option<(SurfaceShader, bool)> {
+    ) -> Option<WaterParts> {
         let is_lit = config.debug.mode.is_none() && !config.debug.water_unlit;
-        let is_drawn = self.has_water && deferred.is_some() && is_lit;
-        // The water is one of the solid surfaces in the depth that the rays of a lamp start from,
-        // so what they found holds for it, too.
+        let has_depth = (self.water_with_bed).filter(|_| deferred.is_some() && is_lit)?;
+        // Water without a bed is one of the solid surfaces in the depth that the rays of a lamp
+        // start from and that the occlusion is measured on, so what they found holds for it, too.
+        // Over a bed the depth is that of the bed: the water reads the maps, as glass does.
         let shader = SurfaceShader {
-            ray_shadows: self.ray_shadows.is_some(),
+            ray_shadows: self.ray_shadows.is_some() && !has_depth,
+            occlusion: shader.occlusion && !has_depth,
             ..shader
         };
-        is_drawn.then_some((shader, config.ssr_settings().is_some()))
+        Some(WaterParts {
+            shader,
+            mirrors_view: config.water_reflection == WaterReflection::MirroredView,
+            has_depth,
+            copies_bed: has_depth && config.water_bed == WaterBed::FromPicture,
+            hides_rays: config.ssr_settings().is_some(),
+        })
     }
 
     /// The reflections on the screen, if they are chosen, and the layer that they serve.

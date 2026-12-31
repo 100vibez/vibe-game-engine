@@ -8,7 +8,8 @@ use vibe_assets::AssetId;
 use vibe_renderer::fog::FogSettings;
 use vibe_renderer::pass::{PassResources, SceneLight};
 use vibe_renderer::{
-    AerialPerspective, Lighting, RenderConfig, SkyMaps, SkyPicture, SkySource, SkySun, Skybox,
+    AerialPerspective, Lighting, LightingUniform, RenderConfig, SkyMaps, SkyPicture, SkySource,
+    SkySun, Skybox,
 };
 use wgpu::{Device, Queue};
 
@@ -282,11 +283,17 @@ pub(super) fn tell_light_versions(lighting: &Lighting, sky: u64, passes: &mut Pa
 }
 
 /// A number that is another one when a light or the sky changes. The shadow maps of the lamps
-/// do not count: which ones they get follows the distance to the camera.
+/// do not count: which ones they get follows the distance to the camera. Nor do the boxes of
+/// bodies: they move with things that no kept picture shows, and each step of a car would draw
+/// all reflection probes again.
 fn light_version(lighting: &Lighting, sky: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
     sky.hash(&mut hasher);
-    bytemuck::bytes_of(&lighting.uniform).hash(&mut hasher);
+    let without_bodies = LightingUniform {
+        num_bodies: 0,
+        ..lighting.uniform
+    };
+    without_bodies.in_use().hash(&mut hasher);
     for lamp in &lighting.lamps {
         let mut light = *lamp;
         light.color[3] = 0.0;
@@ -307,7 +314,8 @@ fn lamp_maps_version(lighting: &Lighting) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use vibe_renderer::{LampUniform, PointLight};
+    use glam::Mat4;
+    use vibe_renderer::{BodyShade, BodyUniform, LampUniform, PointLight};
 
     use super::*;
 
@@ -333,6 +341,18 @@ mod tests {
         brighter.lamps[1].color[0] = 2.0;
         assert_ne!(before, light_version(&brighter, 0));
         assert_ne!(before, light_version(&lit([1.0, 7.0]), 1));
+    }
+
+    #[test]
+    fn req_rnd_171_a_body_that_moves_is_no_new_light() {
+        let mut lighting = lit([1.0, 7.0]);
+        let before = light_version(&lighting, 0);
+        for x in [0.0, 1.0] {
+            let place = Mat4::from_translation(Vec3::X * x);
+            let body = BodyUniform::of(&BodyShade::default(), &place).expect("a box");
+            lighting.set_bodies(&[body]);
+            assert_eq!(before, light_version(&lighting, 0), "a box at {x}");
+        }
     }
 
     #[test]

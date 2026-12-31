@@ -1,6 +1,10 @@
 // The entry points that draw level water (ADR-0173): the picture of the mirrored camera over
 // the water's own colour, which the scene lights as it lights every other surface.
 
+/// Whether the pass has drawn the mirrored picture. Without it the water mirrors the sky and the
+/// reflection probes, as every other surface does.
+override mirrors_view: bool = true;
+
 // NOTE: This struct must match WaterView in water/pass.rs exactly!
 struct WaterView {
     // Of the mirrored camera
@@ -8,6 +12,14 @@ struct WaterView {
     inverse_reflected: mat4x4f,
     // Multiplier of the slopes of the ripples (x), time in seconds (y), height of the water (z)
     wave: vec4f,
+    // The next four are DepthUniform in water/depth.rs. Loss on each metre by colour (rgb), and
+    // the greatest depth in metres (a)
+    loss: vec4f,
+    // Where a place of the world is on the map, from 0 to 1: across and down
+    across: vec4f,
+    down: vec4f,
+    // 1 if the map is there (x), and the greatest height of dry ground on it in metres (y)
+    has_map: vec4f,
 }
 
 // Matches ModelUniformPbr in pbr/uniforms.rs.
@@ -21,6 +33,10 @@ struct Model {
 @group(2) @binding(2) var linear_sampler: sampler;
 @group(2) @binding(3) var capture: texture_2d<f32>;
 @group(2) @binding(4) var capture_depth: texture_depth_2d;
+@group(2) @binding(5) var depth_map: texture_2d<f32>;
+// Only where the bed is read from a copy: the picture before the water, and its depth.
+@group(2) @binding(6) var behind: texture_2d<f32>;
+@group(2) @binding(7) var behind_depth: texture_depth_2d;
 
 struct WaterPixel {
     @builtin(position) clip: vec4f, @location(0) position: vec3f,
@@ -98,26 +114,13 @@ fn surface_of_water(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> Surface 
     return surface;
 }
 
-struct Marked {
-    @location(0) light: vec4f,
-    @location(1) mark: f32,
-}
-
-@fragment fn water_pixel(pixel: WaterPixel) -> @location(0) vec4f {
-    return light_of_water(pixel);
-}
-
-/// The same where reflections are searched on the screen: the mark says that this pixel has its
-/// mirror already.
-@fragment fn water_pixel_marked(pixel: WaterPixel) -> Marked {
-    return Marked(light_of_water(pixel), 1.);
-}
-
-fn light_of_water(pixel: WaterPixel) -> vec4f {
-    let p = pixel.position;
-    let incident = -toward_viewer(p);
-    let normal = ripple_normal(p.xz);
-    let surface = surface_of_water(pixel, normal, -incident);
+/// The mirrored picture where the water shows it (rgb), and whether it is there (a). It ends a
+/// little outside the picture of the camera.
+fn mirrored_view(p: vec3f, incident: vec3f, normal: vec3f, roughness: f32) -> vec4f {
+    // The last is 1 where the pass drew no view, since something hid the water a moment ago.
+    if !mirrors_view || water.wave.w > 0. {
+        return vec4f(0.);
+    }
     let base = picture_position(p);
     let dims = vec2i(textureDimensions(capture));
     let ij = clamp(vec2i(base * vec2f(dims)), vec2i(0), dims - 1);
@@ -126,12 +129,9 @@ fn light_of_water(pixel: WaterPixel) -> vec4f {
     let reach = select(clamp(distance(p, hit.xyz / hit.w), 0.01, 1500.), 1500., depth >= 0.99999);
     let uv = picture_position(p + reflect(incident, normal) * reach);
     if any(uv < vec2f(0.)) || any(uv > vec2f(1.)) {
-        // The mirrored picture ends here. No other pass lights the water, so it is an ordinary
-        // surface, which mirrors the sky and the probes.
-        return vec4f(light_of(surface), 1.);
+        return vec4f(0.);
     }
-    let own = own_light(surface);
-    let spread = surface.roughness * surface.roughness * 0.008 * min(reach, 14.);
+    let spread = roughness * roughness * 0.008 * min(reach, 14.);
     let dx = vec2f(spread * f32(dims.y)/f32(dims.x), 0.);
     let dy = vec2f(0., spread);
     let light = 0.5 * textureSampleLevel(capture, linear_sampler, uv, 0).rgb
@@ -139,8 +139,198 @@ fn light_of_water(pixel: WaterPixel) -> vec4f {
         + textureSampleLevel(capture, linear_sampler, uv - dx, 0).rgb
         + textureSampleLevel(capture, linear_sampler, uv + dy, 0).rgb
         + textureSampleLevel(capture, linear_sampler, uv - dy, 0).rgb);
-    let fresnel = 0.0204 + 0.9796 * pow(1. - saturate(dot(-incident, normal)), 5.);
-    let seen = through_air(mix(own, light, fresnel), air_between(p));
+    return vec4f(light, 1.);
+}
+
+/// Part of the light that water mirrors when it is seen from straight above.
+const WATER_F0: f32 = 0.0204;
+
+/// How much of the light the surface mirrors. The rest goes through it.
+fn water_fresnel(incident: vec3f, normal: vec3f) -> f32 {
+    return WATER_F0 + 0.9796 * pow(1. - saturate(dot(-incident, normal)), 5.);
+}
+
+/// Light that leaves the water at `p`, after its way to the eye.
+fn from_water(light: vec3f, p: vec3f) -> vec3f {
+    let seen = through_air(light, air_between(p));
     let foggy = max(apply_fog(seen, p, eye_of(p)) + light_in_air(p), vec3f(0.));
-    return vec4f(min(foggy, vec3f(MAX_LIGHT)), 1.);
+    return min(foggy, vec3f(MAX_LIGHT));
+}
+
+@fragment fn water_pixel(pixel: WaterPixel) -> @location(0) vec4f {
+    return on_the_ground(pixel);
+}
+
+fn on_the_ground(pixel: WaterPixel) -> vec4f {
+    let p = pixel.position;
+    let incident = -toward_viewer(p);
+    let normal = ripple_normal(p.xz);
+    let surface = surface_of_water(pixel, normal, -incident);
+    let mirrored = mirrored_view(p, incident, normal, surface.roughness);
+    if mirrored.a == 0. {
+        // No other pass lights the water, so without the mirrored picture it is an ordinary
+        // surface, which mirrors the sky and the probes.
+        return vec4f(light_of(surface), 1.);
+    }
+    let seen = mix(own_light(surface), mirrored.rgb, water_fresnel(incident, normal));
+    return vec4f(from_water(seen, p), 1.);
+}
+
+/// The water where it has no mirrored picture: what leaves it of `colour`, and what an ordinary
+/// surface as smooth mirrors, the sky and the probes with the highlights of the sun and of
+/// lamps. Both in one, so that each shadow is looked up once.
+fn light_without_a_view(water: Surface, colour: vec3f) -> vec3f {
+    let p = water.position;
+    let normal = water.normal;
+    let viewer = water.viewer;
+    let roughness = clamp(water.roughness, MIN_ROUGHNESS, 1.);
+    let F0 = vec3f(WATER_F0);
+    flat_normal = water.flat_normal;
+    energy = surface_energy(max(dot(normal, viewer), 1e-4), roughness, F0);
+    look_begins(water);
+    coat_begins(water);
+    let sun = sun_reaches(p, flat_normal);
+    var light = calculate_directional_lights(p, normal, viewer, colour, 0., roughness, F0, sun);
+    light += calculate_lamps(p, normal, viewer, colour, 0., roughness, F0, water.pixel);
+    let toward = compute_reflection_direction(viewer, normal);
+    let around = light_around(p, normal, viewer, toward, roughness);
+    let matt = lighting.ambient_color.xyz + energy.entered * around.matt;
+    return light + shaded(colour * matt) + energy.reflected * around.mirrored;
+}
+
+/// Over how many metres of depth the water begins at its shore.
+const SHORE: f32 = 0.03;
+
+/// What a depth of water makes of the light: what is left of the bed, by colour, and the light of
+/// the water itself with what it mirrors.
+struct InWater {
+    bed: vec3f,
+    light: vec3f,
+}
+
+fn in_the_water(pixel: WaterPixel, normal: vec3f, incident: vec3f, depth: f32) -> InWater {
+    let surface = surface_of_water(pixel, normal, -incident);
+    let fresnel = water_fresnel(incident, normal);
+    // The light comes straight down, and goes to the eye as the surface bends it.
+    let cosine = saturate(dot(-incident, normal));
+    let bent = sqrt(1. - (1. - cosine * cosine) / (1.333 * 1.333));
+    let kept = exp(-water.loss.rgb * depth * (1. + 1. / bent));
+    let begun = smoothstep(0., SHORE, depth);
+    let mirrored = mirrored_view(pixel.position, incident, normal, surface.roughness);
+    var light: vec3f;
+    if mirrored.a == 0. {
+        let colour = surface.albedo * (1. - surface.metallic) * (1. - kept);
+        light = begun * light_without_a_view(surface, colour);
+    } else {
+        let own = own_light(surface) * (1. - kept) * (1. - fresnel);
+        light = begun * (own + mirrored.rgb * fresnel);
+    }
+    return InWater(mix(vec3f(1.), kept * (1. - fresnel), begun), light);
+}
+
+/// Water with a bed (REQ-RND-163): its light (rgb), and what it takes from the light of the bed
+/// (a), which is in the picture and is blended with it. One number for all three colours, since a
+/// blended pixel has no more.
+fn over_the_bed(pixel: WaterPixel) -> vec4f {
+    let p = pixel.position;
+    let depth = water_depth_at(p);
+    if depth <= 0. {
+        discard;
+    }
+    let seen = in_the_water(pixel, ripple_normal(p.xz), -toward_viewer(p), depth);
+    let covered = max(1. - dot(seen.bed, vec3f(1. / 3.)), 1e-4);
+    // The bed has the fog of its own way in its picture. The water has the fog of a surface, in
+    // the share of the picture that it covers.
+    return vec4f(from_water(seen.light / covered, p) * covered, covered);
+}
+
+/// How far below the surface the thing is that the picture shows at a pixel, in metres. Less than
+/// zero for what stands before the water or over it, and `deepest` where the picture has nothing.
+/// The depth is that of the middle of the pixel, whose ray gives the height.
+fn depth_behind(pixel: vec2i, surface: f32, deepest: f32) -> f32 {
+    let depth = textureLoad(behind_depth, pixel, 0);
+    if depth >= 1. {
+        return deepest;
+    }
+    let uv = (vec2f(pixel) + 0.5) / vec2f(textureDimensions(behind_depth));
+    let place = camera.inverse_view_proj * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), depth, 1.);
+    return surface - place.y / place.w;
+}
+
+/// Whether one of the four pixels that are mixed at a place shows a thing that stands before the
+/// water or over it. Each is asked by itself: a thing just above the water has another depth in
+/// each of them, and only on its own ray that depth has its own height.
+fn is_hidden(at: vec2f, surface: f32) -> bool {
+    let first = vec2i(at - 0.5);
+    for (var i = 0; i < 4; i++) {
+        if depth_behind(first + vec2i(i & 1, i >> 1), surface, 1.) <= 0. {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// The pixel that shows the bed through a surface that the ripples turn. Without ripples it is
+/// the one below the water, since the bed is drawn where it stands.
+fn bent_by_ripples(p: vec3f, incident: vec3f, normal: vec3f, depth: f32) -> vec2f {
+    let turned = refract(incident, normal, 1. / 1.333);
+    let straight = refract(incident, vec3f(0., 1., 0.), 1. / 1.333);
+    let moved = depth * (turned / max(-turned.y, 0.1) - straight / max(-straight.y, 0.1));
+    let seen = p + incident * depth / max(-incident.y, 0.02);
+    let clip = camera.view_proj * vec4f(seen + moved, 1.);
+    let uv = clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5;
+    return uv * vec2f(textureDimensions(behind));
+}
+
+/// The same with the bed read from the copy of the picture: each colour has its own loss, and
+/// what stands in the water its own depth.
+fn with_the_bed(pixel: WaterPixel) -> vec4f {
+    let p = pixel.position;
+    let mapped = water_depth_at(p);
+    if mapped <= 0. {
+        discard;
+    }
+    let incident = -toward_viewer(p);
+    let normal = ripple_normal(p.xz);
+    let size = vec2f(textureDimensions(behind));
+    var at = pixel.clip.xy;
+    var depth = max(depth_behind(vec2i(at), p.y, mapped), 0.);
+    let bent = bent_by_ripples(p, incident, normal, min(depth, mapped));
+    if all(bent >= vec2f(0.5)) && all(bent < size - 0.5) {
+        if !is_hidden(bent, p.y) {
+            at = bent;
+            depth = max(depth_behind(vec2i(bent), p.y, mapped), 0.);
+        }
+    }
+    let seen = in_the_water(pixel, normal, incident, depth);
+    let bed = textureSampleLevel(behind, linear_sampler, at / size, 0.).rgb;
+    let covered = max(1. - seen.bed, vec3f(1e-4));
+    return vec4f(from_water(seen.light / covered, p) * covered + bed * seen.bed, 1.);
+}
+
+@fragment fn water_over_bed(pixel: WaterPixel) -> @location(0) vec4f {
+    return over_the_bed(pixel);
+}
+@fragment fn water_with_bed(pixel: WaterPixel) -> @location(0) vec4f {
+    return with_the_bed(pixel);
+}
+
+struct Marked {
+    @location(0) light: vec4f,
+    @location(1) mark: f32,
+}
+
+/// Where reflections are searched on the screen, the mark says that this pixel has its mirror
+/// already.
+@fragment fn water_pixel_marked(pixel: WaterPixel) -> Marked {
+    return Marked(on_the_ground(pixel), 1.);
+}
+
+/// The same over a bed: a smooth stone under water sends no ray, since what it finds would lie on
+/// top of the water.
+@fragment fn water_over_bed_marked(pixel: WaterPixel) -> Marked {
+    return Marked(over_the_bed(pixel), 1.);
+}
+@fragment fn water_with_bed_marked(pixel: WaterPixel) -> Marked {
+    return Marked(with_the_bed(pixel), 1.);
 }

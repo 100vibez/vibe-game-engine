@@ -4,9 +4,12 @@
 //! The numbers of the rigs are measured from the road under the middle between the axles,
 //! at rest and at 30 m/s.
 
+use vibe_engine::core::CursorGrab;
 use vibe_engine::ecs::{Entity, Res, ResMut};
 use vibe_engine::physics::{ColliderShape, PhysicsWorld, QueryFilter};
 use vibe_engine::prelude::*;
+
+use crate::pointer::moved;
 
 /// A place of the camera behind the car.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -427,7 +430,7 @@ impl Boom {
 /// side while Q or E is held, and behind while both are.
 pub fn look_around(
     time: Res<Time>,
-    mouse: Res<Mouse>,
+    (mouse, grab): (Res<Mouse>, Res<CursorGrab>),
     keyboard: Res<Keyboard>,
     mut chase: ResMut<crate::chase::Chase>,
 ) {
@@ -438,7 +441,7 @@ pub fn look_around(
         (false, true) => 1,
         (false, false) => 0,
     };
-    let drag = is_held.then(|| mouse.delta());
+    let drag = is_held.then(|| moved(&mouse, &grab));
     chase.look.step(drag, side, time.delta_secs());
 }
 

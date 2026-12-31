@@ -10,9 +10,9 @@ use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier, RenderConfig, Tonemapping};
 use crate::rounding::Dithering;
 use crate::slots::{
-    AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, SkyOpenness,
-    Smoothing, SunShadows, Surface, Transparent,
+    AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, GroundLayers, IndirectLight,
+    LampShadows, LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections,
+    SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -118,6 +118,15 @@ pub struct RenderChoices {
     /// The clear layer over materials that have one, such as the paint of a car. `Low` has the
     /// sun and the sky in it alone, and every quality above has all lights and reflections.
     pub clear_coat: Quality,
+    /// What level water mirrors. With `SkyAndProbes` the scene is not drawn again for it, and the
+    /// bank and what stands in the water are not mirrored, unless a reflection probe holds them.
+    pub water_reflection: WaterReflection,
+    /// How the bed is seen through level water with a depth: `FromPicture`, or `Blended` for the
+    /// weakest hardware.
+    pub water_bed: WaterBed,
+    /// The layers of scanned ground of materials near the camera, for those that have some. `Off`
+    /// and `Low` have the baked maps alone, and `Medium` two layers on a pixel, up to 40 m.
+    pub ground_layers: Quality,
     /// Light that passes through thin surfaces, such as leaves. `Low` has the sun and the
     /// other directional lights, and every quality above also the lamps and the light of the
     /// surroundings.
@@ -169,6 +178,9 @@ impl Default for RenderChoices {
             contact_shadows: false,
             reflections: Quality::Off,
             clear_coat: Quality::High,
+            water_reflection: WaterReflection::MirroredView,
+            water_bed: WaterBed::FromPicture,
+            ground_layers: Quality::High,
             light_through: Quality::High,
             mesh_levels: Quality::High,
             transparent: Transparent::SortedBlended,
@@ -274,6 +286,10 @@ impl RenderChoices {
             .clear_coat
             .tier()
             .map_or(ClearCoat::None, ClearCoat::of);
+        config.water_reflection = self.water_reflection;
+        config.water_bed = self.water_bed;
+        let ground = self.ground_layers.tier();
+        config.ground_layers = ground.map_or(GroundLayers::None, GroundLayers::of);
     }
 
     /// Puts the choices from smoothing to the noise before the rounding into `config`.
@@ -362,6 +378,41 @@ mod tests {
     }
 
     // REQ-RND-152, criterion 7
+    #[test]
+    fn req_rnd_163_a_project_chooses_the_mirror_and_the_bed_of_its_water_apart() {
+        let file = r#"{ "water_reflection": "MirroredView", "water_bed": "Blended" }"#;
+        let choices: RenderChoices = serde_json::from_str(file).expect("a file is read");
+        let config = choices.config();
+        assert_eq!(config.water_reflection, WaterReflection::MirroredView);
+        assert_eq!(config.water_bed, WaterBed::Blended);
+        let file = r#"{ "water_reflection": "SkyAndProbes" }"#;
+        let choices: RenderChoices = serde_json::from_str(file).expect("a file is read");
+        let config = choices.config();
+        assert_eq!(config.water_reflection, WaterReflection::SkyAndProbes);
+        assert_eq!(config.water_bed, WaterBed::FromPicture);
+    }
+
+    // REQ-RND-167, criterion 5
+    #[test]
+    fn req_rnd_167_a_project_chooses_the_layers_of_ground() {
+        let of = |file| serde_json::from_str::<RenderChoices>(file).expect("a file is read");
+        let low = of(r#"{ "ground_layers": "Low" }"#).config();
+        let medium = of(r#"{ "ground_layers": "Medium" }"#).config();
+        assert_eq!(low.ground_layers, GroundLayers::None);
+        assert_eq!(medium.ground_layers, GroundLayers::of(QualityTier::Medium));
+    }
+
+    #[test]
+    fn req_rnd_163_the_levels_of_quality_of_water() {
+        let of = |tier| (WaterBed::of(tier), WaterReflection::of(tier));
+        let sky = WaterReflection::SkyAndProbes;
+        let mirror = WaterReflection::MirroredView;
+        assert_eq!(of(QualityTier::Low), (WaterBed::Blended, sky));
+        assert_eq!(of(QualityTier::Medium), (WaterBed::FromPicture, sky));
+        assert_eq!(of(QualityTier::High), (WaterBed::FromPicture, sky));
+        assert_eq!(of(QualityTier::Ultra), (WaterBed::FromPicture, mirror));
+    }
+
     #[test]
     fn req_rnd_152_the_clear_coat_is_a_choice_with_two_forms() {
         let read = |text: &str| -> RenderChoices {

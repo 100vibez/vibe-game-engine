@@ -1,6 +1,7 @@
 //! What a new table of objects is made of.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
@@ -9,12 +10,17 @@ use vibe_renderer::objects::{
     CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
 };
 use vibe_renderer::{
-    DebugVisualization, GpuMesh, Material, MeshShadow, ModelUniformPbr, Surface, Transparent,
+    DebugVisualization, GpuMesh, GroundGroup, Material, MeshShadow, ModelUniformPbr, Surface,
+    Transparent, WaterBody, WaterReflection,
 };
 
-use super::super::{ray_snapshot::RasterPiece, RenderState};
-use crate::render::extraction::CameraData;
-use crate::render::model::{ModelLevels, Thin};
+use super::super::{
+    ray_snapshot::{RasterPiece, RasterRays},
+    RenderState,
+};
+use super::level_water::{Sheet, WaterInMesh};
+use crate::render::extraction::{CameraData, RenderableEntity};
+use crate::render::model::{ModelLevels, ModelPart, Thin};
 use crate::render::textures::MaterialTextures;
 
 /// How a surface is drawn that has a material of the scene.
@@ -37,15 +43,41 @@ pub(super) struct Piece<'a> {
     /// The textures that the material shows.
     pub textures: MaterialTextures,
     pub kind: SurfaceKind,
+    pub water: WaterInMesh,
     pub glass: [f32; 2],
     pub thin: Thin,
     pub double_sided: bool,
+    /// The layers of ground of the material, if it has any (REQ-RND-167).
+    pub ground: Option<GroundGroup>,
     /// Whether the scene lets the entity be seen and cast a shadow. The mesh says the same
     /// for its part of a model (REQ-RND-157).
     pub shadow: MeshShadow,
 }
 
-impl Piece<'_> {
+impl<'a> Piece<'a> {
+    /// A part of a model, with the material of its file.
+    pub fn of_part(
+        entity: &RenderableEntity,
+        (index, part): (usize, &'a ModelPart),
+        water: WaterInMesh,
+    ) -> Self {
+        let ground = part.ground.as_ref();
+        Self {
+            entity: entity.entity,
+            piece: index as u32,
+            mesh: part.mesh.clone(),
+            material: &part.material,
+            textures: part.textures,
+            kind: part.kind,
+            water,
+            glass: part.glass,
+            thin: part.thin,
+            double_sided: part.double_sided,
+            ground: ground.map(|ground| Arc::clone(&ground.group)),
+            shadow: entity.shadow,
+        }
+    }
+
     /// Whether the scene and the model let it cast a shadow.
     pub fn casts_shadows(&self) -> bool {
         self.shadow.casts() && self.mesh.cast_shadows
@@ -68,6 +100,8 @@ pub(super) struct NewTable {
     pub leveled: Vec<Leveled>,
     /// The levels of detail of the entity that is being added.
     pub levels: Option<ModelLevels>,
+    /// The level water of the entity that is being added.
+    pub sheet: Sheet,
 }
 
 impl NewTable {
@@ -119,13 +153,48 @@ impl RenderState {
         self.models.get(&model?)?.levels().cloned()
     }
 
+    /// Adds what light meets of a piece whose row this is: bounced light, and the rays of the
+    /// shadow of a lamp. Neither meets what is seen through, nor water over its bed.
+    pub(super) fn add_solid_part(&mut self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
+        // Bounced light does not meet what is not seen, and the rays of a lamp do not meet what
+        // casts no shadow (REQ-RND-157).
+        let proxy = piece.is_seen().then(|| self.solid_proxy(piece));
+        if let Some(mesh) = proxy.flatten() {
+            new.traced.push(TraceObject {
+                mesh,
+                row,
+                size: piece.mesh.radius(),
+                albedo: self.average_albedo(piece.material, piece.textures[0]),
+                emissive: self.average_emission(piece.material, piece.textures[3]),
+                cover: self.cover(piece),
+            });
+        }
+        if !piece.casts_shadows() || !RasterRays::wants(&self.context, &self.settings.config) {
+            return;
+        }
+        let Some(mesh) = self.solid_mesh(piece) else {
+            return;
+        };
+        let coverage = piece.textures[0]
+            .filter(|_| piece.material.base_color_texture.is_some())
+            .and_then(|id| self.textures.raster_coverage(id));
+        new.rays.push(RasterPiece {
+            entity: piece.entity,
+            piece: piece.piece,
+            row,
+            mesh,
+            material: piece.material.clone(),
+            coverage,
+        });
+    }
+
     /// What the camera sees in a frame, `seconds` after the one before, with the levels of
     /// detail that it chooses. The surface of `water` changes at once, since its pass draws over
     /// what the camera sees of it.
     pub(in crate::render::state) fn camera_lists(
         &self,
         table: &mut ObjectTable,
-        (camera, water): (&CameraData, Option<Entity>),
+        (camera, water): (&CameraData, Option<&WaterBody>),
         seconds: f32,
     ) -> CameraLists {
         let config = &self.settings.config;
@@ -143,12 +212,14 @@ impl RenderState {
         table.choose_levels(
             queue,
             (view, &camera.projection, eye),
-            (levels, water),
+            (levels, water.map(|water| water.entity)),
             seconds,
         );
         // The views of the frame show the water as an ordinary surface.
         let water = water.filter(|_| config.debug.mode.is_none());
-        let lists = table.camera_lists(queue, (view, &camera.projection), eye, water);
+        let mirrors = config.water_reflection != WaterReflection::SkyAndProbes;
+        let mirror = mirrors.then(|| config.render_size(self.dimensions()));
+        let lists = table.camera_lists(queue, (view, &camera.projection), eye, water, mirror);
         let transparent = config.transparent != Transparent::None;
         table.count_camera(&lists, config.surface != Surface::None, transparent);
         lists

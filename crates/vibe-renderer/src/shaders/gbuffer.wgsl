@@ -84,6 +84,14 @@ struct GBufferOutput {
     @location(3) emissive: vec4<f32>,
 }
 
+/// What a surface shows before it is written, which layers of ground can change (REQ-RND-167).
+struct Ground {
+    colour: vec3<f32>,
+    roughness: f32,
+    normal: vec3<f32>,
+    occlusion: f32,
+}
+
 /// The occlusion of a material with the row of its look (ADR-0218): the whole part of the
 /// number is the row, the rest the occlusion. A material without a look keeps its occlusion as
 /// it is. So does one whose look is left out: a look without bands whose air does not count
@@ -181,7 +189,6 @@ fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
         roughness = roughness * surface_sample.r;
         metallic = metallic * surface_sample.g;
     }
-    roughness = widened_roughness(roughness, curvature);
 
     let flat_normal = normalize(in.world_normal);
     var normal = flat_normal;
@@ -204,6 +211,13 @@ fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
     if (flags & HAS_OCCLUSION_TEXTURE) != 0u {
         occlusion = mix(1.0, occlusion_sample.r, model.texture_params.y);
     }
+
+    let baked = Ground(base_color.rgb, roughness, normal, occlusion);
+    let ground = on_ground(baked, in, flat_normal, model.base_color.rgb);
+    base_color = vec4<f32>(ground.colour, base_color.a);
+    roughness = widened_roughness(ground.roughness, curvature);
+    normal = ground.normal;
+    occlusion = ground.occlusion;
 
     var out: GBufferOutput;
     out.normals = vec4<f32>(

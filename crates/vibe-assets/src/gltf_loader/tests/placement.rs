@@ -328,3 +328,27 @@ fn req_rnd_152_the_picture_of_a_coat_lies_as_the_occlusion_does() {
     assert_eq!(streams.left_out, [Transmission]);
     assert!(free.reads_second_set() && !apart.reads_second_set());
 }
+
+// REQ-RND-167, criterion 3
+#[test]
+fn req_rnd_167_a_placement_can_be_undone() {
+    let placement = TexturePlacement {
+        coordinates: 1,
+        offset: [0.3, -2.0],
+        rotation: 0.9,
+        scale: [0.25, -0.1],
+    };
+    let ([a, b, c, d], start) = placement.undone().expect("it has a way back");
+    for metres in [[0.0, 0.0], [130.0, 3.5], [-2.0, 7.0]] {
+        let [u, v] = placement.applied(metres);
+        let back = [a * u + c * v + start[0], b * u + d * v + start[1]];
+        for (back, metres) in back.iter().zip(metres) {
+            assert!((back - metres).abs() < 1e-3, "{back} for {metres}");
+        }
+    }
+    let flat = TexturePlacement {
+        scale: [0.0, 1.0],
+        ..placement
+    };
+    assert_eq!(flat.undone(), None);
+}

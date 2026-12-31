@@ -6,6 +6,7 @@
 mod buffers;
 mod clear_coat;
 mod clips;
+mod ground;
 mod inspection;
 pub use inspection::InspectedModel;
 mod left_out;
@@ -170,12 +171,13 @@ impl GltfLoader {
         let mut textures = Vec::new();
 
         // Load materials
-        for (material, file) in document.materials().zip(&document.as_json().materials) {
-            let mut material = materials::parse_material(&material, file);
+        for (in_file, file) in document.materials().zip(&document.as_json().materials) {
+            let mut material = materials::parse_material(&in_file, file);
             // The library checks the references that it knows, and not this one.
             let known = |texture: &usize| *texture < document.textures().len();
             material.clearcoat_texture_index = material.clearcoat_texture_index.filter(known);
             light_through::keep_known_textures(&mut material, known);
+            material.layers = ground::of(&in_file, document.textures().len());
             materials.push(material);
         }
 

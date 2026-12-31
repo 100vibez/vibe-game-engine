@@ -194,7 +194,7 @@ fn put(renderer: &mut HeadlessRenderer, car: Entity, frame: &Frame, view: usize)
     }
     scenery::pose_at_once(world, car, frame.pose);
     for mut camera in world.query::<&mut Camera>().iter_mut(world) {
-        *camera = Camera::perspective(shot.view, 0.1, 4000.0);
+        *camera = chase::lens(shot.view, shot.of == View::Seat);
     }
     renderer.move_camera(shot.place, shot.turned);
 }

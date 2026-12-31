@@ -18,6 +18,7 @@ use crate::asset_loading::{Found, Named, Stores};
 mod coat;
 mod cutout;
 mod glass;
+mod ground;
 mod images;
 mod levels;
 mod through;
@@ -40,6 +41,8 @@ pub(super) struct ModelPart {
     pub thin: through::Thin,
     /// Whether the file says that both sides are visible.
     pub double_sided: bool,
+    /// The layers of ground of the material, if it has any (REQ-RND-167).
+    pub ground: Option<ground::PartGround>,
 }
 
 /// What a thread makes of a model: its meshes, and what the file says about the material
@@ -202,7 +205,7 @@ impl Model {
     /// The textures that its parts are drawn with.
     pub fn textures(&self) -> impl Iterator<Item = TextureId> + '_ {
         let parts = self.parts.iter().flat_map(|parts| parts.iter());
-        parts.flat_map(|part| part.textures.into_iter().flatten())
+        parts.flat_map(|part| part.textures.into_iter().flatten().chain(part.of_ground()))
     }
 
     /// The levels of detail of the model, if it has any.
@@ -329,8 +332,9 @@ impl Model {
         &mut self,
         stores: Stores<'_>,
         scene: &ModelData,
-        textures: &Textures,
+        textures: &mut Textures,
     ) -> Arc<[ModelPart]> {
+        let grounds = self.grounds(stores, scene, textures);
         let texture = |texture: usize, content, normals: Option<usize>| {
             let (image, id) = match normals {
                 Some(normals) => self.spread_id(stores, scene, (texture, normals))?,
@@ -342,7 +346,8 @@ impl Model {
             let view = textures.view(id, content);
             view.map(|_| (texture_name(&self.file, image), id))
         };
-        let parts = self.meshes.iter().zip(&self.sources).map(|(mesh, source)| {
+        let parts = self.meshes.iter().zip(&self.sources).zip(grounds);
+        let parts = parts.map(|((mesh, source), ground)| {
             let (mut material, mut ids) = to_material(source, scene.emissive_luminance, &texture);
             let mut factor = source.transmission.clamp(0.0, 1.0);
             if let Some((image, id)) = self
@@ -371,6 +376,7 @@ impl Model {
                 glass: [factor, f32::from(!blend && factor != 0.0)],
                 thin: through::of(source, ids[3].is_some()),
                 double_sided: source.double_sided,
+                ground,
                 material,
                 textures: ids,
             }

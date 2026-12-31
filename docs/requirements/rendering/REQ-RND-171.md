@@ -40,7 +40,7 @@ The road right under a car should be the darkest place around it. The picture do
 | 1 | `req_rnd_171_the_box_follows_the_place_the_turn_and_the_scale_of_its_entity` and `req_rnd_171_a_box_without_a_size_or_a_place_is_none` in `crates/vibe-renderer/src/body_shade.rs`; the component goes both ways through a scene file in `crates/vibe-engine/tests/both_ways/mod.rs` |
 | 2 | `req_rnd_171_a_road_has_the_light_that_a_body_over_it_leaves` in `crates/vibe-engine/tests/render_features/body_shade.rs` |
 | 3 | `req_rnd_171_a_body_leaves_the_same_light_on_every_level` and `req_rnd_171_the_shade_follows_a_body_that_moves` beside it |
-| 4 | `req_rnd_171_the_first_body_of_a_scene_makes_no_pipeline` in `crates/vibe-engine/src/render/state/shader_making/tests.rs`; the pictures of `scripts/same_pictures.sh`, not compared yet |
+| 4 | `req_rnd_171_the_first_body_of_a_scene_makes_no_pipeline` in `crates/vibe-engine/src/render/state/shader_making/tests.rs`; nothing more is sent: `req_rnd_171_only_the_boxes_in_use_are_sent` in `crates/vibe-renderer/src/light_uniform.rs` and `vibe-benchmark counts --check tools/benchmark/counts.json`, whose file stays as it was; the pictures of `scripts/same_pictures.sh`, not compared yet |
 | 5 | `req_rnd_171_the_shade_of_a_body_ends_without_a_border` and `req_rnd_171_what_lies_inside_of_the_box_keeps_its_light` in `crates/vibe-engine/tests/render_features/body_shade.rs` |
 | 6 | `req_rnd_171_the_light_of_the_sun_and_of_lamps_stays` beside them |
 | 7 | `req_rnd_171_the_shader_has_room_for_as_many_boxes` and `req_rnd_171_the_boxes_that_look_largest_count_and_the_last_ones_fade` in `crates/vibe-renderer/src/body_shade.rs` |

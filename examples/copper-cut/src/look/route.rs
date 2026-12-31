@@ -6,8 +6,9 @@ use std::sync::OnceLock;
 
 use serde_json::Value;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{MeshLevels, QualityTier, Skybox};
+use vibe_engine::renderer::{LocalExposureSettings, MeshLevels, QualityTier, Skybox};
 
+use super::knob;
 use crate::route::folder;
 
 /// The numbers of the look that are not those of the first road, by the names of the
@@ -20,12 +21,12 @@ const NUMBERS: [(&str, f32); 14] = [
     ("CONTRAST", 1.02),
     ("SATURATION", 1.0),
     ("GLOW", 1.34),
-    ("AIR", 345.0),
-    ("AIR_FALL", 0.179),
+    ("AIR", 1000.0),
+    ("AIR_FALL", 0.06),
     ("AIR_FORWARD", 0.68),
-    ("AIR_RED", 0.92),
-    ("AIR_GREEN", 0.935),
-    ("AIR_BLUE", 1.0),
+    ("AIR_RED", 1.0),
+    ("AIR_GREEN", 0.95),
+    ("AIR_BLUE", 0.9),
     ("FOG_BASE", 35.0),
     ("CLEAR", 13.0),
 ];
@@ -93,6 +94,23 @@ pub(super) fn number(name: &str) -> Option<f32> {
     chosen()?;
     let named = NUMBERS.iter().find(|(known, _)| *known == name);
     named.map(|(_, value)| *value)
+}
+
+/// The part of each stop that the light beside a bright spot stays darker by, inside a bright
+/// region of the picture. The engine has 0.8. On this drive the sun on the edge of a wall is
+/// such a spot and the mist of the gorge is what lies beside it: from the driver's seat at
+/// 420 m a dark cloud stood in front of the viaduct. The stills of that seat, of 420 m and
+/// 260 m from behind and of 600 m from the seat were drawn with 0.8, 0.5 and 0.2: the cloud
+/// is gone only with 0.2, nothing burns out, and the sky over the gorge is a little paler.
+const REGION_CONTRAST: f32 = 0.2;
+
+/// How the bright regions of the picture are held down. `COPPER_LOOK_REGION` tries another
+/// [`REGION_CONTRAST`].
+pub(super) fn bright_regions() -> LocalExposureSettings {
+    LocalExposureSettings {
+        region_contrast: knob("REGION", REGION_CONTRAST),
+        ..Default::default()
+    }
 }
 
 /// How far the shadows of the sun reach on a route, in metres: it is seen farther ahead than

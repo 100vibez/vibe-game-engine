@@ -27,6 +27,15 @@ const SKY: &str = "×";
 /// The endings of the pictures that a material reads.
 const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "webp", "bmp", "tga"];
 
+/// The box of a body, whose place and size are vectors in metres.
+fn body_shade() -> ComponentType {
+    ComponentType::of::<vibe_renderer::BodyShade>("BodyShade")
+        .field("middle", FieldKind::Vector)
+        .field("half_size", FieldKind::Vector)
+        .unit("middle", METRES)
+        .unit("half_size", METRES)
+}
+
 impl ComponentRegistry {
     /// Describes a component type for the editor: the data of a new component and the kinds
     /// of the fields that the editor cannot tell from their values. A later description of
@@ -84,18 +93,12 @@ impl ComponentRegistry {
     /// Describes the built-in components of [`ComponentRegistry::register_builtins`].
     pub(super) fn describe_builtins(&mut self) {
         use vibe_renderer::{
-            BodyShade, Camera, CameraExposure, DirectionalLight, PixelArtView, PointLight,
-            ProbeVolume, ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
+            Camera, CameraExposure, DirectionalLight, PixelArtView, PointLight, ProbeVolume,
+            ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
         let aimed = |kind: ComponentType| light(kind).field("direction", FieldKind::Vector);
-        let body = ComponentType::of::<BodyShade>("BodyShade");
-        self.describe(
-            body.field("middle", FieldKind::Vector)
-                .field("half_size", FieldKind::Vector)
-                .unit("middle", METRES)
-                .unit("half_size", METRES),
-        );
+        self.describe(body_shade());
         self.describe(ComponentType::of::<Camera>("Camera"));
         let exposure = ComponentType::of::<CameraExposure>("CameraExposure");
         self.describe(exposure.unit("ev100", EV100));
@@ -125,14 +128,9 @@ impl ComponentRegistry {
                 .unit("half_size", METRES)
                 .unit("spacing", METRES),
         );
-        let sky = ComponentType::of::<Skybox>("Skybox");
-        self.describe(
-            sky.field("picture", FieldKind::asset(&["hdr"]))
-                .unit("intensity", SKY)
-                .unit("illuminance", LUX)
-                .unit("rotation", DEGREES),
-        );
+        self.describe(sky(ComponentType::of::<Skybox>("Skybox")));
         self.describe(sprite(ComponentType::of::<Sprite>("Sprite")));
+        self.describe(water_depth());
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -241,6 +239,24 @@ fn material() -> ComponentType {
     material
 }
 
+/// The depth of water: what it takes from light, and its map.
+fn water_depth() -> ComponentType {
+    ComponentType::of::<vibe_renderer::WaterDepth>("WaterDepth")
+        .field("loss", FieldKind::Vector)
+        .unit("loss", PER_METRE)
+        .unit("deepest", METRES)
+        .unit("highest", METRES)
+        .field("map", FieldKind::asset(&PICTURES))
+}
+
+/// A sky: its picture, how it is turned and how bright it is.
+fn sky(kind: ComponentType) -> ComponentType {
+    kind.field("picture", FieldKind::asset(&["hdr"]))
+        .unit("intensity", SKY)
+        .unit("illuminance", LUX)
+        .unit("rotation", DEGREES)
+}
+
 /// A sprite: its picture, its colour and where it is turned to.
 fn sprite(kind: ComponentType) -> ComponentType {
     let facings = [
@@ -336,6 +352,9 @@ mod tests {
         assert_eq!(sprite.kind_of("color"), Some(&FieldKind::Colour));
         let picture = FieldKind::asset(&PICTURES);
         assert_eq!(sprite.kind_of("picture"), Some(&picture));
+        // So that the map of a pond gets into a pack and keeps its place when it is renamed.
+        let water = types.get("WaterDepth").expect("water");
+        assert_eq!(water.kind_of("map"), Some(&picture));
         let facings = [
             SpriteFacing::Entity,
             SpriteFacing::Camera,

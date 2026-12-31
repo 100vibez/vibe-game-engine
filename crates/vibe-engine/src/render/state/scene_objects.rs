@@ -7,22 +7,19 @@ use std::sync::Arc;
 use glam::{Mat4, Vec3};
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
-use vibe_renderer::gi::TraceObject;
 use vibe_renderer::objects::{DrawObject, SurfaceKind};
 use vibe_renderer::{GpuMesh, Material, MeshSource, ModelUniformPbr, TextureFlags};
 
-use super::{
-    ray_snapshot::{RasterPiece, RasterRays},
-    RenderState,
-};
+use super::{ray_snapshot::RasterRays, RenderState};
 use crate::asset_loading::{Named, Stores};
 use crate::render::asset_paths::TextureIds;
-use crate::render::extraction::RenderableEntity;
+use crate::render::extraction::{InWater, RenderableEntity};
 use crate::render::lamp_body::LampBodies;
 use crate::render::mesh_parts::Edges;
 use crate::render::model::{self, Model, ModelPart};
 use crate::render::textures::{of_files, with_contents, TextureId};
 
+use level_water::{Rest, Sheet};
 use new_table::{surface_kind, NewTable, Piece};
 use one_colour::in_one_colour;
 
@@ -41,6 +38,9 @@ pub(super) struct KnownEntity {
     glow: Option<(Vec3, Vec3)>,
     /// One row for each material, and the objects that use it.
     rows: Vec<(u32, Range<usize>)>,
+    water: InWater,
+    /// Which parts of it are the level water of the scene.
+    sheet: Sheet,
 }
 
 /// What the table was made from.
@@ -57,11 +57,14 @@ pub(super) struct KnownEntities {
     pub(super) thin: bool,
     /// The most rows that the table may have, if it is fewer than the GPU allows.
     room: Option<usize>,
+    /// What light meets of meshes of which a part is water over its bed.
+    rests: Vec<Rest>,
 }
 
 impl KnownEntity {
     /// Whether only the place of an entity can be different from what is known. A scale
-    /// that divides the triangles of its shape otherwise is more than another place.
+    /// that divides the triangles of its shape otherwise is more than another place, and so is
+    /// a turn that makes level water of a solid part, or the other way round.
     fn is_same(&self, other: &RenderableEntity) -> bool {
         let same_material = match (&self.material, &other.material) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
@@ -73,7 +76,14 @@ impl KnownEntity {
         let same_parts = self
             .divided
             .is_none_or(|(edges, parts)| edges.parts(other.transform) == parts);
-        self.entity == other.entity && same_material && same_mesh && same_assets && same_parts
+        let same_water = self.water == other.water
+            && (self.transform == other.transform || self.sheet.is_same_at(&other.transform));
+        self.entity == other.entity
+            && same_water
+            && same_material
+            && same_mesh
+            && same_assets
+            && same_parts
     }
 }
 
@@ -157,9 +167,12 @@ impl RenderState {
                 transform: entity.transform,
                 divided,
                 rows,
+                water: entity.water,
+                sheet: std::mem::take(&mut new.sheet),
             });
         }
         self.known.entities = known;
+        self.drop_unused_rests();
         self.note_left_out(left_out);
         self.rays
             .replace(&self.context, &self.settings.config, new.rays, &new.rows);
@@ -185,6 +198,8 @@ impl RenderState {
                 let textures = of_files(entity.textures);
                 let meshes = self.meshes_of(source, model, places.1, stores);
                 new.levels = self.levels_of(model);
+                let kind = surface_kind(material);
+                new.sheet = Sheet::of(entity, meshes.iter().map(|mesh| (mesh, kind)));
                 for (part_index, mesh) in meshes.iter().enumerate() {
                     let piece = Piece {
                         entity: entity.entity,
@@ -192,10 +207,12 @@ impl RenderState {
                         mesh: mesh.clone(),
                         material,
                         textures,
-                        kind: surface_kind(material),
+                        kind,
+                        water: new.sheet.of_mesh(part_index),
                         glass: [0.0; 2],
                         thin: model::Thin::default(),
                         double_sided: false,
+                        ground: None,
                         shadow: entity.shadow,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
@@ -204,19 +221,10 @@ impl RenderState {
             (None, MeshSource::Asset(file), Some(model)) => {
                 let parts = self.model_parts(model, file, stores);
                 new.levels = self.levels_of(Some(model));
+                new.sheet = Sheet::of(entity, parts.iter().map(|part| (&part.mesh, part.kind)));
                 for (part_index, part) in parts.iter().enumerate() {
-                    let piece = Piece {
-                        entity: entity.entity,
-                        piece: part_index as u32,
-                        mesh: part.mesh.clone(),
-                        material: &part.material,
-                        textures: part.textures,
-                        kind: part.kind,
-                        glass: part.glass,
-                        thin: part.thin,
-                        double_sided: part.double_sided,
-                        shadow: entity.shadow,
-                    };
+                    let water = new.sheet.of_mesh(part_index);
+                    let piece = Piece::of_part(entity, (part_index, part), water);
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
             }
@@ -261,41 +269,39 @@ impl RenderState {
         let first = new.objects.len();
         let in_levels = new.in_levels(&piece);
         let is_finest = in_levels.as_ref().is_none_or(|part| part.is_finest);
-        // Bounced light does not meet what is not seen (REQ-RND-157).
-        if piece.kind != SurfaceKind::Transparent && is_finest && piece.is_seen() {
-            new.traced.push(TraceObject {
-                mesh: Arc::clone(&piece.mesh.proxy),
-                row,
-                size: piece.mesh.radius(),
-                albedo: self.average_albedo(piece.material, piece.textures[0]),
-                emissive: self.average_emission(piece.material, piece.textures[3]),
-                cover: self.cover(&piece),
-            });
-        }
         if is_finest {
-            self.add_ray_piece(new, &piece, row);
+            self.add_solid_part(new, &piece, row);
         }
         let second = piece.mesh.second_coordinates.as_ref();
         let second = second.map(|second| Arc::clone(&second.buffer));
-        let chunks = piece.mesh.chunks.iter();
-        new.objects.extend(chunks.map(|chunk| DrawObject {
-            entity: piece.entity,
-            vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
-            second_coordinates: second.clone(),
-            index_buffer: Arc::clone(&piece.mesh.index_buffer),
-            indices: chunk.indices.clone(),
-            material: material.clone(),
-            kind: piece.kind,
-            double_sided: piece.double_sided,
-            seen: piece.is_seen(),
-            cast_shadows: piece.casts_shadows(),
-            hides_repeats,
-            row,
-            local: chunk.bounds,
-            bounds: chunk.bounds.transformed(&transform),
-            moving,
-            in_levels: in_levels.clone(),
-        }));
+        let water = piece
+            .water
+            .pieces
+            .iter()
+            .copied()
+            .chain(std::iter::repeat(false));
+        let chunks = piece.mesh.chunks.iter().zip(water);
+        new.objects
+            .extend(chunks.map(|(chunk, is_water)| DrawObject {
+                entity: piece.entity,
+                vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
+                second_coordinates: second.clone(),
+                index_buffer: Arc::clone(&piece.mesh.index_buffer),
+                indices: chunk.indices.clone(),
+                material: material.clone(),
+                kind: piece.kind_of(is_water),
+                double_sided: piece.double_sided,
+                seen: piece.is_seen(),
+                cast_shadows: piece.casts_shadows(),
+                hides_repeats: hides_repeats && !is_water,
+                ground: piece.ground.clone().filter(|_| !is_water),
+                is_water,
+                row,
+                local: chunk.bounds,
+                bounds: chunk.bounds.transformed(&transform),
+                moving,
+                in_levels: in_levels.clone(),
+            }));
         (row, first..new.objects.len())
     }
 
@@ -332,28 +338,6 @@ impl RenderState {
         }
         values.set_texture_flags(flags);
         (values, bound.map(|bound| bound.group))
-    }
-
-    /// Adds what rays hit of a piece, if there are rays. They are those of the shadow of a
-    /// lamp, so what casts no shadow is not among them (REQ-RND-157).
-    fn add_ray_piece(&self, new: &mut NewTable, piece: &Piece<'_>, row: u32) {
-        if piece.kind == SurfaceKind::Transparent
-            || !piece.casts_shadows()
-            || !RasterRays::wants(&self.context, &self.settings.config)
-        {
-            return;
-        }
-        let coverage = piece.textures[0]
-            .filter(|_| piece.material.base_color_texture.is_some())
-            .and_then(|id| self.textures.raster_coverage(id));
-        new.rays.push(RasterPiece {
-            entity: piece.entity,
-            piece: piece.piece,
-            row,
-            mesh: piece.mesh.clone(),
-            material: piece.material.clone(),
-            coverage,
-        });
     }
 
     /// Whether a surface is drawn with its repeats hidden (REQ-RND-085). While one of its
@@ -464,6 +448,7 @@ mod glow_bodies;
 mod left_out;
 #[cfg(test)]
 mod level_tests;
+mod level_water;
 #[cfg(test)]
 mod memory_tests;
 mod new_table;

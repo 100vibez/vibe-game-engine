@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use vibe_core::ecs::*;
 use vibe_renderer::{
-    Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, ProbeVolume,
+    BodyShade, Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, ProbeVolume,
     ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_scene::{
@@ -94,6 +94,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     let camera = scene.spawn_camera().build();
     let cube = scene.spawn_cube().build();
     let lights = hero(&[
+        ("BodyShade", json!({})),
         ("DirectionalLight", json!({})),
         ("PixelArtView", json!({})),
         ("PointLight", json!({})),
@@ -118,6 +119,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     assert!(world.get::<Camera>(entity(camera)).is_some());
     assert!(world.get::<Mesh>(entity(cube)).is_some());
     assert!(world.get::<Material>(entity(cube)).is_some());
+    assert!(world.get::<BodyShade>(entity(lamp)).is_some());
     assert!(world.get::<DirectionalLight>(entity(lamp)).is_some());
     let art = world.get::<PixelArtView>(entity(lamp));
     assert_eq!(art, Some(&PixelArtView::new(100.0)));
@@ -143,6 +145,7 @@ fn assert_built_in_names() {
         names,
         [
             "AlwaysLoaded",
+            "BodyShade",
             "Camera",
             "CameraExposure",
             "DirectionalLight",
@@ -159,7 +162,8 @@ fn assert_built_in_names() {
             "Sprite",
             "SurfaceLooks",
             "TextInWorld",
-            "TextOnScreen"
+            "TextOnScreen",
+            "WaterDepth"
         ]
     );
 }
@@ -316,6 +320,29 @@ fn req_scene_006_a_field_left_out_takes_the_default_of_the_type() {
             "Armor",
             &SpawnProblem::UnknownField("colour".to_string())
         )]
+    );
+}
+
+#[test]
+fn req_rnd_163_a_scene_gives_the_depth_of_water() {
+    let registry = ComponentRegistry::with_builtins();
+    let depth = json!({"loss": [0.9, 0.4, 0.5], "deepest": 4.5, "highest": 0.4, "map": "pond.png", "size": [8, 5]});
+    let scene = hero(&[("WaterDepth", depth)]);
+    let mut world = World::new();
+    let (ids, warnings) = spawn_with(&mut world, &scene, &registry);
+    assert!(warnings.is_empty());
+    let entity = ids.get_entity(scene.entities[0].id).expect("water entity");
+    let expected = vibe_renderer::WaterDepth {
+        loss: [0.9, 0.4, 0.5],
+        deepest: 4.5,
+        highest: 0.4,
+        map: Some("pond.png".into()),
+        size: [8.0, 5.0],
+        ..Default::default()
+    };
+    assert_eq!(
+        world.get::<vibe_renderer::WaterDepth>(entity),
+        Some(&expected)
     );
 }
 

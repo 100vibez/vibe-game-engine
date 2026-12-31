@@ -140,6 +140,17 @@ pub struct LightingUniform {
     pub bodies: [BodyUniform; MAX_BODIES],
 }
 
+impl LightingUniform {
+    /// The bytes that the shaders read: all but the boxes after the first `num_bodies`, so that a
+    /// scene without a body sends nothing for them. A buffer for them has the size of the whole.
+    #[must_use]
+    pub fn in_use(&self) -> &[u8] {
+        let unused = MAX_BODIES.saturating_sub(self.num_bodies as usize);
+        let bytes = bytemuck::bytes_of(self);
+        &bytes[..bytes.len() - unused * size_of::<BodyUniform>()]
+    }
+}
+
 /// All lights of a scene.
 #[derive(Clone, Debug)]
 pub struct Lighting {
@@ -264,6 +275,26 @@ mod tests {
             lighting.add_lamp(LampUniform::from_point(&lamp, Vec3::ZERO));
         }
         assert_eq!(lighting.uniform.num_lamps, 1000);
+    }
+
+    // REQ-RND-171, criterion 4: a scene without a body sends what it sent before.
+    #[test]
+    fn req_rnd_171_only_the_boxes_in_use_are_sent() {
+        let mut lighting = Lighting::new();
+        let whole = size_of::<LightingUniform>();
+        let of_box = size_of::<BodyUniform>();
+        let without = whole - MAX_BODIES * of_box;
+        assert_eq!(lighting.uniform.in_use().len(), without);
+        let body = BodyUniform {
+            size: [1.0, 2.0, 3.0, 4.0],
+            ..BodyUniform::zeroed()
+        };
+        lighting.set_bodies(&[body; 2]);
+        let sent = lighting.uniform.in_use();
+        assert_eq!(sent.len(), without + 2 * of_box);
+        assert_eq!(sent[sent.len() - of_box..], *bytemuck::bytes_of(&body));
+        lighting.set_bodies(&[body; MAX_BODIES + 1]);
+        assert_eq!(lighting.uniform.in_use().len(), whole);
     }
 
     #[test]
