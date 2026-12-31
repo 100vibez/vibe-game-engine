@@ -158,10 +158,23 @@ in each step what the car does, and `sound/` makes the samples: the pulses of th
 cylinders from the same turns as the dial, the iron grate under each axle at 118 m, the
 return of the engine from the slate at the left, the tyres on the wet road, the wind, and a
 slap of water when a wheel goes into one of the pools at the right edge, from 24 m to 55 m.
+Tyres that have used up their grip and go aside are heard scrubbing on the wet asphalt.
+
+The grate, the slate and the pools belong to the first road. On the route of a pack they are
+not heard. A pack says in an optional `sound.json` where water falls beside its route:
+
+```json
+{"version": 1, "falls": [{"at": [-171.7, 63.1, 363.9], "level": 1.0}]}
+```
+
+`at` is the middle of the fall in metres in the world, and `level` is 1 for a weir of 2 m, at
+most 2. It is as loud as it gets up to 20 m from it and is not heard beyond 300 m.
 
 `cargo run --release -p copper-cut --bin listen -- <file.wav>` writes the sound of the proof
 run to a file, heard from behind the car. After the file, `seat` is from the driver's seat,
-and `gutter` takes the right wheels through the pools, which the proof run leaves out.
+and `gutter` takes the right wheels through the pools, which the proof run leaves out. With
+`COPPER_ROUTE=<pack>` it is the whole drive of that route, step for step the one of its film,
+so the file lies under the film from its first picture on.
 
 ## Measured drives
 
