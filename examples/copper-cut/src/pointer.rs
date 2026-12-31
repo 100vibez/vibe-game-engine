@@ -32,7 +32,8 @@ pub fn set_up(app: &mut App) {
 fn hide(flow: Res<Flow>, keyboard: Res<Keyboard>, mouse: Res<Mouse>, mut grab: ResMut<CursorGrab>) {
     let drives = DRIVES.iter().any(|key| keyboard.just_pressed(*key));
     let clicks = mouse.just_pressed(MouseButton::Left) || mouse.just_pressed(MouseButton::Right);
-    if flow.stage != Stage::Title && !grab.is_grabbed() && (drives || clicks) {
+    let is_driven = flow.stage != Stage::Title && !flow.is_paused;
+    if is_driven && !grab.is_grabbed() && (drives || clicks) {
         grab.grab();
     }
 }
@@ -73,7 +74,7 @@ mod tests {
         assert!(!frame(&mut app, Stage::Title, Some(KeyCode::W)));
         assert!(!frame(&mut app, Stage::Driving, None));
         assert!(frame(&mut app, Stage::Driving, Some(KeyCode::W)));
-        assert!(frame(&mut app, Stage::Parked, None));
+        assert!(frame(&mut app, Stage::Finished, None));
         let grab = app.world().resource::<CursorGrab>();
         assert_eq!(grab.release_key(), Some(KeyCode::Escape));
         // Freed, it stays free until somebody drives on.

@@ -47,9 +47,8 @@ impl Plugin for CopperCutPlugin {
         app.add_system(place_car);
         app.add_system(read_keys);
         if !film::is_asked() && !pace::is_asked() {
-            flow::set_up(app);
+            flow::set_up(app, route);
             pointer::set_up(app);
-            app.world_mut().resource_mut::<flow::Flow>().end = route;
         }
         app.add_system_in(Phase::FixedStep, drive.before(PhysicsSystems::Dim3));
         app.add_system_in(Phase::FixedStep, read_car.after(PhysicsSystems::Dim3));

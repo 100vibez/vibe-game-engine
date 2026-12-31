@@ -138,6 +138,12 @@ impl Proof {
     }
 }
 
+/// Whether the measured drive is asked for.
+#[must_use]
+pub fn is_asked() -> bool {
+    std::env::var_os("COPPER_PROOF").is_some()
+}
+
 /// Adds the measured drive when it is asked for.
 pub struct ProofPlugin;
 
@@ -302,7 +308,8 @@ mod tests {
             loads: [3000.0; 4],
             ..Default::default()
         });
-        app.insert_resource(Flow::default());
+        // No countdown, as `flow::set_up` has it for this drive.
+        app.insert_resource(Flow::on(None, Duration::ZERO));
         app.insert_resource(Place::default());
         app.insert_resource(screen::Block {
             speed: true,
