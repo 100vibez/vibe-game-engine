@@ -110,8 +110,7 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
 fn sample_reflection(hit_uv: vec2<f32>, origin: vec2<f32>, roughness: f32) -> vec3<f32> {
     let travelled = distance(hit_uv * params.screen_size, origin * params.screen_size);
     let last = f32(textureNumLevels(scene_color) - 1u);
-    let width = width_at(hit_uv, travelled * cone_spread(roughness));
-    let level = clamp(size_as_wide_as(width), 0.0, last);
+    let level = clamp(size_as_wide_as(travelled * cone_spread(roughness)), 0.0, last);
     return textureSampleLevel(scene_color, scene_sampler, hit_uv, level).rgb;
 }
 
@@ -209,9 +208,7 @@ fn mix_hits(rays: Rays, pixel: vec2<i32>, normal: vec3<f32>, roughness: f32) -> 
         let alike = pow(saturate(dot(normal, other_normal)), 32.0)
             * saturate(1.0 - 10.0 * abs(roughness - other_roughness));
         // Never nothing, for a pixel that no ray around it is like.
-        // A ray without an answer counts as if it had not been sent.
-        let answered = textureLoad(ssr_mask, ray, 0).a;
-        let weight = near.x * near.y * alike * answered + 1e-5;
+        let weight = near.x * near.y * alike + 1e-5;
         weights += weight;
         let confidence = confidences[i] * weight;
         if confidence > 0.0 {
@@ -245,7 +242,7 @@ fn depth_of_plane(surface: Surface) -> vec3<f32> {
 }
 
 /// How far from the camera a depth of the picture is, as `ssr_gather.wgsl` wrote it.
-fn distance_of(depth: f32) -> f32 {
+fn distance_at(depth: f32) -> f32 {
     let inverse = params.inv_projection;
     return abs((inverse[2].z * depth + inverse[3].z) / (inverse[2].w * depth + inverse[3].w));
 }
@@ -276,8 +273,8 @@ fn in_surface(
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let middle = dot(plane.xy, ndc) + plane.z;
     let to_a_corner = dot(abs(plane.xy), wide * params.inv_screen_size);
-    let one = distance_of(saturate(middle - to_a_corner));
-    let other = distance_of(saturate(middle + to_a_corner));
+    let one = distance_at(saturate(middle - to_a_corner));
+    let other = distance_at(saturate(middle + to_a_corner));
     var beyond = max(min(one, other) - between.y * ROUNDED, 0.0);
     if between.x > 0.0 {
         beyond = max(beyond, between.x - max(one, other) * ROUNDED);
