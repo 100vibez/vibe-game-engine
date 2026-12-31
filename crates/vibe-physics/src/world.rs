@@ -73,6 +73,9 @@ impl PhysicsWorld {
             physics_pipeline: PhysicsPipeline::new(),
             island_manager: IslandManager::new(),
             broad_phase: DefaultBroadPhase::new(),
+            #[cfg(dim3)]
+            narrow_phase: NarrowPhase::with_query_dispatcher(crate::seams::Contacts::default()),
+            #[cfg(dim2)]
             narrow_phase: NarrowPhase::new(),
             ccd_solver: CCDSolver::new(),
             integration_parameters: IntegrationParameters::default(),

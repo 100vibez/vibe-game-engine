@@ -8,10 +8,10 @@ use crate::pipeline_config::RenderConfig;
 use crate::sky_openness::Detail;
 use crate::slots::{
     AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows, LightThrough,
-    LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface, WaterBed, WaterReflection,
+    LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface, WaterBed,
 };
 use crate::ssr::{Mirror, SsrSettings};
-use crate::water::WaterParts;
+use crate::water::{MirroredDetail, WaterParts};
 use crate::QualityTier;
 
 impl FrameFeatures {
@@ -80,7 +80,7 @@ impl FrameFeatures {
         };
         Some(WaterParts {
             shader,
-            mirrors_view: config.water_reflection == WaterReflection::MirroredView,
+            mirrored: MirroredDetail::of(config.water_reflection),
             has_depth,
             copies_bed: has_depth && config.water_bed == WaterBed::FromPicture,
             hides_rays: config.ssr_settings().is_some(),

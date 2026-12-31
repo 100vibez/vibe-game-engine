@@ -2,16 +2,22 @@
 
 mod depth;
 mod lookup;
+mod mirror;
 mod pass;
 mod pipeline;
+mod seen;
 mod visible;
 
 use serde::{Deserialize, Serialize};
 use vibe_core::ecs::Entity;
+use wgpu::TextureFormat;
 
 use crate::pbr::SurfaceShader;
+use crate::HDR_FORMAT;
 
 pub use depth::{DepthOfWater, WaterDepth};
+pub(crate) use mirror::MirroredDetail;
+pub use mirror::MirroredPart;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
 
@@ -50,8 +56,8 @@ pub struct WaterBody {
 pub(crate) struct WaterParts {
     /// How its own colour is lit.
     pub shader: SurfaceShader,
-    /// Whether it mirrors a view of the scene of its own, or the sky and the probes.
-    pub mirrors_view: bool,
+    /// What is in the view of the scene that it mirrors, or `None` for the sky and the probes.
+    pub mirrored: Option<MirroredDetail>,
     /// Whether the bed is seen through it.
     pub has_depth: bool,
     /// Whether it reads the bed from a copy of the picture, and is not blended over it.
@@ -59,4 +65,12 @@ pub(crate) struct WaterParts {
     /// Whether it marks its pixels, so that they and what lies under them send no rays for the
     /// reflections on the screen.
     pub hides_rays: bool,
+}
+
+impl WaterParts {
+    /// The formats of the pictures that the water is drawn into.
+    fn pictures(self) -> Vec<TextureFormat> {
+        let marks = self.hides_rays.then_some(lookup::MARKS_FORMAT);
+        std::iter::once(HDR_FORMAT).chain(marks).collect()
+    }
 }
