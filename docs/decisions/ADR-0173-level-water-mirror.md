@@ -26,7 +26,7 @@ The capture applies scene fog from the water-plane crossing to the reflected obj
 
 The capture used to draw everything in the frustum of the whole picture, also for a pond far off, and for one behind a hill.
 
-- **The frustum is cut to the rectangle around the water in the picture.** What lies in the plane of the water is at the same place in the mirrored view and in the view of the camera, so the corners of the water's bounds give the rectangle. It is wider on each side by as far as the steepest ripple and the blur of the material's roughness can move a lookup, and by a pixel and a half of the mirrored picture for its filter and the shift of temporal smoothing. An orthographic view is not cut: a ripple turns a parallel ray by an angle, so the lookup moves by more the farther the mirrored thing is, and nothing bounds that. The picture of the mirror keeps its size and its projection, and no pixel of it changes that the water reads. The list of what the camera sees holds the cut view (`CameraLists::mirrored`), for every pass that draws into the mirror.
+- **The frustum is cut to the rectangle around the water in the picture.** What lies in the plane of the water is at the same place in the mirrored view and in the view of the camera, so the corners of the water's bounds give the rectangle. It is wider on each side by as far as the steepest ripple and the blur of the material's roughness can move a lookup, and by a pixel and a half of the mirrored picture for its filter and the shift of temporal smoothing. An orthographic view is not cut: a ripple turns a parallel ray by an angle, so the lookup moves by more the farther the mirrored thing is, and nothing bounds that. A very wide lens is not cut either. The ray in the corner of the picture, with its guard band, and twice the tilt of the steepest ripple come near a right angle together there, and from 1.5 radians on the whole mirrored view is kept. At 16:9 that begins at a vertical angle of 150° with ripples of 2, at 156° with 1 and at 163° with none. The price is that the mirror draws more than it has to at such a lens: at 164° a block is drawn that still water cannot show even with its filter, and at 162° it is left out. The picture of the mirror keeps its size and its projection, and no pixel of it changes that the water reads. The list of what the camera sees holds the cut view (`CameraLists::mirrored`), for every pass that draws into the mirror.
 - **Hidden water has no mirrored view.** In the pass that draws the water, a box over it is drawn against the depth of the solid surfaces, without writing anything, and the pass asks the graphics card whether a pixel of it was seen (an occlusion query). The box is 3 m larger than the water to each side and upwards. The answer is read four frames later, as that of the probes is. A window holds back fewer frames than that, so there the processor does not wait for it. Without an answer the water counts as seen. An answer counts only while the camera is within 3 m and 15 degrees of where it was asked. If it goes farther than that in one frame, all answers are dropped, also when the next frame comes back. An answer that is later than four frames, as it can be in a browser, counts as none.
 - **It is the box that has to be hidden, and not the water alone.** A wall that just covers the sheet leaves the box in the view, and the mirrored view is drawn for water that nobody sees. That is the price of having it ready when the camera moves on.
 
@@ -41,6 +41,28 @@ Measured on 30 December 2026 on an Apple M5 at 1920 × 1080, release build: a po
 | Near, a large part of the picture | 3.11 | 3.12 | |
 
 A first version asked the question in a pass of its own. That made water in full view 0.06 ms dearer.
+
+### How fine it is (issue #1711)
+
+The mirrored picture has half the height of the frame, and ripples and roughness break it up. It took the levels of detail of the camera and every thing down to parts of a pixel.
+
+- **Coarser models.** Each thing is one level coarser than the camera shows it (`Viewer::Coarser`), or two with `CoarseMirroredView`. It follows the choice of the camera and does not measure sizes itself. So it needs no state against flicker, and a thing changes in the mirror when it changes in the camera.
+- **No small things.** What fills fewer than 2 pixels of the mirrored picture from side to side is not drawn, or 4 with `CoarseMirroredView`. The size is that of the ball around each part of a model, where it stands in the picture: at the side it is wider than in the middle. What sends out light is drawn at any size: a lamp far off is a bright point in the water at night.
+
+What a viewer can miss: a thing leaves the mirror from one frame to the next, without a change-over. Many small things side by side, such as reeds or a wood far off, leave it too, though together they were a surface. With 540 rows and a camera that sees 60 degrees, a tree of 10 m is left out from about 2,200 m on, and from 1,100 m with the coarse view. A thing whose coarser level has another outline or colour shows that in the mirror.
+
+Measured on 30 December 2026 on an Apple M5: 2,000 trees of three levels (spheres of 4,096, 1,024 and 256 triangles) at 94 to 270 m and 2,000 stones of 24 cm behind a wide pond, the shadows of the sun at `High`, 1920 × 1080, release build. Milliseconds, medians of six rounds in turns, 300 frames each without pauses:
+
+| What the water mirrors | Whole frame | The mirror alone | Triangles in the mirror |
+|---|---|---|---|
+| The sky and the probes | 2.86 | | |
+| `MirroredView` before | 4.19 | 1.33 | 3.19 million |
+| `MirroredView` now | **3.49** | **0.63** | 0.77 million |
+| `CoarseMirroredView` | 3.35 | 0.50 | 0.51 million |
+
+Models without levels of detail gain nothing from the first rule.
+
+`CoarseMirroredView` is for the level `High`. No level has it yet: `WaterReflection::of` gives `High` the sky and the probes until the view with the ground in it costs about 1 ms there.
 
 ## Cost and alternatives
 

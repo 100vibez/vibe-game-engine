@@ -165,16 +165,16 @@ fn req_rnd_155_the_map_of_a_lamp_that_is_kept_follows_the_choice() {
     assert!(picture(&mut renderer) == without);
 }
 
-// REQ-RND-155, criterion 5
+// REQ-RND-155, criterion 5. The mirror is a level coarser than the camera (REQ-RND-093).
 #[test]
 fn req_rnd_155_water_mirrors_the_new_level_while_the_old_one_goes() {
-    let two = [level(16, [4.0, 0.0, 0.0]), level(16, [0.0, 4.0, 0.0])];
+    let three = [Vec3::X, Vec3::Y, Vec3::Z].map(|light| level(16, (light * 4.0).to_array()));
     let place = Vec3::new(0.0, 3.0, -10.0);
     let eye = Vec3::Y * 1.5;
     let size = FOCAL / place.distance(eye);
     let config = |nearer| config(slowly(nearer));
-    let two = model(&two, &[size * 0.95]);
-    let Some(mut renderer) = scene(two, &[place], &config(1.0)) else {
+    let three = model(&three, &[size * 0.95, size * 0.1]);
+    let Some(mut renderer) = scene(three, &[place], &config(1.0)) else {
         return;
     };
     let water = Material {
@@ -190,25 +190,30 @@ fn req_rnd_155_water_mirrors_the_new_level_while_the_old_one_goes() {
     ));
     renderer.move_camera(eye, Quat::IDENTITY);
     renderer.set_frame_seconds(0.1);
-    // Red and green pixels above the horizon, and below it in the water.
+    // Red, green and blue pixels above the horizon, and below it in the water.
     let halves = |renderer: &mut HeadlessRenderer| {
         let picture = picture(renderer);
-        let mut counts = [[0; 2]; 2];
+        let mut counts = [[0; 3]; 2];
         for (_, y, pixel) in picture.enumerate_pixels() {
             let count = &mut counts[usize::from(y > SIZE / 2)];
-            count[0] += usize::from(pixel[0] > 25 && pixel[0] / 2 > pixel[1]);
-            count[1] += usize::from(pixel[1] > 25 && pixel[1] / 2 > pixel[0]);
+            for (colour, count) in count.iter_mut().enumerate() {
+                let light = pixel[colour];
+                let others = (0..3).filter(|other| *other != colour);
+                let is_it = light > 25 && others.map(|o| pixel[o]).all(|o| light / 2 > o);
+                *count += usize::from(is_it);
+            }
         }
         counts
     };
     renderer.run(2).expect("frames");
     let [above, below] = halves(&mut renderer);
-    assert!(above[0] > 30 && below[0] > 30, "{above:?} {below:?}");
-    assert_eq!([above[1], below[1]], [0, 0]);
+    assert!(above[0] > 30 && below[1] > 30, "{above:?} {below:?}");
+    assert_eq!([above[1], above[2], below[0], below[2]], [0; 4]);
     renderer.set_config(config(1.1));
     frame(&mut renderer);
     frame(&mut renderer);
     let [above, below] = halves(&mut renderer);
     assert!(above[0] > 10 && above[1] > 10, "both are seen: {above:?}");
-    assert!(below[0] == 0 && below[1] > 30, "one is mirrored: {below:?}");
+    assert!(below[2] > 30, "one is mirrored: {below:?}");
+    assert_eq!([below[0], below[1]], [0, 0], "one is mirrored: {below:?}");
 }
