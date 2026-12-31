@@ -15,10 +15,6 @@ const AROUND_A_HIT: array<vec2<f32>, 8> = array<vec2<f32>, 8>(
     vec2<f32>(-0.6, -0.6),
 );
 
-/// Something less than this part of the way to a hit is a body before it, and no part of
-/// what the ray met.
-const MUCH_NEARER: f32 = 0.5;
-
 /// How wide the light at a hit is read, in pixels: `width`, or one pixel where a body much
 /// nearer to the camera would be read with it. The rays around still spread the light.
 fn width_at(hit_uv: vec2<f32>, width: f32) -> f32 {
