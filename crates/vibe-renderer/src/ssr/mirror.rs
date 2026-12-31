@@ -47,6 +47,8 @@ impl Mirror {
     pub(super) fn trace_source(self) -> String {
         [
             shader_file!("ssr_raymarch.wgsl"),
+            shader_file!("ssr_block.wgsl"),
+            shader_file!("octahedral.wgsl"),
             self.on_screen(),
             self.normal_and_roughness(),
         ]
@@ -59,6 +61,7 @@ impl Mirror {
         [
             shader_file!("ssr_cone.wgsl"),
             shader_file!("ssr_gather.wgsl"),
+            shader_file!("ssr_block.wgsl"),
             self.on_screen(),
             self.normal_and_roughness(),
         ]
@@ -75,6 +78,8 @@ impl Mirror {
         [
             shader_file!("ssr_cone.wgsl"),
             shader_file!("ssr_resolve.wgsl"),
+            shader_file!("ssr_block.wgsl"),
+            shader_file!("octahedral.wgsl"),
             shader_file!("environment_brdf.wgsl"),
             self.on_screen(),
             self.normal_and_roughness(),

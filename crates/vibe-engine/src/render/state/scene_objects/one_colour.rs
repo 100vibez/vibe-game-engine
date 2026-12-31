@@ -28,6 +28,7 @@ pub(super) fn in_one_colour(values: &mut ModelUniformPbr, flags: u32) -> u32 {
         | TextureFlags::HAS_CLEAR_COAT
         | TextureFlags::IS_THIN
         | TextureFlags::THROUGH_HAS_COLOUR
-        | TextureFlags::THROUGH_HAS_SHARE;
+        | TextureFlags::THROUGH_HAS_SHARE
+        | TextureFlags::SKIP_SCREEN_REFLECTIONS;
     flags & !others
 }

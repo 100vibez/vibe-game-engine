@@ -33,7 +33,8 @@ pub(super) struct Surface {
 }
 
 impl Surface {
-    pub fn sky(device: &Device) -> Self {
+    /// With the disc of the sun, or without it for water that finds its glare by itself.
+    pub fn sky(device: &Device, shows_sun: bool) -> Self {
         let source = [
             shader_file!("sky_table.wgsl"),
             shader_file!("fog.wgsl"),
@@ -44,11 +45,14 @@ impl Surface {
         ]
         .concat();
         let module = crate::shader::create_shader_module(device, &source, "Level water sky");
-        Self::new(device, &module)
+        Self::new(device, &module, shows_sun)
     }
 
-    fn new(device: &Device, module: &ShaderModule) -> Self {
-        let guard = [("guard_band", f64::from(super::mirror::GUARD))];
+    fn new(device: &Device, module: &ShaderModule, shows_sun: bool) -> Self {
+        let guard = [
+            ("guard_band", f64::from(super::mirror::GUARD)),
+            ("shows_sun", f64::from(u8::from(shows_sun))),
+        ];
         let pipe = device.make_render_pipeline(&RenderPipelineDescriptor {
             label: Some("Level water sky"),
             layout: None,

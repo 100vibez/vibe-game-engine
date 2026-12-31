@@ -186,6 +186,7 @@ pub(super) fn parse_material(
             .as_ref()
             .map_or(1.0, gltf::material::NormalTexture::scale),
         double_sided: material.double_sided(),
+        skip_screen_reflections: is_left_out(material),
         occlusion_strength: occlusion
             .as_ref()
             .map_or(1.0, gltf::material::OcclusionTexture::strength),
@@ -201,6 +202,28 @@ pub(super) fn parse_material(
     let read = super::light_through::read(read, material, file);
     warn_about_left_out(&read);
     read
+}
+
+/// Whether the `extras` of a material leave it out of the reflections of the screen
+/// (REQ-RND-175): `"screen_reflections"` is `false` there. Modelling programs write the
+/// properties that an author gives a material there. What is no yes or no is reported.
+fn is_left_out(material: &gltf::Material) -> bool {
+    let extras = material.extras().as_ref();
+    let extras: Option<serde_json::Value> =
+        extras.and_then(|extras| serde_json::from_str(extras.get()).ok());
+    let Some(says) = extras
+        .as_ref()
+        .and_then(|extras| extras.get("screen_reflections"))
+    else {
+        return false;
+    };
+    if says.as_bool().is_none() {
+        let name = material.name().unwrap_or("unnamed");
+        log::warn!(
+            "The material '{name}' has screen_reflections {says}, which is not true or false"
+        );
+    }
+    says.as_bool() == Some(false)
 }
 
 fn alpha_mode(material: &gltf::Material) -> AlphaMode {

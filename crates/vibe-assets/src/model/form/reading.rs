@@ -141,7 +141,7 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
     let transmission = input.f32()?;
     let (clearcoat, clearcoat_roughness) = (input.f32()?, input.f32()?);
     let (normal_scale, occlusion_strength) = (input.f32()?, input.f32()?);
-    let double_sided = input.flag()?;
+    let (double_sided, skip_screen_reflections) = (input.flag()?, input.flag()?);
     let alpha_mode = match input.u8()? {
         0 => AlphaMode::Opaque,
         1 => AlphaMode::Mask {
@@ -170,6 +170,7 @@ fn material(input: &mut Reader) -> Result<ModelMaterial, ModelError> {
         normal_scale,
         occlusion_strength,
         double_sided,
+        skip_screen_reflections,
         alpha_mode,
         base_color_texture_index: base,
         metallic_roughness_texture_index: metal,

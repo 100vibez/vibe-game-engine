@@ -37,7 +37,7 @@ pub struct CameraUniformPbr {
     /// From the picture back to the world.
     pub inverse_view_proj: [[f32; 4]; 4],
     /// The factor of the exposure of the camera (x), which the glow of materials is stored
-    /// with (ADR-0040). The rows that [`rows_left_out`](crate::rows_left_out) gives, as bits (z).
+    /// with (ADR-0040). The rows that [`rows_left_out`](crate::rows_left_out) gives, as bits (z). Not 0 in a frame that leaves materials out of its reflections (w).
     pub exposure: [f32; 4],
 }
 
@@ -220,7 +220,7 @@ impl ModelUniformPbr {
             textures
                 .iter()
                 .filter(|(texture, _)| texture.is_some())
-                .fold(TextureFlags::NONE, |flags, (_, flag)| flags | flag),
+                .fold(material.own_flags(), |flags, (_, flag)| flags | flag),
         );
         uniform.set_normal_scale(material.normal_scale);
         uniform.set_ao_strength(material.ao_strength);
