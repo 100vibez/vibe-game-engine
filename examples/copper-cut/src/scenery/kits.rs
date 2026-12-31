@@ -24,14 +24,20 @@ pub struct Kits {
     pub(super) route: Option<PathBuf>,
 }
 
+/// Where the unpacked kits are: the folder that the environment names, or the one beside the
+/// program.
+#[must_use]
+pub fn place() -> PathBuf {
+    std::env::var_os(FOLDER).map_or_else(|| PathBuf::from(OWN), PathBuf::from)
+}
+
 impl Kits {
     /// The folder that the environment names or the one beside the program, with the tier
     /// that `COPPER_TIER` names (`high`, `mid` or `low`) or `mid`. `None` when there is no
     /// such folder.
     #[must_use]
     pub fn find() -> Option<Self> {
-        let named = std::env::var_os(FOLDER).map(PathBuf::from);
-        let folder = named.unwrap_or_else(|| PathBuf::from(OWN));
+        let folder = place();
         let tier = std::env::var("COPPER_TIER").unwrap_or_else(|_| "mid".to_owned());
         let route = crate::route::folder();
         folder.is_dir().then_some(Self {

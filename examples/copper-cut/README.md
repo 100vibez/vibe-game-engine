@@ -1,6 +1,6 @@
 # The Copper Cut
 
-A copper two-seater on the first 420 m of a mountain road, to be driven.
+A copper two-seater on the 1.3 km of Fern Weir, to be driven against the clock.
 
 ## Start it
 
@@ -23,10 +23,17 @@ python3 examples/copper-cut/unpack-kits.py <folder>/models/copper
 ```
 
 This checks the archives and puts everything into `examples/copper-cut/kits`, which git
-ignores. It ends with `the kits are in …`. Run it again when the models change. Without the
-models the game still runs, but the road is plain and the car is a box on four wheels.
+ignores. It ends with `the kits are in …`. Run it again when the models change.
 
-**2. Start the game.**
+**2. Put the road in its place, once.** The road, its trees and its ground are a folder of
+their own, the pack of Fern Weir. Copy it or link it to `examples/copper-cut/fern-weir`, which
+git ignores too, so that `examples/copper-cut/fern-weir/collision/route.json` is there:
+
+```bash
+ln -s <folder of the pack> examples/copper-cut/fern-weir
+```
+
+**3. Start the game.**
 
 ```bash
 cargo run --release -p copper-cut
@@ -34,18 +41,25 @@ cargo run --release -p copper-cut
 
 The first time, this builds the engine, which takes some minutes.
 
-**3. Press Enter** when the title is there and the road has appeared, then hold `W`. Brake
-with `S` when the road is straight after the bends: the drive ends at 420 m, and Enter
-drives it again in the other view. To only watch, press `P` after Enter.
+When the car or the road is not in its place, the program says in one line what is missing and
+where it belongs, and ends.
+
+**4. Press Enter** when the title stands over the road. It counts down from three, then hold
+`W`. The clock stops at the finish line, 90 m before the barrier at the end: brake there. Enter
+drives again. To only watch, press `P` after the countdown.
 
 ## Another route
 
 A route is a folder of its own, a pack, with its models, its ground and its light. It is not in
-the repository. `COPPER_ROUTE` names it, and the car still comes from the unpacked kits:
+the repository. `COPPER_ROUTE` names another one than that of Fern Weir, and the car still
+comes from the unpacked kits:
 
 ```bash
 COPPER_ROUTE=<folder of the pack> cargo run --release -p copper-cut
 ```
+
+`COPPER_ROUTE=first` opens the first 420 m of the road before it. It needs no pack, and without
+the kits it is a plain road with a box on four wheels.
 
 | In the pack | What it is |
 |---|---|
@@ -58,7 +72,7 @@ the base colour of the whole model at that place, bark and leaves alike. Without
 changed. Places of one file that differ only in it are still drawn together.
 
 The places are in the world of the engine, so no axis is turned. Exposure, air and grade of a
-route are set in `look/route.rs`. Without `COPPER_ROUTE` the first 420 m are driven as before.
+route are set in `look/route.rs`.
 
 A route of 1.3 km with 25,805 models is read in 15 to 20 s on an Apple M5 and takes 4.3 GB of
 memory. At 1920 x 1080 and at up to 100 km/h a frame takes there, from the seat and from outside:
@@ -68,21 +82,23 @@ a release build, with two frames in flight as in a game.
 
 ## Driving
 
-The drive starts in the driver's seat, with the car at rest in the right lane, 2.5 m along
-the road. It stands until the throttle is pressed.
+The drive starts in the driver's seat, with the car at rest in the right lane. The car is held
+until the countdown is over. The clock runs from there to the finish line, whose distance is
+written for the last 300 m. The best time of the sitting stands under the time of each run; a
+run that the program drove a part of does not count.
 
 | Key | What it does |
 |---|---|
-| Enter | Starts the drive from the title, and drives again after the stop |
+| Enter | Starts the drive from the title, drives again after the finish, and goes on after a pause |
 | `W` or up | Throttle |
 | `S` or down | Brake. At a standstill it drives backwards |
-| `A` `D` or left, right | Steering |
+| `A` `D` or left, right | Steering. It comes in over a third of a second, as far as the tyres can follow |
 | `C` `V` | The next view, and the one before |
 | `1` to `6` | Each view: see [the views](#the-views) |
 | `Q` `E`, or the mouse with a button held | Looks around the car, in the views 1 and 2 |
 | `R` | Puts the car back on the road, 8 m before where it is |
-| Backspace | Takes the car back to the start |
-| Escape | Gives the pointer of the mouse back, which is hidden while driving |
+| Backspace | Takes the car back to the start, for a new run |
+| Escape | Pauses the drive and gives the pointer of the mouse back, which is hidden while driving. Escape or Enter goes on |
 | `P` | Lets a driver that follows the right lane drive the proof run of the design, or a route to its end |
 | `H` | Takes the speed and the gear off the screen, and puts them back |
 | `N` | A line of numbers: station, place across the road, turns of the engine |
@@ -172,7 +188,7 @@ and `gutter` takes the right wheels through the pools, which the proof run leave
 | `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route 0 120` | Draws the car at these stations of the route, from the seat and from outside. Without stations it draws every 120 m. `size 1250` draws it there from behind, from the side and from straight above, to compare it with the road. `views 120 650` draws the car at these stations from the six views and, as number 7, from the one that is coming; `views 120 view-2 view-6` only from the second and the sixth. `cost 125` writes no picture: it says what a frame costs from the seat while the car stands there, with the draws of the camera and of each shadow map, and the time of each pass |
 | `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> route-drive` | Drives the route by itself to its end, says how far the car was from its lane and whether a wheel lost the ground, and draws the drive from both views at `COPPER_LEVEL`. Its times are of frames that are each waited for, which is longer than in a game. `COPPER_TIMES=<file>` keeps the time of every frame with its station |
 | `COPPER_ROUTE=<pack> cargo run --release -p copper-cut --bin stills -- <folder> film view-2` | Drives the route by itself and makes a film of it from a view, 30 pictures a second, `view-2.mp4`. It needs `ffmpeg`. `times view-2` makes no film and writes what every frame costs, with its station, into `times-2.csv` |
-| `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives them twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
+| `COPPER_PROOF=<folder> cargo run --release -p copper-cut` | Drives the first 420 m twice in the window without a sound, presses the keys for the view and the restart, writes the three fixed eyes, says how long the frames took, and ends within two minutes |
 
 ## The look and the models
 
