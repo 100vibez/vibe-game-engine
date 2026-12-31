@@ -32,7 +32,7 @@ A wood is made of a few tree models that are placed hundreds of times. Without a
 
 | Criterion | How |
 |---|---|
-| 1, 2, 5 | `req_rnd_172_a_tint_multiplies_what_every_part_reflects_and_passes`, `req_rnd_172_a_tint_works_on_a_material_of_the_entity`, `req_rnd_172_a_tint_above_one_ends_at_white`, `req_rnd_172_a_blended_colour_ends_at_white_without_light` and `req_rnd_172_a_tint_leaves_the_glow_and_the_holes` in `crates/vibe-engine/tests/render_features/models/tint.rs` |
+| 1, 2, 5 | `req_rnd_172_a_tint_multiplies_what_every_part_reflects_and_passes`, `req_rnd_172_a_tint_works_on_a_material_of_the_entity`, `req_rnd_172_a_tint_above_one_ends_at_white`, `req_rnd_172_a_blended_colour_ends_at_white_without_light`, `req_rnd_172_black_stays_black_with_the_largest_tint` and `req_rnd_172_a_tint_leaves_the_glow_and_the_holes` in `crates/vibe-engine/tests/render_features/models/tint.rs` |
 | 3 | `req_rnd_172_bounced_light_meets_the_tinted_colour` in `crates/vibe-engine/src/render/state/scene_objects/tests.rs` |
 | 4 | `req_rnd_172_tinted_placements_are_drawn_together` in `tint.rs` |
 | 6 | `req_rnd_172_a_tint_comes_and_goes` in `tint.rs`; `req_rnd_172_a_mirror_shows_a_tint_that_goes_to_another_placement`, `req_rnd_172_a_mirror_shows_another_tint_of_passing_light`, `req_rnd_172_a_mirror_shows_another_tint_of_a_coarser_level` and `req_rnd_172_a_white_tint_draws_no_probe_again` in `tint_in_mirrors.rs` beside it; `req_rnd_172_the_rows_of_an_entity_can_come_in_any_order` in `crates/vibe-renderer/src/objects/tests.rs`; `scripts/same_pictures.sh` against `develop`, reported in the pull request |

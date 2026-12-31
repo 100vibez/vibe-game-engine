@@ -217,6 +217,29 @@ fn req_rnd_172_a_tint_above_one_ends_at_white() {
     }
 }
 
+// REQ-RND-172, criterion 1
+#[test]
+fn req_rnd_172_black_stays_black_with_the_largest_tint() {
+    let halves = split_texture("tint_black_half", [0, 0, 0, 255], [128, 128, 128, 255]);
+    let bright = Material {
+        base_color: Vec3::splat(2.0).extend(1.0),
+        roughness: 1.0,
+        ..Default::default()
+    };
+    for surface in [Surface::Deferred, Surface::Forward] {
+        let mut scene = view(from_in_front());
+        let cube = scene.doc.spawn("cube").mesh_cube();
+        let cube = cube.material(bright.clone().with_base_color_texture(halves.clone()));
+        let tint = Tint::new(Vec3::splat(f32::MAX));
+        let _ = cube.component("Tint", &tint).uniform_scale(4.0).build();
+        let mut renderer = require_gpu!(dark(&scene, surface));
+        // The two halves of the face, which fills the height of the picture.
+        let [black, grey] = squares(&renderer.render_hdr(2).expect("a picture"));
+        assert!(black.max_element() < 0.05, "{surface:?}: black is {black}");
+        assert!(grey.min_element() > 0.4, "{surface:?}: grey is {grey}");
+    }
+}
+
 // REQ-RND-172, criterion 1, in the view of the colours without light (REQ-RND-082, criterion 2)
 #[test]
 fn req_rnd_172_a_blended_colour_ends_at_white_without_light() {

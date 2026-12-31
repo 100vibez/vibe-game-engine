@@ -98,7 +98,8 @@ fn req_rnd_172_a_mirror_shows_another_tint_of_a_coarser_level() {
             "meshes":[mesh(0),mesh(1)],"materials":[square(0.0),square(0.5)]}),
     );
     let place = Vec3::new(0.0, 2.0, 7.0);
-    let no_green = Vec3::new(1.0, 0.05, 1.0);
+    // Both are tints, so that nothing but the green of the coarser level tells them apart.
+    let [green, no_green] = [0.95, 0.05].map(|green| Vec3::new(1.0, green, 1.0));
     let start = |tint| {
         let mut scene = with_ball(Vec3::new(0.0, -(0.75_f32.sqrt()), 0.5));
         put(&mut scene, &model, place, Some(tint));
@@ -112,7 +113,7 @@ fn req_rnd_172_a_mirror_shows_another_tint_of_a_coarser_level() {
     let picture = |renderer: &mut HeadlessRenderer| renderer.render_hdr(SETTLED).expect("frames");
     let mut fresh = require_gpu!(start(no_green));
     let fresh = picture(&mut fresh);
-    let mut renderer = require_gpu!(start(Vec3::ONE));
+    let mut renderer = require_gpu!(start(green));
     let before = picture(&mut renderer);
     let leaf = mesh_at(&mut renderer, place);
     renderer.world_mut().insert(leaf, Tint::new(no_green));

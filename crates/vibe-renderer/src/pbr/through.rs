@@ -7,6 +7,11 @@ use crate::material::TextureFlags;
 /// The flags that say what the picture of a thin surface holds.
 const PICTURE: u32 = TextureFlags::THROUGH_HAS_COLOUR | TextureFlags::THROUGH_HAS_SHARE;
 
+/// The largest product of a colour and a tint in a row. It is white with every texel that is not
+/// black, and black times it is black. Black times an infinite number would be no number. The
+/// ground pattern, which comes before the picture, can make it 5 % larger.
+const LARGEST_PRODUCT: f32 = 1e30;
+
 impl ModelUniformPbr {
     /// Makes the surface a thin one that passes light to its far side, as a leaf or a sheet
     /// of paper does: `share` of the light that arrives there, by colour, leaves on the near
@@ -41,7 +46,7 @@ impl ModelUniformPbr {
     pub fn tint(&mut self, factor: glam::Vec3) {
         let multiply = |numbers: &mut [f32]| {
             for (number, factor) in numbers.iter_mut().zip(factor.to_array()) {
-                *number *= factor;
+                *number = (*number * factor).min(LARGEST_PRODUCT);
             }
         };
         multiply(&mut self.base_color[..3]);
@@ -123,6 +128,14 @@ mod tests {
         assert_eq!(leaf.light_through(), Vec3::new(0.25, 0.5, 0.0));
         let flags = TextureFlags::IS_THIN | TextureFlags::ENDS_AT_WHITE;
         assert_eq!(leaf.texture_params[0] as u32, flags);
+
+        // Infinite times the black of a picture would be no number.
+        let mut vast = ModelUniformPbr::default();
+        vast.set_light_through(Vec3::ONE, 0);
+        vast.base_color = [2.0; 4];
+        vast.tint(Vec3::splat(f32::MAX));
+        let light = vast.base_color.iter().chain(&vast.emissive_color);
+        assert!(light.into_iter().all(|number| (number * 2.0).is_finite()));
 
         let mut plain = glowing();
         plain.tint(Vec3::ONE);
