@@ -16,6 +16,7 @@ use crate::pbr::SurfaceShader;
 use crate::HDR_FORMAT;
 
 pub use depth::{DepthOfWater, WaterDepth};
+pub(crate) use mirror::MirroredDetail;
 pub use mirror::MirroredPart;
 pub(crate) use pass::WaterPass;
 pub(crate) use visible::water_pieces;
@@ -55,8 +56,8 @@ pub struct WaterBody {
 pub(crate) struct WaterParts {
     /// How its own colour is lit.
     pub shader: SurfaceShader,
-    /// Whether it mirrors a view of the scene of its own, or the sky and the probes.
-    pub mirrors_view: bool,
+    /// What is in the view of the scene that it mirrors, or `None` for the sky and the probes.
+    pub mirrored: Option<MirroredDetail>,
     /// Whether the bed is seen through it.
     pub has_depth: bool,
     /// Whether it reads the bed from a copy of the picture, and is not blended over it.
