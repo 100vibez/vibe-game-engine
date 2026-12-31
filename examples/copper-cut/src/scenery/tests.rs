@@ -56,6 +56,39 @@ fn an_entry_of_the_manifest_gives_the_file_of_the_tier_at_its_place() {
 }
 
 #[test]
+fn a_colour_factor_is_put_on_the_entity_and_an_entry_without_one_is_as_before() {
+    let entry = json!({
+        "id": "tree-1", "kit": "trees", "archive": "weir.zip",
+        "files": {"low": "tree.glb", "mid": "tree.glb"},
+        "translation": [1, 2, 3], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1],
+    });
+    let with = |factor: Value| {
+        let mut entry = entry.clone();
+        entry["colourFactor"] = factor;
+        piece(&no_kits(), &entry)
+    };
+    let plain = piece(&no_kits(), &entry).expect("an entry without the key");
+    let tinted = with(json!([0.92, 1.0, 0.85])).expect("an entry with the key");
+    assert_eq!(plain.file, tinted.file);
+    assert_eq!(plain.place.position, tinted.place.position);
+
+    let mut world = World::new();
+    place(&mut world, vec![plain, tinted]);
+    let mut placed = world.query::<(&Transform, Option<&Tint>)>();
+    let mut colours: Vec<Option<Vec3>> = placed
+        .iter(&world)
+        .map(|(_, tint)| tint.map(|tint| tint.color))
+        .collect();
+    colours.sort_by_key(Option::is_some);
+    assert_eq!(colours, [None, Some(Vec3::new(0.92, 1.0, 0.85))]);
+
+    for wrong in [json!([1, 1]), json!([1, -0.1, 1]), json!("red")] {
+        let error = with(wrong).expect_err("not a colour factor");
+        assert!(error.contains("tree-1"), "{error}");
+    }
+}
+
+#[test]
 fn a_tree_behind_the_first_line_is_drawn_with_its_light_model() {
     let file = |right: f64| {
         let entry = json!({

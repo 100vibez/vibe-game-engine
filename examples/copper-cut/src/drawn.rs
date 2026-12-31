@@ -360,6 +360,7 @@ mod tests {
             kit: kit.to_owned(),
             file: String::new(),
             place: Transform::default(),
+            tint: None,
         };
         assert_eq!(
             KitRunoff::of(&[runoff("apron"), runoff("runoff")]),
@@ -374,6 +375,7 @@ mod tests {
             kit: kit.to_owned(),
             file: file.to_owned(),
             place: Transform::default(),
+            tint: None,
         };
         let pieces = [
             piece("pavement", "swept/mid/pavement-380-400.glb"),

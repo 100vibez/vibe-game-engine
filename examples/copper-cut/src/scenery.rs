@@ -24,7 +24,7 @@ use serde_json::Value;
 use vibe_engine::core::Parent;
 use vibe_engine::ecs::{Commands, Entity, Inactive, Query, Res, World};
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::BodyShade;
+use vibe_engine::renderer::{BodyShade, Tint};
 
 use crate::chase::Chase;
 use arms::Arm;
@@ -45,6 +45,8 @@ pub struct Piece {
     pub file: String,
     /// Where it stands.
     pub place: Transform,
+    /// What the base colour of all its parts is multiplied by, when the list says so.
+    pub tint: Option<Tint>,
 }
 
 /// The list of everything that stands along the road, with its places.
@@ -92,6 +94,14 @@ fn piece(kits: &Kits, part: &Value) -> Result<Piece, String> {
             number(3)?,
         ))
     })();
+    let tint = match &part["colourFactor"] {
+        Value::Null => None,
+        factor => {
+            let factor = vector(factor).filter(|factor| factor.min_element() >= 0.0);
+            let unread = || format!("the colourFactor of {id} is not three numbers from 0 on");
+            Some(Tint::new(factor.ok_or_else(unread)?))
+        }
+    };
     Ok(Piece {
         kit: part["kit"]
             .as_str()
@@ -103,6 +113,7 @@ fn piece(kits: &Kits, part: &Value) -> Result<Piece, String> {
             rotation: turn.ok_or_else(|| missing("rotation"))?.normalize(),
             scale: vector(&part["scale"]).ok_or_else(|| missing("scale"))?,
         },
+        tint,
     })
 }
 
@@ -192,12 +203,15 @@ pub fn place_lamp(world: &mut World, kits: &Kits) -> Result<(), String> {
 /// Puts the pieces into the world.
 pub fn place(world: &mut World, pieces: Vec<Piece>) {
     for piece in pieces {
-        world.spawn((
+        let entity = world.spawn((
             Name::new(piece.file.clone()),
             piece.place,
             Mesh::asset(piece.file),
             FromKit(piece.kit),
         ));
+        if let Some(tint) = piece.tint {
+            world.insert(entity, tint);
+        }
     }
 }
 
