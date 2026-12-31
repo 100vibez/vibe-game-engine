@@ -87,7 +87,7 @@ impl InputRecorder {
 
     /// Whether the next frame is the first one of a recording.
     pub(crate) fn is_starting(&self) -> bool {
-        matches!(self.state, State::Starting)
+        matches!(self.state, State::Starting) && self.is_recording()
     }
 
     /// Ends the recording and gives it: every frame since the start. Without a recording, a
@@ -150,7 +150,7 @@ impl ClockFrames {
 
 /// Whether the report still counts after a wait: the end of a press or a touch, and the place
 /// of the pointer. A press does not: the engine lets go of everything when the wait ends.
-fn outlasts_wait(report: &WindowReport) -> bool {
+pub(crate) fn outlasts_wait(report: &WindowReport) -> bool {
     match report {
         WindowReport::Key { pressed, .. } | WindowReport::MouseButton { pressed, .. } => !pressed,
         WindowReport::Touch { phase, .. } => {
@@ -159,9 +159,12 @@ fn outlasts_wait(report: &WindowReport) -> bool {
         WindowReport::Focused(focused) => !focused,
         WindowReport::PointerMoved { .. } => true,
         // Where its sticks and triggers stand is asked for again after the wait.
-        WindowReport::Gamepad { change, .. } => {
-            matches!(change, GamepadChange::Connected | GamepadChange::Removed)
-        }
+        WindowReport::Gamepad { change, .. } => matches!(
+            change,
+            GamepadChange::Connected
+                | GamepadChange::Removed
+                | GamepadChange::Button { pressed: false, .. }
+        ),
         _ => false,
     }
 }

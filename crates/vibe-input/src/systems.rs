@@ -1,9 +1,9 @@
 //! The systems that write the input state from what the window reported (REQ-CORE-013).
 
 use crate::player::play_input;
-use crate::recorder::record_input;
+use crate::recorder::{outlasts_wait, record_input, StepsWait};
 use crate::{Gamepads, InputActions, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
-use vibe_core::ecs::{EventReader, Res, ResMut, SystemOrder};
+use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut, SystemOrder};
 use vibe_core::{App, InputSource, Phase, Plugin, StartOfFrame, WindowInput, WindowReport};
 
 /// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`],
@@ -91,10 +91,13 @@ fn write_touches(mut touches: ResMut<Touches>, mut reports: EventReader<WindowRe
 fn write_gamepads(
     mut pads: ResMut<Gamepads>,
     source: Res<InputSource>,
+    wait: OptionalRes<StepsWait>,
     mut reports: EventReader<WindowReport>,
 ) {
-    pads.start_frame(*source);
-    for report in reports.read() {
+    let waits = wait.get().is_some();
+    pads.start_frame(*source, waits);
+    // What a recording leaves out of a wait does not reach the game either.
+    for report in reports.read().filter(|r| !waits || outlasts_wait(r)) {
         match *report {
             WindowReport::Gamepad { pad, change } => pads.process(pad, change),
             WindowReport::Focused(false) => pads.let_go(),

@@ -257,7 +257,7 @@ fn release_all(world: &mut World) {
         touches.release_all();
     }
     if let Some(mut pads) = world.get_resource_mut::<Gamepads>() {
-        pads.release_all();
+        pads.let_go();
     }
 }
 

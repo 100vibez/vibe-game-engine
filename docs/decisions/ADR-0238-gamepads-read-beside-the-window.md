@@ -31,7 +31,7 @@ The window library of the engine, `winit` 0.30, has no event for a gamepad on an
 
 Option 2 of each.
 
-- `gilrs` is used in one file, `crates/vibe-input/src/gamepad_source/device.rs`. No public type of the engine names it, so it can be changed without a change in a game.
+- `gilrs` is used in one file, `crates/vibe-input/src/gamepad_source/device.rs`, and in the tests of that file. No public type of the engine names it, so it can be changed without a change in a game.
 - `WindowReport` gets one variant, `Gamepad { pad, change }`. A recording keeps it as it keeps a key.
 - The input plugin puts a function into the world (`InputPoll`). The window loop calls it before each frame, and before the window gets or loses the focus, so that what was pressed in another program does not count in the game. A program without a window does not do so by itself, and then opens no device. One that calls it, as the example `gamepads` does, opens them.
 - The library's own dead zone is off. The game sets one (REQ-INPUT-022), and a recording has the values of the device, so that a later dead zone applies to an old recording too.

@@ -401,6 +401,8 @@ fn waiting(app: &mut App) -> usize {
 #[test]
 fn req_scene_045_the_first_picture_of_a_game_waits_too() {
     let mut app = game();
+    pad(&mut app, SOUTH);
+    app.update();
     let elapsed = app.world().resource::<Time>().elapsed();
     begin_first(app.world_mut());
     let time = app.world().resource::<Time>();
@@ -430,7 +432,6 @@ fn req_scene_045_the_first_picture_of_a_game_waits_too() {
         pressed: true,
     };
     app.world_mut().send_event(key);
-    pad(&mut app, SOUTH);
     app.update();
     assert!(app.world().contains_resource::<StepsWait>());
     say(&mut app, &[], None);

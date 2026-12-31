@@ -250,6 +250,8 @@ pub struct Gamepads {
     /// The reader has said what is connected and how its sticks and triggers stand. Not yet
     /// at the start: it hears nothing of a gamepad that was there before.
     told: bool,
+    /// The steps waited in the frame before (`StepsWait`).
+    waits: bool,
 }
 vibe_core::resource!(Gamepads);
 
@@ -365,13 +367,6 @@ impl Gamepads {
         }
     }
 
-    /// Releases everything and forgets which gamepad was in hand, as after a wait in which the
-    /// game did not run. Only what is done from now on counts, in the game and in a recording.
-    pub fn release_all(&mut self) {
-        self.let_go();
-        self.in_hand = None;
-    }
-
     /// Has the reader say again which gamepads there are and how their sticks and triggers
     /// stand, without letting go of anything.
     pub(crate) fn ask(&mut self) {
@@ -386,8 +381,12 @@ impl Gamepads {
     }
 
     /// Forgets what held for one frame only. When a recording starts or ends, forgets the
-    /// gamepads too: those of the recording are not those of the machine.
-    pub(crate) fn start_frame(&mut self, source: InputSource) {
+    /// gamepads too: those of the recording are not those of the machine. After a wait of the
+    /// steps, the reader says again how the sticks and triggers stand.
+    pub(crate) fn start_frame(&mut self, source: InputSource, waits: bool) {
+        if std::mem::replace(&mut self.waits, waits) && !waits {
+            self.ask();
+        }
         if source != self.source {
             self.source = source;
             self.forget();

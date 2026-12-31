@@ -217,7 +217,7 @@ fn req_input_021_what_was_done_before_the_first_picture_is_in_neither() {
     let held = axis(GamepadAxis::RightTrigger, 0.75);
     frame(&mut app, 1, &[GamepadChange::Connected, SOUTH, held]);
     app.world_mut().remove_resource::<StepsWait>();
-    app.world_mut().resource_mut::<Gamepads>().release_all();
+    app.world_mut().resource_mut::<Gamepads>().let_go();
     let mut live = Vec::new();
     for changes in [&[][..], &[held], &[SOUTH]] {
         frame(&mut app, 1, changes);
