@@ -62,7 +62,7 @@ pub fn frames(
         let before = frames.last().map(|frame| frame.body.position);
         let frame = seen(&mut game, route, &mut cameras, before);
         if frames.len() % TOLD == 0 {
-            table += &line(&game, frames.len());
+            table += &line(&game, frames.len(), &frame.texts);
         }
         frames.push(frame);
     }
@@ -110,16 +110,17 @@ fn seen(game: &mut Keyed, route: &Route, cameras: &mut [Chase], before: Option<V
 
 /// The names of the columns of the table.
 const HEAD: &str = "seconds,station,right_m,kmh,gear,keys,steering,throttle,brake,\
-                    wheels_in_the_air,stage,clock\n";
+                    wheels_in_the_air,stage,clock,on_the_screen\n";
 
-/// A line of the table.
-fn line(game: &Keyed, frame: usize) -> String {
+/// A line of the table: what the keys and the car do, and what a person reads meanwhile.
+fn line(game: &Keyed, frame: usize, texts: &[TextOnScreen]) -> String {
+    let texts: Vec<&str> = texts.iter().map(|text| text.text.as_str()).collect();
     let (driven, flow, controls) = (game.driven(), game.flow(), game.keys().controls);
     let keyboard = game.app.world().resource::<Keyboard>();
     let down = NAMED.iter().filter(|(key, _)| keyboard.pressed(*key));
     let down: Vec<&str> = down.map(|(_, name)| *name).collect();
     format!(
-        "{:.2},{:.2},{:.2},{:.1},{},{},{:.3},{:.2},{:.2},{},{:?},{}\n",
+        "{:.2},{:.2},{:.2},{:.1},{},{},{:.3},{:.2},{:.2},{},{:?},{},{}\n",
         frame as f32 * FRAME,
         driven.station,
         driven.right,
@@ -132,5 +133,6 @@ fn line(game: &Keyed, frame: usize) -> String {
         driven.loads.iter().filter(|load| **load <= 0.0).count(),
         flow.stage,
         clock(flow.time, 2),
+        texts.join(" / "),
     )
 }
