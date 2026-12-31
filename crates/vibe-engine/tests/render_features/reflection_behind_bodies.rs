@@ -19,14 +19,19 @@ const SIZE: (u32, u32) = (960, 540);
 /// behind the middle of the body.
 const SEEN: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 
-/// The body hangs one metre before the camera: its middle.
-const BODY: Vec3 = Vec3::new(0.0, 0.95, 3.0);
+/// A dark thing one metre before the camera: its middle and its size, in metres.
+#[derive(Clone, Copy)]
+struct Body(Vec3, Vec3);
 
-/// How wide and how high the body is, in metres: 165 by 165 pixels of the picture.
-const WIDE: f32 = 0.35;
+/// A box of 165 by 165 pixels in the picture. The rays behind it come out above it.
+const BOX: Body = Body(Vec3::new(0.0, 0.95, 3.0), Vec3::new(0.35, 0.35, 0.02));
+
+/// A pillar, 47 pixels wide, that goes out of the picture at the top. The rays behind it
+/// never come out.
+const PILLAR: Body = Body(Vec3::new(0.0, 2.3, 3.0), Vec3::new(0.1, 3.0, 0.02));
 
 /// A rough metal floor before a wall that glows with `glow`, with a body or without.
-fn light(tier: QualityTier, glow: f32, has_body: bool) -> Option<Rgba32FImage> {
+fn light(tier: QualityTier, glow: f32, body: Option<Body>) -> Option<Rgba32FImage> {
     let mut scene = TestScene::new(Vec3::new(0.0, 1.0, 4.0), Vec3::new(0.0, 0.2, 0.0));
     let metal = Material {
         base_color: Vec3::splat(0.9).extend(1.0),
@@ -42,14 +47,14 @@ fn light(tier: QualityTier, glow: f32, has_body: bool) -> Option<Rgba32FImage> {
         .build();
     let wall = Vec3::new(20.0, 4.0, 0.1);
     scene.cube(Vec3::new(0.0, 2.0, -2.0), wall, glowing(Vec3::ONE, glow));
-    if has_body {
+    if let Some(Body(middle, size)) = body {
         // Too rough to send a ray, and dark.
-        let body = Material {
+        let dark = Material {
             base_color: Vec3::splat(0.02).extend(1.0),
             roughness: 1.0,
             ..Default::default()
         };
-        scene.cube(BODY, Vec3::new(WIDE, WIDE, 0.02), body);
+        scene.cube(middle, size, dark);
     }
     let config = RenderConfig {
         reflections: Reflections::ScreenSpace(tier.ssr_settings()),
@@ -74,11 +79,11 @@ fn row(light: &Rgba32FImage) -> Vec<f32> {
 
 /// The most that the floor differs with the body from the floor without it, as a part of the
 /// light that the wall gives it.
-fn differs(tier: QualityTier, glow: f32, name: &str) -> Option<f32> {
-    let (with, without) = (light(tier, glow, true)?, light(tier, glow, false)?);
+fn differs(tier: QualityTier, glow: f32, body: Body, name: &str) -> Option<f32> {
+    let (with, without) = (light(tier, glow, Some(body))?, light(tier, glow, None)?);
     let (with, without) = (row(&with), row(&without));
-    let of_the_wall = row(&light(tier, 4.0, false)?);
-    let dark = row(&light(tier, 0.0, false)?);
+    let of_the_wall = row(&light(tier, 4.0, None)?);
+    let dark = row(&light(tier, 0.0, None)?);
     let gives = of_the_wall.iter().zip(&dark).map(|(lit, dark)| lit - dark);
     let gives = gives.fold(f32::INFINITY, f32::min);
     assert!(gives > 0.1, "the floor mirrors the wall: {gives}");
@@ -98,7 +103,17 @@ fn differs(tier: QualityTier, glow: f32, name: &str) -> Option<f32> {
 #[test]
 fn req_rnd_174_a_near_body_keeps_no_reflection_from_the_floor_under_it() {
     for (tier, name) in [(QualityTier::Medium, "medium"), (QualityTier::High, "high")] {
-        let most = require_gpu!(differs(tier, 4.0, name));
+        let most = require_gpu!(differs(tier, 4.0, BOX, name));
+        assert!(most < 0.15, "{name}: {most:.3} of the wall's light is lost");
+    }
+}
+
+/// The rays that stay hidden to the edge of the picture have no answer, and those beside them
+/// on the floor have one.
+#[test]
+fn req_rnd_174_a_pillar_keeps_no_reflection_from_the_floor_under_it() {
+    for (tier, name) in [(QualityTier::Medium, "medium"), (QualityTier::High, "high")] {
+        let most = require_gpu!(differs(tier, 4.0, PILLAR, name));
         assert!(most < 0.15, "{name}: {most:.3} of the wall's light is lost");
     }
 }
@@ -107,6 +122,8 @@ fn req_rnd_174_a_near_body_keeps_no_reflection_from_the_floor_under_it() {
 /// floor stays dark under the body.
 #[test]
 fn req_rnd_174_a_near_body_adds_no_light_to_the_floor_under_it() {
-    let most = require_gpu!(differs(QualityTier::Medium, 0.0, "a dark wall"));
-    assert!(most < 0.02, "{most:.3} of a wall's light is added");
+    for (body, name) in [(BOX, "box, dark wall"), (PILLAR, "pillar, dark wall")] {
+        let most = require_gpu!(differs(QualityTier::Medium, 0.0, body, name));
+        assert!(most < 0.02, "{name}: {most:.3} of a wall's light is added");
+    }
 }

@@ -38,7 +38,8 @@ struct Gathered {
     // The light that the ray brought back times its confidence, and the confidence.
     @location(0) light: vec4<f32>,
     // The length of the ray on the screen in pixels times its confidence, and 1 where a
-    // ray was sent: the sky and surfaces over the limit of roughness send none. Then how
+    // ray was sent and has an answer: the sky and surfaces over the limit of roughness send
+    // none, and a ray that a near body hides to its end has no answer. Then how
     // far from the camera the ray left, 0 where none was sent, and how far the nearest of
     // what the pixel covers is.
     @location(1) reach: vec4<f32>,
@@ -86,7 +87,7 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> Gathered {
     let block = full_size / vec2<i32>(textureDimensions(ssr_mask));
     let place = min(ray * block + vec2<i32>(params.traced_pixel), full_size - 1);
     let mask = textureLoad(ssr_mask, ray, 0);
-    // The search writes an alpha of one for every ray that it sent.
+    // The search writes an alpha of one for every ray that has an answer.
     let nearest = distance_of(nearest_depth(ray * block, block, full_size));
     var gathered = Gathered(vec4<f32>(0.0), vec4<f32>(0.0, mask.a, 0.0, nearest));
     if mask.a > 0.0 {

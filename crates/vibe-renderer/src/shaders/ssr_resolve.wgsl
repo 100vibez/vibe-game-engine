@@ -208,7 +208,9 @@ fn mix_hits(rays: Rays, pixel: vec2<i32>, normal: vec3<f32>, roughness: f32) -> 
         let alike = pow(saturate(dot(normal, other_normal)), 32.0)
             * saturate(1.0 - 10.0 * abs(roughness - other_roughness));
         // Never nothing, for a pixel that no ray around it is like.
-        let weight = near.x * near.y * alike + 1e-5;
+        // A ray without an answer counts as if it had not been sent.
+        let answered = textureLoad(ssr_mask, ray, 0).a;
+        let weight = near.x * near.y * alike * answered + 1e-5;
         weights += weight;
         let confidence = confidences[i] * weight;
         if confidence > 0.0 {
