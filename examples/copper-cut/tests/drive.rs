@@ -84,6 +84,45 @@ fn full_braking_from_108_kmh_stops_the_car_in_about_45_m_and_it_stays() {
     assert!(sim.speed().abs() < 0.02, "{}", sim.speed());
 }
 
+/// The car at a speed in m/s on level ground, and then with these controls until it stands,
+/// for at most five seconds. Returns the seconds, the degrees that it turned, and the most
+/// degrees between its nose and its way.
+fn braked(from: f32, held: Controls) -> (f32, f32, f32) {
+    let mut sim = Sim::on_flat();
+    while sim.speed() < from {
+        sim.step(FULL);
+    }
+    let (mut steps, mut turned, mut slides) = (0_u8, 0.0_f32, 0.0_f32);
+    let mut nose = sim.transform().forward();
+    while sim.velocity().length() > 0.6 && steps < 250 {
+        sim.step(held);
+        steps += 1;
+        let (now, way) = (sim.transform().forward(), sim.velocity());
+        turned += nose.angle_between(now).to_degrees();
+        nose = now;
+        if way.length() > 3.0 {
+            slides = slides.max(way.angle_between(now).to_degrees());
+        }
+    }
+    (f32::from(steps) / 60.0, turned, slides)
+}
+
+#[test]
+fn the_brake_stops_the_car_with_the_wheel_hard_over_and_does_not_turn_it_around() {
+    // #1699: from 90 km/h it still went 80 after four seconds.
+    let (straight, ..) = braked(25.0, BRAKE);
+    for steer in [0.5, 1.0] {
+        let (seconds, turned, slides) = braked(25.0, Controls { steer, ..BRAKE });
+        assert!(
+            seconds < 1.35 * straight,
+            "{seconds} s, straight {straight} s"
+        );
+        // It still goes round, with its nose nearly along its way.
+        assert!((30.0..100.0).contains(&turned), "{turned} degrees");
+        assert!(slides < 15.0, "{slides} degrees");
+    }
+}
+
 #[test]
 fn the_brake_at_a_standstill_drives_backwards_and_the_throttle_forwards_again() {
     let mut sim = Sim::on_flat();

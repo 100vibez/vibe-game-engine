@@ -77,9 +77,21 @@ pub fn tune() -> Vehicle {
             wheel(rear, false),
         ],
         grip,
-        // A tyre holds the car in the bend first and drives or brakes with what is left.
-        sharing: GripSharing::SideFirst { margin: 0.94 },
+        sharing: sharing(false),
         ..Vehicle::default()
+    }
+}
+
+/// How a tyre shares its grip. While the car drives, it holds the car in the bend first and
+/// drives with what is left, so that full throttle does not turn the car around. While the
+/// driver brakes, turning and braking give way by the same part: with the turning first, a
+/// brake with the wheel hard over found no grip left and did next to nothing.
+#[must_use]
+pub fn sharing(brakes: bool) -> GripSharing {
+    if brakes {
+        GripSharing::InProportion
+    } else {
+        GripSharing::SideFirst { margin: 0.94 }
     }
 }
 

@@ -4,7 +4,7 @@
 use kart_track::exact::{angle, tangent};
 use vibe_engine::physics::{VehicleDrive, VehicleState, WheelDrive};
 
-use crate::car::{MASS, TRACKS, WHEELBASE};
+use crate::car::{GRIP, MASS, TRACKS, WHEELBASE};
 use crate::gearbox::Gearbox;
 
 /// The speed that the car does not pass, in m/s: 310 km/h.
@@ -41,6 +41,15 @@ const LOCK: [(f32, f32); 5] = [
     (40.0, 6.0),
     (86.0, 3.0),
 ];
+
+/// The seconds in which a key that is held turns the steering all the way, and in which the
+/// steering comes back when it is let go or the other key is held.
+const KEY_TIME: (f32, f32) = (0.35, 0.18);
+/// The turning that a held key asks for at most, in parts of what dry tyres can hold: a
+/// little over it, so that a key gives the tightest bend there is.
+const KEY_REACH: f32 = 1.1;
+/// The pull of the earth, in m/s².
+const EARTH: f32 = 9.81;
 
 /// What the driver does.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -116,6 +125,41 @@ impl Turning {
             self.wheel(-rear, -axle),
             self.wheel(rear, -axle),
         ]
+    }
+}
+
+/// The steering at which the tyres hold no more at a speed, from 0 to 1: at walking pace all
+/// of it, at 90 km/h about a third. More only drags the front wheels over the road.
+#[must_use]
+pub fn reach(speed: f32) -> f32 {
+    let bend = KEY_REACH * GRIP.0 * EARTH / (speed * speed).max(1.0);
+    // The angle of the inner front wheel on that bend, as `Turning::steered` has it.
+    let side = 1.0 / bend - TRACKS.0 / 2.0;
+    if side <= 0.0 {
+        return 1.0;
+    }
+    (angle(WHEELBASE / side).to_degrees() / lock(speed)).min(1.0)
+}
+
+/// The steering of somebody who has only keys: a key is down or not, so the steering comes
+/// in while it is held, and goes as far as the tyres can follow.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct KeySteering {
+    /// How far it is, in parts of its [`reach`]: from -1 at full right to 1 at full left.
+    turned: f32,
+}
+
+impl KeySteering {
+    /// One frame of `seconds`: `key` is 1 for left, -1 for right, and 0 for none or both.
+    /// Returns the steering for [`Controls`].
+    pub fn step(&mut self, key: f32, speed: f32, seconds: f32) -> f32 {
+        let is_back = key == 0.0 || key * self.turned < 0.0;
+        let time = if is_back { KEY_TIME.1 } else { KEY_TIME.0 };
+        // On the way back it stops at the middle, and goes on from there at the other pace.
+        let wanted = if is_back { 0.0 } else { key };
+        let most = seconds / time;
+        self.turned += (wanted - self.turned).clamp(-most, most);
+        self.turned * reach(speed)
     }
 }
 
@@ -246,6 +290,37 @@ mod tests {
         // The engine has 8.5 m/s² at rest, of which 7.2 are asked for.
         assert_eq!((speed_up(0.0), speed_up(86.0)), (7.2, 0.0));
         assert!((speed_up(60.0) - 2.8).abs() < 1.0e-4);
+    }
+
+    #[test]
+    fn a_held_key_asks_for_the_tightest_bend_that_the_tyres_hold_and_no_more() {
+        assert!((reach(0.0) - 1.0).abs() < 1.0e-6);
+        assert!((reach(5.0) - 1.0).abs() < 1.0e-6);
+        for speed in [15.0_f32, 25.0, 40.0, 70.0] {
+            let pull = speed * speed * Turning::steered(reach(speed), speed).bend;
+            let held = GRIP.0 * EARTH;
+            assert!(pull > held && pull < 1.15 * held, "{pull} at {speed} m/s");
+        }
+    }
+
+    #[test]
+    fn a_key_turns_the_steering_over_a_third_of_a_second_and_a_tap_turns_it_a_little() {
+        let frame = 1.0 / 60.0;
+        let mut keys = KeySteering::default();
+        let most = reach(25.0);
+        // A tap of a twelfth of a second is a correction and not a swerve.
+        let tap = (0..5).map(|_| keys.step(1.0, 25.0, frame)).last();
+        let tap = tap.expect("five frames") / most;
+        assert!((0.15..0.3).contains(&tap), "{tap}");
+        let held = (0..20).map(|_| keys.step(1.0, 25.0, frame)).last();
+        assert!((held.expect("frames") / most - 1.0).abs() < 1.0e-4);
+        // Let go, it is straight after a fifth of a second.
+        let back = (0..12).map(|_| keys.step(0.0, 25.0, frame)).last();
+        assert!(back.expect("frames").abs() < 1.0e-6);
+        // The other key passes the middle and goes on to the other side.
+        keys.step(1.0, 25.0, 1.0);
+        let other = (0..36).map(|_| keys.step(-1.0, 25.0, frame)).last();
+        assert!((other.expect("frames") / most + 1.0).abs() < 1.0e-4);
     }
 
     #[test]

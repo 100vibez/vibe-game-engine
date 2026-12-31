@@ -3,12 +3,13 @@
 use vibe_engine::core::{Clock, CorePlugin, FixedTime};
 use vibe_engine::ecs::Entity;
 use vibe_engine::physics::{
-    ColliderShape, PhysicsPlugin, PhysicsWorld, SurfaceKind, VehicleDrive, VehicleState, Velocity,
+    ColliderShape, PhysicsPlugin, PhysicsWorld, SurfaceKind, Vehicle, VehicleDrive, VehicleState,
+    Velocity,
 };
 use vibe_engine::prelude::*;
 
 use crate::autopilot::Autopilot;
-use crate::driving::{Controls, Driver};
+use crate::driving::{is_backwards, Controls, Driver};
 use crate::road::{self, Course};
 use crate::{car, world};
 
@@ -133,6 +134,9 @@ impl Sim {
             .driver
             .step(controls, self.speed(), state, length.as_secs_f32());
         self.app.world_mut().insert(self.car, asked);
+        let brakes = controls.brake > 0.0 && !is_backwards(controls, self.speed());
+        let tyres = self.app.world_mut().get_mut::<Vehicle>(self.car);
+        tyres.expect("the car has wheels").sharing = car::sharing(brakes);
         self.app
             .world_mut()
             .resource_mut::<Clock>()

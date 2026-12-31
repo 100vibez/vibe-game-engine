@@ -8,12 +8,12 @@ use std::f32::consts::TAU;
 
 use vibe_engine::core::{FixedTime, PhysicsSystems};
 use vibe_engine::ecs::{Commands, Entity, OptionalRes, Query, Res, ResMut, SystemOrder};
-use vibe_engine::physics::{PhysicsWorld, VehicleDrive, VehicleState, Velocity};
+use vibe_engine::physics::{PhysicsWorld, Vehicle, VehicleDrive, VehicleState, Velocity};
 use vibe_engine::prelude::*;
 
 use crate::autopilot::Autopilot;
 use crate::chase::{Chase, CHECKS};
-use crate::driving::{Controls, Driver};
+use crate::driving::{is_backwards, Controls, Driver, KeySteering};
 use crate::gearbox::Gear;
 use crate::road::Course;
 use crate::route::{self, Route};
@@ -99,6 +99,8 @@ fn put(route: Option<&Route>, surveyed: Option<f64>) -> Transform {
 pub struct Keys {
     /// The controls of the car.
     pub controls: Controls,
+    /// Where the keys have turned the steering.
+    pub steering: KeySteering,
     /// Whether the driver that follows the right lane drives.
     pub autopilot: bool,
     /// Whether the car is put back on the road in this frame, a little before where it is.
@@ -294,7 +296,7 @@ fn place_car(
 
 /// Reads the keys.
 pub(crate) fn read_keys(
-    keyboard: Res<Keyboard>,
+    (keyboard, time, driven): (Res<Keyboard>, Res<Time>, Res<Driven>),
     mut keys: ResMut<Keys>,
     mut chase: ResMut<Chase>,
     mut block: ResMut<screen::Block>,
@@ -303,8 +305,9 @@ pub(crate) fn read_keys(
     let axis = |plus: bool, minus: bool| f32::from(u8::from(plus)) - f32::from(u8::from(minus));
     let left = held(KeyCode::ArrowLeft, KeyCode::A);
     let right = held(KeyCode::ArrowRight, KeyCode::D);
+    let turned = axis(left, right);
     keys.controls = Controls {
-        steer: axis(left, right),
+        steer: keys.steering.step(turned, driven.speed, time.delta_secs()),
         throttle: axis(held(KeyCode::ArrowUp, KeyCode::W), false),
         brake: axis(held(KeyCode::ArrowDown, KeyCode::S), false),
     };
@@ -335,9 +338,10 @@ fn drive(
         &Velocity,
         Option<&VehicleState>,
         &mut VehicleDrive,
+        &mut Vehicle,
     )>,
 ) {
-    for (mut car, transform, velocity, state, mut asked) in &mut cars {
+    for (mut car, transform, velocity, state, mut asked, mut tyres) in &mut cars {
         let forward = transform.forward();
         let speed = velocity.linear.dot(forward);
         let nose = (transform.position.as_dvec3(), forward.as_dvec3());
@@ -352,6 +356,10 @@ fn drive(
             _ => keys.controls,
         };
         car.controls = controls;
+        let sharing = car::sharing(controls.brake > 0.0 && !is_backwards(controls, speed));
+        if tyres.sharing != sharing {
+            tyres.sharing = sharing;
+        }
         *asked = car
             .driver
             .step(controls, speed, state, time.step().as_secs_f32());
