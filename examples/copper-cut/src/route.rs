@@ -1,12 +1,14 @@
 //! The route of a pack: the middle of its road, its start and its end, as the file
 //! `collision/route.json` of the pack gives them (version 1 of its form). The pack is the
-//! folder that `COPPER_ROUTE` names; without it the road is that of the first drive.
+//! folder that the program chose ([`crate::pack`]) or that `COPPER_ROUTE` names; without one
+//! the road is that of the first drive.
 //!
 //! The points of a route are in the world of the engine already, in metres with Y up, and
 //! right is seen along rising stations. Nothing here turns the sign of an axis:
 //! [`crate::road::to_world`] is for the old survey only.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use glam::{DMat3, DQuat, DVec3};
 use serde_json::Value;
@@ -114,10 +116,24 @@ pub fn parse(text: &str) -> Result<Route, String> {
     })
 }
 
-/// The folder of the pack, when `COPPER_ROUTE` names one.
+/// The road that the program chose at its start ([`choose`]).
+static CHOSEN: OnceLock<Option<PathBuf>> = OnceLock::new();
+
+/// Sets the pack that is driven, or `None` for the road of the first drive, for as long as
+/// the program runs. Only the first call counts.
+pub fn choose(pack: Option<PathBuf>) {
+    let _ = CHOSEN.set(pack);
+}
+
+/// The folder of the pack: the one that the program chose, or the one that `COPPER_ROUTE`
+/// names. `None` for the road of the first drive.
 #[must_use]
 pub fn folder() -> Option<PathBuf> {
-    std::env::var_os(FOLDER).map(PathBuf::from)
+    if let Some(chosen) = CHOSEN.get() {
+        return chosen.clone();
+    }
+    let named = std::env::var_os(FOLDER).filter(|named| named != crate::pack::FIRST);
+    named.map(PathBuf::from)
 }
 
 /// Reads the route of a pack.

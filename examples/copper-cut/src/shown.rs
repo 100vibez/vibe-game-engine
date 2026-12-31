@@ -103,9 +103,21 @@ resource!(Models);
 /// full lock of 32, so that both hands stay on it.
 pub const STEERING_WHEEL: f32 = 44.0 / 32.0;
 
+/// While this is in a game before its plugins, nothing of it is drawn: no model is read, and
+/// no plain part is made. For a drive without a window.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Unseen;
+resource!(Unseen);
+
 /// Places the models of the road and of the car, when their kits are found, and adds the
 /// systems that move the car's. Says which plain parts are still drawn.
 pub fn dress(app: &mut App) -> Plain {
+    if app.world().contains_resource::<Unseen>() {
+        return Plain {
+            road: false,
+            car: false,
+        };
+    }
     let Some(kits) = Kits::find() else {
         log::info!("no folder of kits: the road is plain and the car is a box");
         return Plain::default();

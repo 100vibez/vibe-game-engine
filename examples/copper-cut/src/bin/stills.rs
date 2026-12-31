@@ -49,6 +49,10 @@ use vibe_engine::renderer::QualityTier;
 mod cost;
 #[path = "stills/film.rs"]
 mod film;
+#[path = "stills/hand.rs"]
+mod hand;
+#[path = "stills/keys.rs"]
+mod keys;
 #[path = "stills/pad.rs"]
 mod pad;
 #[path = "stills/route.rs"]

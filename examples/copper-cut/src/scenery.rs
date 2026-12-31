@@ -28,8 +28,8 @@ use vibe_engine::renderer::{BodyShade, Tint};
 
 use crate::chase::Chase;
 use arms::Arm;
+pub use kits::{place as kits_place, Kits, FOLDER};
 use kits::{vector, Part};
-pub use kits::{Kits, FOLDER};
 
 /// The kit that a thing of the scenery is from, such as `terrain` or `chestnut`.
 #[derive(Debug, Clone, PartialEq, Eq)]

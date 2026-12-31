@@ -37,7 +37,7 @@ use vibe_engine::prelude::*;
 use vibe_engine::render::HeadlessRenderer;
 
 /// How long a frame is, in seconds.
-const FRAME: f32 = 1.0 / 60.0;
+pub(super) const FRAME: f32 = 1.0 / 60.0;
 /// One of so many frames is a picture of the film.
 const EVERY: usize = 2;
 
@@ -46,12 +46,28 @@ const EVERY: usize = 2;
 const HELD: [(f32, usize); 3] = [(-1.0, 300), (0.0, 90), (-1.0, 300)];
 
 /// A frame of the drive.
-struct Frame {
-    station: f64,
-    body: Transform,
-    pose: CarPose,
+pub(super) struct Frame {
+    /// The station of the survey.
+    pub station: f64,
+    /// Where the car is.
+    pub body: Transform,
+    /// How its wheels and its dial stand.
+    pub pose: CarPose,
     /// The camera of each view, in the order of the views.
-    shots: Vec<Shot>,
+    pub shots: Vec<Shot>,
+    /// What stands on the screen.
+    pub texts: Vec<TextOnScreen>,
+}
+
+/// Who drives a film.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Drives {
+    /// The own driver of the game, to the end.
+    Itself,
+    /// The own driver up to a station, and a hand that holds the car into the wall from there.
+    Swing(f64),
+    /// The keys in the file `keys.json` of the folder, in the game itself.
+    Keys,
 }
 
 /// Draws the route from each of the `views`: as a film, or only for its times.
@@ -60,11 +76,15 @@ pub fn draw(
     car: Entity,
     (route, pack): (&Route, &Path),
     views: &[View],
-    (folder, is_film, swing): (&Path, bool, Option<f64>),
+    (folder, is_film, drives): (&Path, bool, Drives),
 ) -> Result<(), String> {
     std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
-    let mut frames = frames(route, pack, views, swing)?;
-    if let Some(from) = swing {
+    let mut frames = match drives {
+        Drives::Itself => frames(route, pack, views, None)?,
+        Drives::Swing(from) => frames(route, pack, views, Some(from))?,
+        Drives::Keys => super::keys::frames(route, views, folder, super::size())?,
+    };
+    if let Drives::Swing(from) = drives {
         let begins = frames.iter().position(|frame| frame.station >= from);
         frames.drain(..begins.unwrap_or(0).saturating_sub(60));
     }
@@ -121,6 +141,7 @@ fn frames(
             shots: shots
                 .map(|camera| camera.shot(&seen, (&route.course, solid), FRAME))
                 .collect(),
+            texts: Vec::new(),
         });
     };
     match swing {
@@ -193,6 +214,14 @@ fn put(renderer: &mut HeadlessRenderer, car: Entity, frame: &Frame, view: usize)
         *place = super::model(&frame.body);
     }
     scenery::pose_at_once(world, car, frame.pose);
+    let mut written = world.query_filtered::<Entity, With<TextOnScreen>>();
+    let written: Vec<Entity> = written.iter(world).collect();
+    for text in written {
+        world.despawn(text);
+    }
+    for text in &frame.texts {
+        world.spawn(text.clone());
+    }
     for mut camera in world.query::<&mut Camera>().iter_mut(world) {
         *camera = chase::lens(shot.view, shot.of == View::Seat);
     }
@@ -302,6 +331,6 @@ fn times(
     keep(&folder.join(file), &told)
 }
 
-fn keep(file: &Path, text: &str) -> Result<(), String> {
+pub(super) fn keep(file: &Path, text: &str) -> Result<(), String> {
     std::fs::write(file, text).map_err(|error| format!("{}: {error}", file.display()))
 }

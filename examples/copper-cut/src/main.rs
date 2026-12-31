@@ -1,15 +1,33 @@
-//! Drive the copper two-seater: arrow keys or W A S D. C changes between the driver's
-//! seat and the camera behind the car, R puts the car back on the road, Backspace takes
-//! it to the start, P lets the driver that follows the right lane drive, H takes the speed
-//! off the screen, and 1, 2 and 3 are the three fixed eyes of the design.
+//! Drive the copper two-seater down Fern Weir: arrow keys or W A S D. C and V change the
+//! view, R puts the car back on the road, Backspace takes it to the start, Escape pauses, P
+//! lets the program drive, and H takes the speed off the screen. The road is the pack beside
+//! this program ([`copper_cut::pack`]); `COPPER_ROUTE=first` opens the old 420 m.
 
-use copper_cut::{film, look};
+use std::path::Path;
+
+use copper_cut::{film, look, pack, proof, route, scenery};
 use vibe_engine::prelude::*;
 use vibe_engine::renderer::Smoothing;
+
+/// Chooses the road before anything is read. The measured drive and the film of the first
+/// road are of that road, unless another is named.
+fn choose_the_road() -> Result<(), String> {
+    let named = std::env::var_os(route::FOLDER);
+    let of_the_first = named.is_none() && (proof::is_asked() || film::is_asked());
+    let named = of_the_first.then(|| pack::FIRST.into()).or(named);
+    let kits = scenery::kits_place();
+    let road = pack::chosen(named.as_deref(), Path::new(pack::PLACE), &kits)?;
+    route::choose(road);
+    Ok(())
+}
 
 fn main() {
     let levels = env_logger::Env::default().default_filter_or("error,copper_cut=info");
     env_logger::Builder::from_env(levels).init();
+    if let Err(line) = choose_the_road() {
+        eprintln!("{line}");
+        std::process::exit(1);
+    }
     let mut scene = SceneDocument::new("The Copper Cut");
     scene
         .spawn_camera()
