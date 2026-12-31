@@ -484,17 +484,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if params.has_marks != 0u && textureLoad(water_marks, pixel, 0).r > 0.0 {
         return vec4<f32>(scene.rgb, 1.0);
     }
-    // A material that is left out (REQ-RND-175) keeps the sky and the probes, whatever its
-    // roughness and the limit.
-    let normals = textureLoad(gbuffer_normal, pixel, 0);
-    if is_left_out(normals.zw) {
-        return vec4<f32>(scene.rgb, 1.0);
-    }
     // Most pixels of most pictures reflect nothing that is on the screen. Without the
     // gathered picture a pixel has the rays nearest to it and no others.
     let rays = find_rays(pixel);
     let is_wide = params.cone_borders != 0u;
     if params.ssr_enabled == 0u || (!is_wide && all(rays.confidences == vec4<f32>(0.0))) {
+        return vec4<f32>(scene.rgb, 1.0);
+    }
+    // A material that is left out (REQ-RND-175) keeps the sky and the probes, whatever its
+    // roughness and the limit. Asked only here: what has no ray near it does not read the normal.
+    let normals = textureLoad(gbuffer_normal, pixel, 0);
+    if is_left_out(normals.zw) {
         return vec4<f32>(scene.rgb, 1.0);
     }
 

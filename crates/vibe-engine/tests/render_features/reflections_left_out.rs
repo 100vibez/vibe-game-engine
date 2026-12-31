@@ -215,9 +215,12 @@ fn strips(others_are_left_out: bool) -> TestScene {
 /// either side, so one is in an even column of pixels and the other in an odd one.
 const STRIP: f32 = 0.03;
 
+/// Where along the strips the pictures are read.
+const STRIP_ROWS: [f32; 5] = [0.4, 0.6, 0.8, 1.0, 1.2];
+
 /// Criterion 8: a narrow strip keeps its reflection beside a material that is left out, where
 /// one ray stands for four pixels: also where the pixel whose turn it is lies in the other
-/// material.
+/// material. And the material between two such strips takes none of their rays.
 #[test]
 fn req_rnd_175_a_narrow_strip_beside_what_is_left_out_keeps_its_reflection() {
     for (tier, name) in [(QualityTier::Low, "low"), (QualityTier::Medium, "medium")] {
@@ -232,8 +235,20 @@ fn req_rnd_175_a_narrow_strip_beside_what_is_left_out_keeps_its_reflection() {
         let all = require_gpu!(shot(false, &config, "all"));
         let beside = require_gpu!(shot(true, &config, "beside"));
         let sky = require_gpu!(shot(false, &with(Reflections::SkyOnly), "sky"));
+        for z in STRIP_ROWS {
+            // The two columns of pixels in the middle, one in each half of a block.
+            let (right, row) = beside.pixel(Vec3::new(0.0, 0.0, z));
+            for column in [right - 1, right] {
+                let of = |shot: &Shot| shot.image.get_pixel(column, row).0[0];
+                let (all, between, sky) = (of(&all), of(&beside), of(&sky));
+                println!("{name} between, {column} {row}: {all}, {between}, {sky} sky");
+                assert!(all > sky + 40, "{name}: it mirrors the wall when it may");
+                let apart = between.abs_diff(sky);
+                assert!(apart <= 1, "{name} {column} {row}: {between} and {sky}");
+            }
+        }
         for x in [-STRIP, STRIP] {
-            for z in [0.4, 0.6, 0.8, 1.0, 1.2] {
+            for z in STRIP_ROWS {
                 let place = Vec3::new(x, 0.0, z);
                 let (column, row) = all.pixel(place);
                 let of = |shot: &Shot| i32::from(shot.image.get_pixel(column, row).0[0]);
@@ -345,4 +360,68 @@ fn req_rnd_175_the_highlight_on_a_banked_coat_stays_as_it_is() {
         println!("banked {degrees} degrees: {left_out}");
         assert!(left_out <= 1, "{degrees} degrees: changes by {left_out}");
     }
+}
+
+/// A very smooth coat on a floor that is pitched towards the camera or away from it, under a sun
+/// that stands where the coat mirrors it from [`FLOOR`] into the camera, and nothing else to
+/// mirror.
+fn pitched(degrees: f32, intensity: f32, skip_screen_reflections: bool) -> TestScene {
+    let eye = Vec3::new(0.0, 1.0, 4.0);
+    let mut scene = TestScene::new(eye, Vec3::new(0.0, 0.2, 0.0));
+    scene.exposed(4.0);
+    let pitch = Quat::from_rotation_x(degrees.to_radians());
+    let material = Material {
+        clearcoat_roughness: 0.04,
+        ..coated(skip_screen_reflections)
+    };
+    let floor = scene.doc.spawn_plane().scale(20.0, 1.0, 20.0);
+    let floor = floor.position_vec(FLOOR).rotation(pitch);
+    floor.material(material).build();
+    let (to_eye, normal) = ((eye - FLOOR).normalize(), pitch * Vec3::Y);
+    let shines = to_eye - 2.0 * to_eye.dot(normal) * normal;
+    scene.sun(DirectionalLight::new(shines, Vec3::ONE).with_intensity(intensity));
+    scene
+}
+
+/// Compares the highlight of [`pitched`] floors that are left out with that of floors in a
+/// picture without reflections of the screen, and says how bright each is. `None` without a GPU.
+fn highlights(intensity: f32) -> Option<Vec<u8>> {
+    let config = |reflections: Reflections| RenderConfig {
+        clear_coat: ClearCoat::Layer,
+        ..with(reflections)
+    };
+    let screen = config(Reflections::ScreenSpace(QualityTier::High.ssr_settings()));
+    let sky = config(Reflections::SkyOnly);
+    let (mut changes, mut brightest) = (Vec::new(), Vec::new());
+    for degrees in [-3.0, 0.0, 5.0, 14.0, 17.0, 20.0] {
+        let name =
+            |kind: &str| format!("reflections_left_out_pitched_{degrees}_{intensity}_{kind}");
+        let without = pitched(degrees, intensity, false).shoot(&name("sky"), &sky, 2)?;
+        let out = pitched(degrees, intensity, true).shoot(&name("out"), &screen, 2)?;
+        let (cx, cy) = without.pixel(FLOOR);
+        let around = (cy - 3..=cy + 3).flat_map(|y| (cx - 3..=cx + 3).map(move |x| (x, y)));
+        let green = around.map(|(x, y)| without.image.get_pixel(x, y).0[1]);
+        brightest.push(green.max().expect("there are pixels"));
+        changes.push(apart(&out, &without, FLOOR, REACH));
+    }
+    println!("turned, a sun of {intensity}: {changes:?}, brightest {brightest:?}");
+    assert!(changes.iter().all(|most| *most <= 1), "{changes:?}");
+    Some(brightest)
+}
+
+/// Criterion 4, where the picture shows the least: the highlight of a very smooth coat that is
+/// not cut off at white moves with the last step of the normal. Of a floor that is pitched
+/// about one axis alone a part of it is zero, and stays zero.
+#[test]
+fn req_rnd_175_the_highlight_of_a_smooth_coat_keeps_the_last_step_of_the_normal() {
+    let brightest = require_gpu!(highlights(0.0015));
+    let is_seen = brightest.iter().all(|most| (60..250).contains(most));
+    assert!(is_seen, "seen, and not cut off: {brightest:?}");
+}
+
+/// The same under a stronger sun.
+#[test]
+fn req_rnd_175_the_highlight_of_a_smooth_coat_stays_under_a_stronger_sun() {
+    let brightest = require_gpu!(highlights(0.015));
+    assert!(brightest.iter().all(|most| *most > 60), "{brightest:?}");
 }
