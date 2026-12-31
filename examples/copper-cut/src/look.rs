@@ -291,7 +291,12 @@ pub fn render_config_at(level: QualityTier) -> RenderConfig {
     let mut config = RenderConfig {
         sun_shadows: SunShadows::Cascades(shadows(level)),
         reflections: Reflections::ScreenSpace(wet_reflections(level)),
-        occlusion: Occlusion::ScreenSpace(level.ssao_settings()),
+        occlusion: {
+            // Local only: the trial of #1760.
+            let mut corners = level.ssao_settings();
+            corners.largest_reach = Some(knob("AO_REACH", 0.0));
+            Occlusion::ScreenSpace(corners)
+        },
         aerial_perspective: AerialPerspective::Volume(Default::default()),
         // Shafts of the sun in the air are the first thing to leave out.
         lit_air: if low { LitAir::None } else { LitAir::Volume },
