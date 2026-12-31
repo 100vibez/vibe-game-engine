@@ -39,4 +39,4 @@ The shadow maps of the sun are read with a square of 3 × 3 or 5 × 5 comparison
 
 - Every picture of Medium and above with a shadow of the sun changes at the edges of the shadows.
 - A place in the band between two maps reads both.
-- The price on Medium and High is not measured yet. If Medium cannot bear it, Medium gets a cheaper form and this table changes.
+- The price, on an RTX 2080 SUPER at 1920 by 1080, release build, two maps, at two places of a drive through a wood, without and with the soft edge. The pass that reads the maps, on the card, one reading each: Medium 0.56 to 0.78 ms and 0.54 to 0.74 ms, High 0.57 to 1.28 ms and 0.56 to 1.18 ms. Whole frames, the middle of three runs of 300: Medium 7.12 to 7.23 ms and 6.59 to 6.57 ms, High 7.07 to 7.27 ms and 6.60 to 6.77 ms. Runs of one setting differ by up to 1.5 ms. Medium keeps its 12 reads.
