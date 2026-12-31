@@ -10,12 +10,14 @@ use vibe_engine::core::{FixedTime, PhysicsSystems};
 use vibe_engine::ecs::{
     Commands, Entity, OptionalRes, OptionalResMut, Query, Res, ResMut, SystemOrder,
 };
+use vibe_engine::input::Gamepads;
 use vibe_engine::physics::{PhysicsWorld, Vehicle, VehicleDrive, VehicleState, Velocity};
 use vibe_engine::prelude::*;
 
 use crate::autopilot::Autopilot;
 use crate::chase::{Chase, CHECKS};
 use crate::driving::{is_backwards, Controls, Driver, KeySteering};
+use crate::gamepad::Asked;
 use crate::gearbox::Gear;
 use crate::road::Course;
 use crate::route::{self, Route};
@@ -304,9 +306,10 @@ fn place_car(
     }
 }
 
-/// Reads the keys.
+/// Reads the keys and the gamepad.
 pub(crate) fn read_keys(
-    (keyboard, time, driven): (Res<Keyboard>, Res<Time>, Res<Driven>),
+    (keyboard, pads): (Res<Keyboard>, Res<Gamepads>),
+    (time, driven): (Res<Time>, Res<Driven>),
     mut keys: ResMut<Keys>,
     mut chase: ResMut<Chase>,
     mut block: ResMut<screen::Block>,
@@ -316,16 +319,21 @@ pub(crate) fn read_keys(
     let left = held(KeyCode::ArrowLeft, KeyCode::A);
     let right = held(KeyCode::ArrowRight, KeyCode::D);
     let turned = axis(left, right);
-    keys.controls = Controls {
+    let pad = Asked::of(&pads);
+    let by_keys = Controls {
         steer: keys.steering.step(turned, driven.speed, time.delta_secs()),
         throttle: axis(held(KeyCode::ArrowUp, KeyCode::W), false),
         brake: axis(held(KeyCode::ArrowDown, KeyCode::S), false),
     };
+    keys.controls = pad.with(by_keys, driven.speed);
     if keyboard.just_pressed(KeyCode::P) {
         keys.autopilot = !keys.autopilot;
     }
     if let Some(view) = views::by_key(&keyboard, chase.view()) {
         chase.choose(view);
+    } else if pad.next_view {
+        let next = chase.view().on(1);
+        chase.choose(next);
     }
     if keyboard.just_pressed(KeyCode::H) {
         block.speed = !block.speed;
@@ -333,8 +341,8 @@ pub(crate) fn read_keys(
     if keyboard.just_pressed(KeyCode::N) {
         block.numbers = !block.numbers;
     }
-    keys.back_on_road = keyboard.just_pressed(KeyCode::R);
-    keys.back_to_start = keyboard.just_pressed(KeyCode::Backspace);
+    keys.back_on_road = keyboard.just_pressed(KeyCode::R) || pad.back_on_road;
+    keys.back_to_start = keyboard.just_pressed(KeyCode::Backspace) || pad.to_start;
 }
 
 /// Asks the wheels of the car for what its driver wants, before each step.

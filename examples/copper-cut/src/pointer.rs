@@ -2,9 +2,11 @@
 
 use vibe_engine::core::CursorGrab;
 use vibe_engine::ecs::{Res, ResMut};
+use vibe_engine::input::Gamepads;
 use vibe_engine::prelude::*;
 
 use crate::flow::{Flow, Stage};
+use crate::gamepad::Asked;
 
 /// The keys with which somebody drives on: they take the pointer out of the picture again
 /// after it was given back.
@@ -29,8 +31,14 @@ pub fn set_up(app: &mut App) {
 }
 
 /// Hides the pointer when somebody drives or clicks into the picture, not at the title.
-fn hide(flow: Res<Flow>, keyboard: Res<Keyboard>, mouse: Res<Mouse>, mut grab: ResMut<CursorGrab>) {
-    let drives = DRIVES.iter().any(|key| keyboard.just_pressed(*key));
+fn hide(
+    flow: Res<Flow>,
+    (keyboard, pads): (Res<Keyboard>, Res<Gamepads>),
+    mouse: Res<Mouse>,
+    mut grab: ResMut<CursorGrab>,
+) {
+    let by_key = DRIVES.iter().any(|key| keyboard.just_pressed(*key));
+    let drives = by_key || Asked::of(&pads).drives();
     let clicks = mouse.just_pressed(MouseButton::Left) || mouse.just_pressed(MouseButton::Right);
     let is_driven = flow.stage != Stage::Title && !flow.is_paused;
     if is_driven && !grab.is_grabbed() && (drives || clicks) {
@@ -61,6 +69,7 @@ mod tests {
             keyboard.process_key_event(key, true);
         }
         app.insert_resource(keyboard);
+        app.insert_resource(Gamepads::default());
         app.update();
         app.world().resource::<CursorGrab>().is_grabbed()
     }

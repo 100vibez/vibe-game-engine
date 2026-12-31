@@ -22,7 +22,9 @@ fn choose_the_road() -> Result<(), String> {
 }
 
 fn main() {
-    let levels = env_logger::Env::default().default_filter_or("error,copper_cut=info");
+    // The input says which gamepad it found, and the library what went wrong with one.
+    let levels = "error,copper_cut=info,vibe_input=info,gilrs=warn";
+    let levels = env_logger::Env::default().default_filter_or(levels);
     env_logger::Builder::from_env(levels).init();
     if let Err(line) = choose_the_road() {
         eprintln!("{line}");

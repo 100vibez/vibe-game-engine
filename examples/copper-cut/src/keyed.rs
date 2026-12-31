@@ -7,6 +7,7 @@
 
 use vibe_engine::core::{Clock, FixedTime, WindowReport};
 use vibe_engine::ecs::Entity;
+use vibe_engine::input::GamepadChange;
 use vibe_engine::physics::Velocity;
 use vibe_engine::prelude::*;
 
@@ -59,6 +60,12 @@ impl Keyed {
     /// Presses a key or lets it go, for the next frame.
     pub fn press(&mut self, key: KeyCode, pressed: bool) {
         let report = WindowReport::Key { key, pressed };
+        self.app.world_mut().send_event(report);
+    }
+
+    /// Lets the gamepad 0 report something, for the next frame.
+    pub fn pad(&mut self, change: GamepadChange) {
+        let report = WindowReport::Gamepad { pad: 0, change };
         self.app.world_mut().send_event(report);
     }
 

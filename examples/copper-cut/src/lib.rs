@@ -16,6 +16,7 @@ pub mod eyes;
 pub mod film;
 pub mod flow;
 pub mod game;
+pub mod gamepad;
 pub mod gearbox;
 pub mod ground;
 pub mod joints;

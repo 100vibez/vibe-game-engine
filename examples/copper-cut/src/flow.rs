@@ -12,11 +12,13 @@ use std::time::Duration;
 
 use vibe_engine::core::Clock;
 use vibe_engine::ecs::{OptionalRes, Query, Res, ResMut, SystemOrder};
+use vibe_engine::input::Gamepads;
 use vibe_engine::prelude::*;
 
 use crate::chase::Chase;
 use crate::driving::Controls;
 use crate::game::{Driven, Keys};
+use crate::gamepad::{self, Asked};
 use crate::road::FIRST_DRIVE;
 use crate::screen::Block;
 
@@ -43,6 +45,9 @@ const KEYS: (&str, &str) = (
     "R  back on the road      Backspace  to the start      Esc  pause      1 to 6  each view      \
      Q E or mouse held  look around",
 );
+/// The line of the pause, and the one at the finish.
+const PAUSED: &str = "Enter  go on      Backspace  to the start";
+const AGAIN: &str = "Enter  drive again";
 /// What stands before the best time.
 const BEST: &str = "Best of this sitting";
 /// Where the drive is.
@@ -230,13 +235,17 @@ pub fn set_up(app: &mut App, end: Option<f64>) {
 }
 
 /// What stands in the middle: the large line, and the two under it.
-fn middle(flow: &Flow) -> [String; 3] {
+fn middle(flow: &Flow, has_pad: bool) -> [String; 3] {
     let lines = |large: &str, under: &str, more: &str| [large, under, more].map(str::to_owned);
     if flow.is_paused {
-        return lines("Paused", "Enter  go on      Backspace  to the start", "");
+        let how = if has_pad { gamepad::PAUSED } else { PAUSED };
+        return lines("Paused", how, "");
     }
     match flow.stage {
-        Stage::Title => lines("The Copper Cut", KEYS.0, KEYS.1),
+        Stage::Title => {
+            let (first, second) = if has_pad { gamepad::TITLE } else { KEYS };
+            lines("The Copper Cut", first, second)
+        }
         Stage::Countdown => {
             let seconds = flow.left.as_secs_f32().ceil();
             lines(&format!("{seconds:.0}"), "", "")
@@ -249,7 +258,8 @@ fn middle(flow: &Flow) -> [String; 3] {
                 Some(best) if flow.counted > 1 => format!("{BEST}  {}", clock(best, 2)),
                 _ => String::new(),
             };
-            lines(&clock(flow.time, 2), &worth, "Enter  drive again")
+            let again = if has_pad { gamepad::AGAIN } else { AGAIN };
+            lines(&clock(flow.time, 2), &worth, again)
         }
     }
 }
@@ -269,7 +279,7 @@ fn strip(flow: &Flow, is_ready: bool, station: f64, speed: f32) -> String {
 /// they ask for.
 pub fn run(
     time: Res<Time>,
-    keyboard: Res<Keyboard>,
+    (keyboard, pads): (Res<Keyboard>, Res<Gamepads>),
     seen: (Res<Driven>, OptionalRes<AssetQueue>, Res<Chase>),
     mut flow: ResMut<Flow>,
     mut keys: ResMut<Keys>,
@@ -279,9 +289,12 @@ pub fn run(
     let driven = &seen.0;
     // The drive starts when the road and the car are read and the car stands on it.
     let is_ready = seen.1.get().is_none_or(AssetQueue::is_idle) && driven.loads[0] > 0.0;
+    let pad = Asked::of(&pads);
+    // Start is what a hand goes to first at a title, where there is nothing to pause.
+    let starts = pad.pause && flow.stage == Stage::Title;
     let asks = Asks {
-        enter: keyboard.just_pressed(KeyCode::Enter) && is_ready,
-        pause: keyboard.just_pressed(KeyCode::Escape),
+        enter: (keyboard.just_pressed(KeyCode::Enter) || pad.enter || starts) && is_ready,
+        pause: keyboard.just_pressed(KeyCode::Escape) || pad.pause,
         restart: keys.back_to_start,
         by_program: keys.autopilot,
     };
@@ -299,7 +312,7 @@ pub fn run(
         };
     }
     engine.0.parked = matches!(flow.stage, Stage::Title);
-    let [name, under, more] = middle(&flow);
+    let [name, under, more] = middle(&flow, pad.is_there);
     let running = match flow.stage {
         Stage::Countdown | Stage::Driving => clock(flow.time, 1),
         Stage::Title | Stage::Finished => String::new(),
@@ -367,11 +380,11 @@ mod tests {
         assert!(flow.holds());
         flow.advance(ENTER, 0.0, FRAME);
         for number in ["3", "2", "1"] {
-            assert_eq!(middle(&flow)[0], number);
+            assert_eq!(middle(&flow, false)[0], number);
             assert!(flow.holds() && flow.stage == Stage::Countdown);
             frames(&mut flow, 60, 0.0);
         }
-        assert_eq!(middle(&flow)[0], "Go");
+        assert_eq!(middle(&flow, false)[0], "Go");
         assert!(!flow.holds());
     }
 
@@ -385,7 +398,7 @@ mod tests {
         let first = flow.time;
         assert_eq!(clock(first, 1), "1:00.0");
         // The first time has none to stand beside.
-        assert_eq!(middle(&flow)[1], "");
+        assert_eq!(middle(&flow, false)[1], "");
         // It stands from there on, and Enter goes to the start.
         frames(&mut flow, 100, 1220.0);
         assert_eq!(flow.time, first);
@@ -395,12 +408,12 @@ mod tests {
         frames(&mut flow, 180 + 4000, 600.0);
         flow.advance(NOTHING, 1198.0, FRAME);
         assert_eq!(flow.best, Some(first));
-        assert!(middle(&flow)[1].ends_with(&clock(first, 2)));
+        assert!(middle(&flow, false)[1].ends_with(&clock(first, 2)));
         flow.advance(ENTER, 1220.0, FRAME);
         frames(&mut flow, 180 + 3000, 600.0);
         flow.advance(NOTHING, 1198.0, FRAME);
         assert!(flow.best == Some(flow.time) && flow.time < first);
-        assert!(middle(&flow)[1].ends_with(&clock(flow.time, 2)));
+        assert!(middle(&flow, false)[1].ends_with(&clock(flow.time, 2)));
     }
 
     #[test]

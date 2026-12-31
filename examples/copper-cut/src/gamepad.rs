@@ -1,0 +1,169 @@
+//! What a gamepad asks for, beside the keys: the left stick steers, the triggers are the
+//! pedals, and a button each for what a driver needs on the way.
+
+use vibe_engine::input::{Gamepad, GamepadButton, Gamepads, Stick};
+
+use crate::driving::{reach, Controls};
+
+/// How soft the middle of the stick is: the steering is this power of its way. Half of the
+/// way gives a third of the steering, and the end gives all of it.
+const CURVE: f32 = 1.6;
+/// How far the look turns with the right stick at its end, as a mouse that moves so many
+/// pixels in a second.
+const LOOK: f32 = 900.0;
+
+/// The buttons, by their place. What is printed on them differs, so the title names both.
+const GO_ON: GamepadButton = GamepadButton::South;
+const BACK_ON_ROAD: GamepadButton = GamepadButton::East;
+const NEXT_VIEW: GamepadButton = GamepadButton::North;
+const TO_THE_START: GamepadButton = GamepadButton::Select;
+const PAUSE: GamepadButton = GamepadButton::Start;
+
+/// The two lines of the title for somebody with a gamepad.
+pub const TITLE: (&str, &str) = (
+    "Right trigger  throttle      Left trigger  brake      Left stick  steering      \
+     A or cross  start",
+    "B or circle  back on the road      Select  to the start      Start  pause      \
+     Y or triangle  views      Right stick  look around",
+);
+/// The line under the word of the pause.
+pub const PAUSED: &str = "A or cross  go on      Select  to the start";
+/// The line under the time at the finish.
+pub const AGAIN: &str = "A or cross  drive again";
+
+/// What the gamepad in hand asks for in a frame. Without one, nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Asked {
+    /// Whether there is a gamepad.
+    pub is_there: bool,
+    /// Start, go on, or again, as Enter.
+    pub enter: bool,
+    /// Pause, or go on, as Escape.
+    pub pause: bool,
+    /// To the start, as Backspace.
+    pub to_start: bool,
+    /// Back on the road, as R.
+    pub back_on_road: bool,
+    /// The next view, as C.
+    pub next_view: bool,
+    /// The left stick, from -1 at the left to 1 at the right.
+    stick: f32,
+    /// The right trigger and the left one, from 0 to 1.
+    pedals: (f32, f32),
+    /// The right stick, to the right and up.
+    look: (f32, f32),
+}
+
+impl Asked {
+    /// What the gamepad that was used last asks for.
+    #[must_use]
+    pub fn of(pads: &Gamepads) -> Self {
+        pads.in_hand().map_or_else(Self::default, Self::read)
+    }
+
+    fn read(pad: &Gamepad) -> Self {
+        Self {
+            is_there: true,
+            enter: pad.just_pressed(GO_ON),
+            pause: pad.just_pressed(PAUSE),
+            to_start: pad.just_pressed(TO_THE_START),
+            back_on_road: pad.just_pressed(BACK_ON_ROAD),
+            next_view: pad.just_pressed(NEXT_VIEW),
+            stick: pad.stick(Stick::Left).0,
+            pedals: (pad.right_trigger(), pad.left_trigger()),
+            look: pad.stick(Stick::Right),
+        }
+    }
+
+    /// The controls of the keys and of the gamepad together: the stick steers while it is
+    /// moved, and the pedal that is pressed farther counts. At its end the stick asks for as
+    /// much as a held key does, a little over what dry tyres hold at that speed.
+    #[must_use]
+    pub fn with(&self, keys: Controls, speed: f32) -> Controls {
+        let steer = if self.stick == 0.0 {
+            keys.steer
+        } else {
+            -self.stick.signum() * self.stick.abs().powf(CURVE) * reach(speed)
+        };
+        Controls {
+            steer,
+            throttle: keys.throttle.max(self.pedals.0),
+            brake: keys.brake.max(self.pedals.1),
+        }
+    }
+
+    /// How far the right stick turns the look in a frame, as a mouse to the right and down.
+    /// `None` while nobody moves it.
+    #[must_use]
+    pub fn drag(&self, seconds: f32) -> Option<(f32, f32)> {
+        let far = LOOK * seconds;
+        (self.look != (0.0, 0.0)).then_some((self.look.0 * far, -self.look.1 * far))
+    }
+
+    /// Whether somebody drives with it in this frame.
+    #[must_use]
+    pub fn drives(&self) -> bool {
+        self.enter || self.stick != 0.0 || self.pedals != (0.0, 0.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEYS: Controls = Controls {
+        steer: 0.4,
+        throttle: 1.0,
+        brake: 0.0,
+    };
+
+    fn stick(stick: f32) -> Asked {
+        Asked {
+            is_there: true,
+            stick,
+            ..Asked::default()
+        }
+    }
+
+    #[test]
+    fn without_a_gamepad_the_keys_drive_to_the_bit() {
+        for speed in [0.0, 13.7, 40.0] {
+            assert_eq!(Asked::default().with(KEYS, speed), KEYS);
+        }
+        assert_eq!(Asked::default().drag(0.1), None);
+    }
+
+    #[test]
+    fn the_stick_steers_to_its_side_and_is_soft_in_the_middle() {
+        let speed = 30.0;
+        let steer = |at| stick(at).with(Controls::default(), speed).steer;
+        // Positive is to the left for the car, and to the right for the stick.
+        assert!(steer(1.0) < 0.0 && steer(-1.0) > 0.0);
+        assert!((steer(-1.0) - reach(speed)).abs() < 1e-6, "as far as a key");
+        assert!((steer(-0.5) + steer(0.5)).abs() < 1e-6);
+        let half = steer(-0.5) / steer(-1.0);
+        assert!((0.30..0.36).contains(&half), "half of the way gives {half}");
+        assert!(steer(-0.2) < steer(-0.3), "more way, more steering");
+    }
+
+    #[test]
+    fn the_pedal_that_is_pressed_farther_counts() {
+        let pedals = |throttle, brake| Asked {
+            pedals: (throttle, brake),
+            ..stick(0.0)
+        };
+        let both = pedals(0.3, 0.6).with(KEYS, 20.0);
+        assert_eq!((both.throttle, both.brake, both.steer), (1.0, 0.6, 0.4));
+        let alone = pedals(0.3, 0.0).with(Controls::default(), 20.0);
+        assert_eq!((alone.throttle, alone.brake), (0.3, 0.0));
+    }
+
+    #[test]
+    fn the_right_stick_looks_as_the_mouse_does() {
+        let look = Asked {
+            look: (0.5, 1.0),
+            ..stick(0.0)
+        };
+        assert_eq!(look.drag(0.1), Some((45.0, -90.0)));
+    }
+}

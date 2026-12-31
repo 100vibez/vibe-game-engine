@@ -6,9 +6,11 @@
 
 use vibe_engine::core::CursorGrab;
 use vibe_engine::ecs::{Entity, Res, ResMut};
+use vibe_engine::input::Gamepads;
 use vibe_engine::physics::{ColliderShape, PhysicsWorld, QueryFilter};
 use vibe_engine::prelude::*;
 
+use crate::gamepad::Asked;
 use crate::pointer::moved;
 
 /// A place of the camera behind the car.
@@ -426,12 +428,12 @@ impl Boom {
     }
 }
 
-/// Turns the look around the car: with the mouse while one of its buttons is held, to a
-/// side while Q or E is held, and behind while both are.
+/// Turns the look around the car: with the mouse while one of its buttons is held, with the
+/// right stick of a gamepad, to a side while Q or E is held, and behind while both are.
 pub fn look_around(
     time: Res<Time>,
     (mouse, grab): (Res<Mouse>, Res<CursorGrab>),
-    keyboard: Res<Keyboard>,
+    (keyboard, pads): (Res<Keyboard>, Res<Gamepads>),
     mut chase: ResMut<crate::chase::Chase>,
 ) {
     let is_held = mouse.pressed(MouseButton::Left) || mouse.pressed(MouseButton::Right);
@@ -441,8 +443,10 @@ pub fn look_around(
         (false, true) => 1,
         (false, false) => 0,
     };
+    let seconds = time.delta_secs();
     let drag = is_held.then(|| moved(&mouse, &grab));
-    chase.look.step(drag, side, time.delta_secs());
+    let drag = drag.or_else(|| Asked::of(&pads).drag(seconds));
+    chase.look.step(drag, side, seconds);
 }
 
 #[cfg(test)]
