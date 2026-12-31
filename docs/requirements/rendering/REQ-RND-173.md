@@ -47,3 +47,4 @@ The width is not a setting. It follows from the size of the sun in the sky: 0.93
 - The edge is never narrower than 1.5 texels of the map to each side. In the far maps that is wider than what the sun makes from a near caster.
 - The light in the air (REQ-RND-094) reads the maps with one read and has no such edge.
 - Every directional light with shadows has the size of the sun. The moon is as large.
+- The table of the maps that goes to the GPU is 16 bytes longer, for the number of reads and their turn. So each frame uploads 16 bytes more, on every level, and the first one 32, since its buffer is made with the table in it.

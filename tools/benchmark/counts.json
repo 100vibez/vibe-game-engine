@@ -14,7 +14,7 @@
         "textures": 69,
         "bind_groups": 103,
         "pipelines": 59,
-        "uploaded_bytes": 39365332
+        "uploaded_bytes": 39365364
       },
       "frames": {
         "draw_calls": 1023,
@@ -23,7 +23,7 @@
         "textures": 17,
         "bind_groups": 79,
         "pipelines": 11,
-        "uploaded_bytes": 5083476
+        "uploaded_bytes": 5083956
       }
     },
     {
@@ -35,7 +35,7 @@
         "textures": 69,
         "bind_groups": 103,
         "pipelines": 59,
-        "uploaded_bytes": 39411704
+        "uploaded_bytes": 39411736
       },
       "frames": {
         "draw_calls": 1023,
@@ -44,7 +44,7 @@
         "textures": 17,
         "bind_groups": 79,
         "pipelines": 11,
-        "uploaded_bytes": 7353404
+        "uploaded_bytes": 7353884
       }
     },
     {
@@ -56,7 +56,7 @@
         "textures": 261,
         "bind_groups": 167,
         "pipelines": 59,
-        "uploaded_bytes": 53996244
+        "uploaded_bytes": 53996276
       },
       "frames": {
         "draw_calls": 6524,
@@ -65,7 +65,7 @@
         "textures": 17,
         "bind_groups": 79,
         "pipelines": 11,
-        "uploaded_bytes": 5083476
+        "uploaded_bytes": 5083956
       }
     }
   ]
