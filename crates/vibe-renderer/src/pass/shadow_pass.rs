@@ -66,9 +66,7 @@ impl KeptCascade {
         }
         let off = cascade.center.distance(eye) + (cascade.reach - reach).abs();
         let need = Need::of_move(off, reach, self.waited);
-        if need != Need::Nothing {
-            self.waited += 1;
-        }
+        self.waited = need.waited_after();
         (need, changed)
     }
 }
