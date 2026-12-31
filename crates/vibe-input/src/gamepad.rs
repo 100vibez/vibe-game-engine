@@ -305,6 +305,8 @@ impl Gamepads {
     }
 
     /// Whether the reader has to say everything again, once.
+    // Nothing reads a gamepad in a browser yet (ADR-0238).
+    #[cfg_attr(target_arch = "wasm32", expect(dead_code))]
     pub(crate) fn take_ask(&mut self) -> bool {
         std::mem::take(&mut self.ask)
     }

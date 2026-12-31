@@ -85,6 +85,8 @@ impl InputRecorder {
     }
 
     /// Whether the next frame is the first one of a recording.
+    // Nothing reads a gamepad in a browser yet (ADR-0238).
+    #[cfg_attr(target_arch = "wasm32", expect(dead_code))]
     pub(crate) fn is_starting(&self) -> bool {
         matches!(self.state, State::Starting)
     }

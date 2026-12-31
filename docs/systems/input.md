@@ -150,7 +150,7 @@ A stick that nobody touches does not stand exactly in its middle, so a part of i
 
 A gamepad that the engine does not know can have its buttons in other places or a stick turned round. `Gamepads::set_layout` puts that right with a `GamepadLayout`, which a game can keep with the settings of the player ([REQ-INPUT-023](../requirements/input/REQ-INPUT-023.md)). The log names every gamepad that is connected, and says once when none was found.
 
-As the keys, a gamepad counts only while the window has the focus, and is in a [recording](#recorded-input). A program without a window reads no gamepad of the machine; a test sends `WindowReport::Gamepad`. `cargo run -p vibe-input --example gamepads` writes what the gamepads of the machine do. Gamepads are read on Linux, macOS and Windows. There are none yet in a browser, on phones and tablets, in named actions, in the menus of the engine, and in a game that the editor plays in its Viewport ([ADR-0238](../decisions/ADR-0238-gamepads-read-beside-the-window.md)).
+As the keys, a gamepad counts only while the window has the focus, and is in a [recording](#recording-and-playing-input). A program without a window reads no gamepad of the machine; a test sends `WindowReport::Gamepad`. `cargo run -p vibe-input --example gamepads` writes what the gamepads of the machine do. Gamepads are read on Linux, macOS and Windows. There are none yet in a browser, on phones and tablets, in named actions, in the menus of the engine, and in a game that the editor plays in its Viewport ([ADR-0238](../decisions/ADR-0238-gamepads-read-beside-the-window.md)).
 
 ## Named actions
 
