@@ -206,7 +206,7 @@ impl RenderState {
                 new.sheet = Sheet::of(entity, meshes.iter().map(|mesh| (mesh, kind)));
                 for (part_index, mesh) in meshes.iter().enumerate() {
                     let piece = Piece {
-                        entity: entity.entity,
+                        of: entity,
                         piece: part_index as u32,
                         mesh: mesh.clone(),
                         material,
@@ -216,8 +216,6 @@ impl RenderState {
                         glass: [0.0; 2],
                         thin: model::Thin::default(),
                         double_sided: false,
-                        shadow: entity.shadow,
-                        tint: entity.tint,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -228,7 +226,7 @@ impl RenderState {
                 new.sheet = Sheet::of(entity, parts.iter().map(|part| (&part.mesh, part.kind)));
                 for (part_index, part) in parts.iter().enumerate() {
                     let piece = Piece {
-                        entity: entity.entity,
+                        of: entity,
                         piece: part_index as u32,
                         mesh: part.mesh.clone(),
                         material: &part.material,
@@ -238,8 +236,6 @@ impl RenderState {
                         glass: part.glass,
                         thin: part.thin,
                         double_sided: part.double_sided,
-                        shadow: entity.shadow,
-                        tint: entity.tint,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -299,7 +295,7 @@ impl RenderState {
         let chunks = piece.mesh.chunks.iter().zip(water);
         new.objects
             .extend(chunks.map(|(chunk, is_water)| DrawObject {
-                entity: piece.entity,
+                entity: piece.of.entity,
                 vertex_buffer: Arc::clone(&piece.mesh.vertex_buffer),
                 second_coordinates: second.clone(),
                 index_buffer: Arc::clone(&piece.mesh.index_buffer),
@@ -334,8 +330,8 @@ impl RenderState {
         let mut values = ModelUniformPbr::from_material(before.transform, piece.material);
         values.emissive_color[3] = piece.glass[0];
         values.set_pane(piece.glass[1] > 0.0);
-        values.set_light_through(piece.thin.share * piece.tint, piece.thin.picture);
-        values.tint(piece.tint);
+        values.set_light_through(piece.thin.share * piece.of.tint, piece.thin.picture);
+        values.tint(piece.of.tint);
         values.move_to(transform);
         values.set_look(self.looks.row_of(piece.material.look.as_deref()));
         let mut flags = values.texture_params[0] as u32;
