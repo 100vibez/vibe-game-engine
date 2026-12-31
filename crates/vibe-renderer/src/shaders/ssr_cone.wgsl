@@ -1,6 +1,5 @@
 // The cone of a surface's lobe on the screen, for the reflections on the screen
-// (REQ-RND-079, REQ-RND-153). Joined before `ssr_raymarch.wgsl`, `ssr_gather.wgsl` and
-// `ssr_resolve.wgsl`.
+// (REQ-RND-079, REQ-RND-153). Joined before `ssr_gather.wgsl` and `ssr_resolve.wgsl`.
 
 /// How wide the cone of a surface of `roughness` is for each pixel that its ray travels on
 /// the screen. Half of a GGX lobe's light has its half vector within `atan(alpha)` of the
