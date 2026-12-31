@@ -26,7 +26,7 @@ The table of objects has every level of a thing all the time (REQ-RND-155), and 
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_178_a_list_looks_at_the_levels_that_its_view_has` in `crates/vibe-renderer/src/objects/walk.rs`; `req_rnd_178_each_view_looks_at_the_objects_of_its_own_level` in `crates/vibe-engine/src/render/state/scene_objects/level_tests.rs` |
+| 1 | `req_rnd_178_a_list_looks_at_the_levels_that_its_view_has` in `crates/vibe-renderer/src/objects/walk.rs`; `req_rnd_178_each_view_looks_at_the_objects_of_its_own_level` and `req_rnd_178_the_lists_of_the_camera_look_at_the_objects_of_its_level` in `crates/vibe-engine/src/render/state/scene_objects/level_tests.rs` |
 | 2 | `scripts/same_pictures.sh`; `vibe-benchmark counts --check tools/benchmark/counts.json` |
 
 ## Notes

@@ -8,7 +8,7 @@ use vibe_assets::{AssetNames, Assets, MeshInModel, MeshPart, Model, ModelNode};
 use vibe_core::ecs::World;
 use vibe_core::systems::compute_global_transforms;
 use vibe_core::Transform;
-use vibe_renderer::objects::Viewer;
+use vibe_renderer::objects::{ObjectTable, Viewer};
 use vibe_renderer::{Material, Mesh, MeshLevels, QualityTier, RenderConfig};
 
 use super::RenderState;
@@ -117,62 +117,71 @@ fn req_rnd_155_light_sees_the_finest_level_that_has_a_mesh() {
     assert_eq!(traced, 1);
 }
 
-// REQ-RND-178, criterion 1
-#[test]
-fn req_rnd_178_each_view_looks_at_the_objects_of_its_own_level() {
-    // Nodes in the same levels are one object: `a` and `b` in level 0, `a` in 1, `b` from 1 on,
-    // `a` in 2, and `c` and `d`, which have no coarser one, in all. That makes five.
-    let nodes = [
-        ("a_LOD0", 1.0),
-        ("b_LOD0", 1.0),
-        ("c_LOD0", 1.0),
-        ("d_LOD0", 1.0),
-        ("a_LOD1", 1.0),
-        ("b_LOD1", 1.0),
-        ("a_LOD2", 1.0),
-    ];
-    let Some(state) = state_with(model(&nodes), None) else {
-        return;
-    };
+/// The matrix of a camera in which the levels change at a half and at a quarter of its height.
+fn wide_projection() -> Mat4 {
+    directx::perspective(1.0, 1.0, 0.1, 1000.0)
+}
+
+/// Runs `check` with the table for each distance of the camera, whose levels have been chosen, and
+/// the number of objects that the level there has.
+fn at_each_level(state: &RenderState, check: impl Fn(&mut ObjectTable, Vec3, u32)) {
     let (device, queue) = (&state.context.device, &state.context.queue);
     let mut table = state.objects.write().expect("the table of objects");
-    // The levels change at a half and at a quarter of the height of the picture.
-    let projection = directx::perspective(1.0, 1.0, 0.1, 1000.0);
     let by_size = MeshLevels::of(QualityTier::High).at_once();
     for (distance, objects) in [(1.0, 2), (3.5, 3), (50.0, 3)] {
         let eye = Vec3::new(0.0, 0.0, distance);
-        let view = Mat4::from_translation(-eye);
-        let camera = (&view, &projection, eye);
+        let camera = (&Mat4::from_translation(-eye), &wide_projection(), eye);
         table.begin_frame(device, 8);
         table.choose_levels(queue, camera, (by_size, None), 0.0);
-        let viewers = [
-            Viewer::Camera,
-            Viewer::Shown,
-            Viewer::Place {
-                eye,
-                focal: projection.y_axis.y,
-            },
-        ];
-        for viewer in viewers {
+        check(&mut table, eye, objects);
+    }
+}
+
+/// Nodes in the same levels are one object: `a` and `b` in level 0, `a` in 1, `b` from 1 on, `a`
+/// in 2, and `c` and `d`, which have no coarser one, in all. That makes five.
+fn state_with_five_objects() -> Option<RenderState> {
+    let names = [
+        "a_LOD0", "b_LOD0", "c_LOD0", "d_LOD0", "a_LOD1", "b_LOD1", "a_LOD2",
+    ];
+    state_with(model(&names.map(|name| (name, 1.0))), None)
+}
+
+// REQ-RND-178, criterion 1
+#[test]
+fn req_rnd_178_each_view_looks_at_the_objects_of_its_own_level() {
+    let Some(state) = state_with_five_objects() else {
+        return;
+    };
+    let (device, queue) = (&state.context.device, &state.context.queue);
+    at_each_level(&state, |table, eye, objects| {
+        let focal = wide_projection().y_axis.y;
+        let place = Viewer::Place { eye, focal };
+        for viewer in [Viewer::Camera, Viewer::Shown, place] {
             table.begin_frame(device, 8);
             let list = table.list_for(queue, None, viewer, |_| true);
-            assert_eq!(list.instances(), objects, "{viewer:?} at {distance}");
-            assert_eq!(
-                table.objects_walked(),
-                u64::from(objects),
-                "{viewer:?} at {distance}"
-            );
+            let counts = (list.instances(), table.objects_walked());
+            assert_eq!(counts, (objects, u64::from(objects)), "{viewer:?} at {eye}");
         }
         table.begin_frame(device, 8);
         let list = table.list_casters(queue, Viewer::Shown, |_| true);
-        assert_eq!(
-            (list.instances(), table.objects_walked()),
-            (objects, u64::from(objects))
-        );
-        // Solid, with holes, and seen through.
+        let counts = (list.instances(), table.objects_walked());
+        assert_eq!(counts, (objects, u64::from(objects)), "shadows at {eye}");
+    });
+}
+
+// REQ-RND-178, criterion 1
+#[test]
+fn req_rnd_178_the_lists_of_the_camera_look_at_the_objects_of_its_level() {
+    let Some(state) = state_with_five_objects() else {
+        return;
+    };
+    let (device, queue) = (&state.context.device, &state.context.queue);
+    at_each_level(&state, |table, eye, objects| {
         table.begin_frame(device, 8);
-        let lists = table.camera_lists(queue, (&view, &projection), eye, None, None);
-        assert_eq!(lists.opaque.instances(), objects);
-        assert_eq!(table.objects_walked(), 3 * u64::from(objects));
-    }
+        let view = Mat4::from_translation(-eye);
+        let lists = table.camera_lists(queue, (&view, &wide_projection()), eye, None, None);
+        assert_eq!(lists.opaque.instances(), objects, "at {eye}");
+        // Solid, with holes, and seen through.
+        assert_eq!(table.objects_walked(), 3 * u64::from(objects), "at {eye}");
+    });
 }
