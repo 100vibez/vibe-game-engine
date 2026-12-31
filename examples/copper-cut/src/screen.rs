@@ -70,6 +70,14 @@ pub fn set_up(app: &mut App) {
     app.add_system(write);
 }
 
+/// One pixel of a picture 1080 high, in the units that a text is placed in, so that all texts
+/// take the same part of every window.
+#[must_use]
+pub fn unit(size: Option<&ScreenSize>, scale: Option<&DisplayScale>) -> f32 {
+    let high = size.map_or(900.0, |size| size.height as f32);
+    high / 1080.0 / scale.map_or(1.0, |scale| scale.0)
+}
+
 /// The size of a text of the block and where the corner of its box is from the lower
 /// right corner of the picture, for one pixel of the sheet in the units of the window.
 fn placed(text: usize, unit: f32) -> (f32, [f32; 2]) {
@@ -109,9 +117,7 @@ fn write(
     mut texts: Query<(&Written, &mut TextOnScreen)>,
 ) {
     let shows = block.speed && !block.parked && chase.fixed.is_none();
-    // One pixel of the sheet, in the units that a text is placed in.
-    let high = screen.0.get().map_or(900.0, |size| size.height as f32);
-    let unit = high / 1080.0 / screen.1.get().map_or(1.0, |scale| scale.0);
+    let unit = unit(screen.0.get(), screen.1.get());
     for (written, mut shown) in &mut texts {
         let of_block = match written {
             Written::Speed => Some((0, COLOURS.0)),

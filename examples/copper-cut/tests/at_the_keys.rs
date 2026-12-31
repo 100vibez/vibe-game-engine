@@ -4,6 +4,7 @@
 use copper_cut::flow::Stage;
 use copper_cut::keyed::Keyed;
 use vibe_engine::prelude::*;
+use vibe_engine::render::ScreenSize;
 
 /// The game after Enter, with the throttle held from the first frame of the countdown.
 fn counted_down() -> Keyed {
@@ -88,4 +89,28 @@ fn enter_after_the_finish_drives_again_from_the_start() {
     wait(&mut game, 60);
     let away = game.body().0.position.distance(start);
     assert!(away < 0.2, "it stands {away} m from the start");
+}
+
+/// How far the widest text in the middle reaches to each side of it, by the width of a letter
+/// of the engine's font, in a window of this height.
+fn reach_at(game: &mut Keyed, height: u32) -> f32 {
+    let width = height * 16 / 9;
+    game.app.insert_resource(ScreenSize { width, height });
+    game.frame();
+    let world = game.app.world_mut();
+    let mut texts = world.query::<&TextOnScreen>();
+    let widths = texts.iter(world).map(|text| {
+        let letters = text.text.chars().count() as f32;
+        letters * text.look.size * 0.6 / 2.0
+    });
+    widths.fold(0.0, f32::max) / width as f32
+}
+
+#[test]
+fn the_keys_of_the_title_fit_into_a_small_window_as_into_a_large_one() {
+    let mut game = Keyed::at_the_title().expect("the car stands on the road");
+    for height in [540, 720, 1080, 2160] {
+        let reach = reach_at(&mut game, height);
+        assert!((0.3..0.48).contains(&reach), "{reach} at {height}");
+    }
 }

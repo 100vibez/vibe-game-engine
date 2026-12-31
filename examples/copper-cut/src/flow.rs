@@ -13,12 +13,13 @@ use std::time::Duration;
 use vibe_engine::core::Clock;
 use vibe_engine::ecs::{Commands, OptionalRes, Query, Res, ResMut, SystemOrder};
 use vibe_engine::prelude::*;
+use vibe_engine::render::{DisplayScale, ScreenSize};
 
 use crate::chase::Chase;
 use crate::driving::Controls;
 use crate::game::{Driven, Keys};
 use crate::road::FIRST_DRIVE;
-use crate::screen::Block;
+use crate::screen::{self, Block};
 
 /// Over this speed the driver who has passed the finish is told to brake, in m/s.
 const ROLLS: f32 = 0.3;
@@ -236,23 +237,46 @@ pub fn set_up(app: &mut App, end: Option<f64>) {
     app.add_startup_system(make);
     // It changes what the keys ask for, and the car is put where they say in the next frame.
     app.add_system(run.after(crate::game::read_keys));
+    app.add_system(fit);
 }
 
+/// The texts, with the size of the type and the place of each in a picture 1080 high.
+const PLACES: [(Line, f32, ScreenPlace, [f32; 2]); 5] = [
+    (Line::Name, 84.0, ScreenPlace::Center, [0.0, -70.0]),
+    (Line::Keys, 26.0, ScreenPlace::Center, [0.0, 40.0]),
+    (Line::More, 22.0, ScreenPlace::Center, [0.0, 84.0]),
+    (Line::Clock, 44.0, ScreenPlace::Top, [0.0, 34.0]),
+    (Line::Strip, 34.0, ScreenPlace::BottomLeft, [47.0, -62.0]),
+];
+
 fn make(mut commands: Commands) {
-    let text = |size: f32, colour: Vec4, place: ScreenPlace, offset: [f32; 2]| {
-        let look = TextLook::new(size)
-            .with_color(colour)
-            .with_outline(3.0, COLOURS.2);
-        TextOnScreen::new("").with_look(look).at(place, offset)
-    };
-    let middle = ScreenPlace::Center;
-    commands.spawn((Line::Name, text(84.0, COLOURS.1, middle, [0.0, -70.0])));
-    commands.spawn((Line::Keys, text(26.0, COLOURS.0, middle, [0.0, 40.0])));
-    commands.spawn((Line::More, text(22.0, COLOURS.0, middle, [0.0, 84.0])));
-    let top = ScreenPlace::Top;
-    commands.spawn((Line::Clock, text(44.0, COLOURS.0, top, [0.0, 34.0])));
-    let corner = ScreenPlace::BottomLeft;
-    commands.spawn((Line::Strip, text(34.0, COLOURS.0, corner, [47.0, -62.0])));
+    for (line, _, place, offset) in PLACES {
+        commands.spawn((line, TextOnScreen::new("").at(place, offset)));
+    }
+}
+
+/// Gives the texts their sizes and places for the height of the picture.
+fn fit(
+    screen: (OptionalRes<ScreenSize>, OptionalRes<DisplayScale>),
+    mut texts: Query<(&Line, &mut TextOnScreen)>,
+) {
+    let unit = screen::unit(screen.0.get(), screen.1.get());
+    for (line, mut text) in &mut texts {
+        for (_, size, _, offset) in PLACES.iter().filter(|place| place.0 == *line) {
+            let colour = if *line == Line::Name {
+                COLOURS.1
+            } else {
+                COLOURS.0
+            };
+            let look = TextLook::new(size * unit)
+                .with_color(colour)
+                .with_outline(3.0 * unit, COLOURS.2);
+            let offset = offset.map(|away| away * unit);
+            if text.look != look || text.offset != offset {
+                (text.look, text.offset) = (look, offset);
+            }
+        }
+    }
 }
 
 /// What stands in the middle: the large line, and the two under it.
