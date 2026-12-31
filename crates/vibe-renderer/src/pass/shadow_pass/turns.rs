@@ -43,6 +43,15 @@ impl Need {
             Self::Nothing
         }
     }
+
+    /// For how many frames the map has waited after a frame that does not draw it. One that is
+    /// not due any more, since the camera has come back, begins anew.
+    pub(super) fn waited_after(self) -> u32 {
+        match self {
+            Self::Turn(waited) => waited + 1,
+            Self::Nothing | Self::AtOnce => 0,
+        }
+    }
 }
 
 /// The maps that this frame draws anew: all that cannot wait. If there is none, the one that
@@ -80,6 +89,16 @@ mod tests {
     }
 
     impl Drive {
+        /// What a frame leaves of a map, which it has `drawn` or not.
+        fn after(&mut self, map: usize, need: Need, drawn: bool) {
+            if drawn {
+                (self.off[map], self.waited[map]) = (0.0, 0);
+                self.times[map] += 1;
+            } else {
+                self.waited[map] = need.waited_after();
+            }
+        }
+
         /// Drives on for a frame. Returns how many maps it drew.
         fn on(&mut self, step: f32, reaches: &[f32]) -> usize {
             self.off = self.off.map(|off| off + step);
@@ -88,12 +107,7 @@ mod tests {
             });
             let drawn = drawn(&needs);
             for map in 0..MAX_CASCADES {
-                (self.off[map], self.waited[map]) = match (drawn[map], needs[map]) {
-                    (true, _) => (0.0, 0),
-                    (false, Need::Nothing) => (self.off[map], 0),
-                    (false, _) => (self.off[map], self.waited[map] + 1),
-                };
-                self.times[map] += u32::from(drawn[map]);
+                self.after(map, needs[map], drawn[map]);
                 self.furthest = self.furthest.max(self.off[map] / reaches[map]);
             }
             drawn.iter().filter(|drawn| **drawn).count()
@@ -124,6 +138,17 @@ mod tests {
         assert_eq!(drawn(&[Turn(0), Turn(1), Nothing, Turn(1)]), only(1));
         assert_eq!(drawn(&[Turn(0), Turn(1), Turn(4), Turn(2)]), only(2));
         assert_eq!(drawn(&[Nothing; MAX_CASCADES]), [false; MAX_CASCADES]);
+    }
+
+    /// A map that waited while the camera went away and came back does not go before one that
+    /// has been due for longer.
+    #[test]
+    fn req_rnd_176_a_map_that_is_not_due_any_more_begins_anew() {
+        let mut waited = 0;
+        for (off, expected) in [(1.1, 1), (1.2, 2), (0.9, 0), (1.1, 1)] {
+            waited = Need::of_move(off, 10.0, waited).waited_after();
+            assert_eq!(waited, expected, "{off} m away");
+        }
     }
 
     /// Criteria 3 and 4: what cannot wait is drawn, all of it, and the others wait then.
