@@ -3,9 +3,13 @@
 //! `cargo run --release -p copper-cut --bin listen -- <file.wav> [seat]` is heard from behind
 //! the car, or with `seat` from the driver's seat. With `gutter` the right wheels go through
 //! the pools at the edge of the road, which the line of the proof run leaves out.
+//!
+//! With `COPPER_ROUTE=<pack>` it is the drive of that route to its end instead, step for step
+//! the one of its films, so the file lies under a film from its first picture on.
 
 use copper_cut::autopilot::LANE;
-use copper_cut::sound::run::{run_along, GUTTER, RATE};
+use copper_cut::route;
+use copper_cut::sound::run::{run_along, run_on, GUTTER, RATE};
 
 fn main() -> Result<(), String> {
     let mut asked = std::env::args().skip(1);
@@ -13,10 +17,20 @@ fn main() -> Result<(), String> {
     let asked: Vec<String> = asked.collect();
     let is_asked = |word: &str| asked.iter().any(|asked| asked == word);
     let right = if is_asked("gutter") { GUTTER } else { LANE };
-    let run = run_along(right, is_asked("seat"));
+    let run = match route::folder() {
+        Some(pack) => run_on(&route::read(&pack)?, &pack, is_asked("seat"))?,
+        None => run_along(right, is_asked("seat")),
+    };
     let bytes = wave(&run.frames);
     std::fs::write(&file, bytes).map_err(|error| format!("{file}: {error}"))?;
-    println!("{file}: {} s", run.frames.len() / RATE as usize);
+    println!("{file}: {:.2} s", run.frames.len() as f32 / RATE as f32);
+    let slid = run.slides.iter().filter(|slide| **slide > 0.05).count();
+    if let Some(last) = run.stations.last().filter(|_| !run.slides.is_empty()) {
+        println!(
+            "to {last:.1} m in {} steps, the tyres slid in {slid}",
+            run.slides.len()
+        );
+    }
     Ok(())
 }
 

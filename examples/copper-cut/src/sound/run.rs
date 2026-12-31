@@ -1,16 +1,19 @@
 //! The sound of the proof run, without a sound device: to listen to it from a file, and to
 //! test what is heard on the road itself.
 
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use vibe_engine::physics::VehicleState;
 
-use super::{car_slide, car_wet_load, wheels_on, Heard, Mixer, Said};
-use crate::autopilot::LANE;
+use super::{car_slide, car_wet_load, wheels_on, Beside, Heard, Mixer, Said};
+use crate::autopilot::{pace_to, LANE};
 use crate::car::WHEELBASE;
+use crate::collision;
 use crate::driving::Controls;
 use crate::game::{engine_now, Car};
 use crate::road;
+use crate::route::Route;
 use crate::sim::Sim;
 
 /// The samples in a second.
@@ -33,6 +36,8 @@ pub struct Run {
     pub iron: [f64; 2],
     /// The seconds at which each axle came into a pool.
     pub pools: [Vec<f64>; 2],
+    /// How much the tyres slid in each step, from 0 to 1, on the route of a pack.
+    pub slides: Vec<f32>,
 }
 
 impl Run {
@@ -99,6 +104,54 @@ pub fn run_along(right: f64, inside: bool) -> Run {
     let iron = heard.now.hits.each_ref();
     run.iron = iron.map(|hit| hit.load(Ordering::Relaxed) as f64 / 1.0e6);
     run
+}
+
+/// The steps in which the car settles on its wheels before the drive of a route begins, and the
+/// most steps of that drive: five minutes. Both are those of the films of a route.
+const SETTLES: u32 = 120;
+const MOST_ON_A_ROUTE: u32 = 18_000;
+
+/// Drives the route of a pack to its end as the films of it do, and makes its sound, from the
+/// seat or from behind the car. The first frame of the sound is that of the first step.
+///
+/// # Errors
+///
+/// When the solid things of the pack cannot be read, or when the car does not come to the end.
+pub fn run_on(route: &Route, pack: &Path, inside: bool) -> Result<Run, String> {
+    let solids = collision::read(&collision::folder_of(pack))?;
+    let mut sim = Sim::on_solids(&solids, route.start);
+    sim.course = Some(route.course.clone());
+    sim.line = (route.lane, Some(0.0));
+    let mut heard = Heard {
+        beside: Beside::of_pack(pack),
+        ..Default::default()
+    };
+    let mut mixer = Mixer::new(&heard.now, RATE);
+    let mut run = Run::default();
+    for step in 0..SETTLES + MOST_ON_A_ROUTE {
+        let settles = step < SETTLES;
+        if !settles {
+            sim.line.1 = Some(pace_to(route.end, sim.surveyed()));
+        }
+        let controls = sim.step_with_autopilot();
+        heard.tell(&said(&sim, controls, inside));
+        let frames = (0..RATE / STEPS).map(|_| mixer.frame(&heard.now));
+        if settles {
+            // The idle and the levels settle too, unheard.
+            frames.for_each(drop);
+            continue;
+        }
+        run.frames.extend(frames);
+        run.stations.push(sim.surveyed());
+        run.slides.push(heard.now.slide.get());
+        if sim.surveyed() > route.end - 30.0 && sim.speed().abs() < 0.05 {
+            return Ok(run);
+        }
+    }
+    let last = run.stations.last().copied().unwrap_or_default();
+    Err(format!(
+        "the car did not come to the end, only to {last:.0} m"
+    ))
 }
 
 /// What the game would tell the sound of this step.
