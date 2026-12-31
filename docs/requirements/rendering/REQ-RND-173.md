@@ -5,7 +5,7 @@
 | ID | REQ-RND-173 |
 | Area | Rendering |
 | Priority | High |
-| Status | Proposed |
+| Status | Implemented |
 | Source | Issue #1332, from the shadows of overhead wires on snow; seen again under trees on a wet road |
 | Crates | `vibe-renderer`, `vibe-engine` |
 
