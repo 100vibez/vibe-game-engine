@@ -64,29 +64,33 @@ fn req_phys_018_a_capsule_that_begins_in_a_wall_and_a_floor_gets_the_nearer_one(
     assert!(hit.normal1.x > 0.9999, "the wall: {hit:?}");
 }
 
-/// Every shape in the corner, nearer to the wall, nearer to the floor and as near to both,
-/// at three turns.
+/// Places in the corner, nearer to the wall, nearer to the floor and as near to both, each at
+/// three turns.
+fn places() -> Vec<Pose> {
+    let near = [0.10_f32, 0.20, 0.25, 0.27];
+    let across = near.iter().flat_map(|x| near.map(|y| (*x, y)));
+    let along = across.flat_map(|(x, y)| [0.0_f32, 0.4, -0.5].map(|z| Vec3::new(x, y, z)));
+    let turned = along.flat_map(|at| {
+        [0.0_f32, 0.3, 1.2].map(|turn| Pose::from_parts(at, Quat::from_rotation_z(turn)))
+    });
+    turned.collect()
+}
+
+/// Every shape at every place in the corner.
 #[test]
 fn req_phys_018_every_shape_that_begins_in_several_triangles_gets_the_nearest_to_its_middle() {
     let triangles = corner();
     let mesh = mesh_of(&triangles);
-    let places = [0.10_f32, 0.20, 0.25, 0.27];
     for (name, shape, _) in shapes() {
         let (mut wrong, mut both) = (Vec::new(), 0);
-        for (x, y) in places.iter().flat_map(|x| places.map(|y| (*x, y))) {
-            for (z, turn) in [0.0_f32, 0.4, -0.5]
-                .into_iter()
-                .flat_map(|z| [0.0_f32, 0.3, 1.2].map(|turn| (z, turn)))
-            {
-                let pose = Pose::from_parts(Vec3::new(x, y, z), Quat::from_rotation_z(turn));
-                let options = ShapeCastOptions::with_max_time_of_impact(0.1);
-                let hit = hit((&pose, Vec3::NEG_Y), &mesh, &*shape, options).expect("a hit");
-                let (nearest, count) = nearest(&triangles, &pose, &*shape);
-                let (number, alone) = nearest.expect("it begins in a triangle");
-                both += u32::from(count == 2);
-                if (hit.subshape1, bits(&hit)) != (number, bits(&alone)) {
-                    wrong.push((x, y, z, turn));
-                }
+        for pose in places() {
+            let options = ShapeCastOptions::with_max_time_of_impact(0.1);
+            let hit = hit((&pose, Vec3::NEG_Y), &mesh, &*shape, options).expect("a hit");
+            let (nearest, count) = nearest(&triangles, &pose, &*shape);
+            let (number, alone) = nearest.expect("it begins in a triangle");
+            both += u32::from(count == 2);
+            if (hit.subshape1, bits(&hit)) != (number, bits(&alone)) {
+                wrong.push(pose);
             }
         }
         assert!(both > 100, "{name}: only {both} casts begin in both");
