@@ -287,13 +287,16 @@ pub fn run(
     mut texts: Query<(&Line, &mut TextOnScreen)>,
 ) {
     let driven = &seen.0;
-    // The drive starts when the road and the car are read and the car stands on it.
+    // The drive starts when the road and the car are read and the car stands on it. After that
+    // nothing asks for it: in a pause a wheel that is in the air stays there.
     let is_ready = seen.1.get().is_none_or(AssetQueue::is_idle) && driven.loads[0] > 0.0;
     let pad = Asked::of(&pads);
     // Start is what a hand goes to first at a title, where there is nothing to pause.
-    let starts = pad.pause && flow.stage == Stage::Title;
+    let is_title = flow.stage == Stage::Title;
+    let starts = pad.pause && is_title;
     let asks = Asks {
-        enter: (keyboard.just_pressed(KeyCode::Enter) || pad.enter || starts) && is_ready,
+        enter: (keyboard.just_pressed(KeyCode::Enter) || pad.enter || starts)
+            && (is_ready || !is_title),
         pause: keyboard.just_pressed(KeyCode::Escape) || pad.pause,
         restart: keys.back_to_start,
         by_program: keys.autopilot,

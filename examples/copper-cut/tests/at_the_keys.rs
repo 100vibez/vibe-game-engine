@@ -59,6 +59,27 @@ fn a_pause_holds_the_car_and_the_clock() {
     assert!(game.body().0.position.distance(stands) > 1.0);
 }
 
+/// The car is put back a little over the road and falls on it. In a pause the wheels stay as
+/// they are, so one that is in the air carries nothing until the drive goes on.
+#[test]
+fn enter_ends_a_pause_with_a_wheel_in_the_air() {
+    let mut game = counted_down();
+    wait(&mut game, 400);
+    let mut in_the_air = 0;
+    for frames in 0..12 {
+        tap(&mut game, KeyCode::R);
+        wait(&mut game, frames);
+        tap(&mut game, KeyCode::Escape);
+        assert!(game.flow().is_paused, "{frames} frames after the way back");
+        wait(&mut game, 60);
+        in_the_air += u32::from(game.driven().loads[0] <= 0.0);
+        tap(&mut game, KeyCode::Enter);
+        assert!(!game.flow().is_paused, "{frames} frames after the way back");
+        wait(&mut game, 60);
+    }
+    assert!(in_the_air > 0, "no pause had the first wheel in the air");
+}
+
 #[test]
 fn backspace_puts_the_car_at_the_start_with_a_new_countdown() {
     let mut game = counted_down();
@@ -89,6 +110,26 @@ fn enter_after_the_finish_drives_again_from_the_start() {
     wait(&mut game, 60);
     let away = game.body().0.position.distance(start);
     assert!(away < 0.2, "it stands {away} m from the start");
+}
+
+/// The car can come to the finish with a wheel in the air, and Enter counts there too.
+#[test]
+fn enter_drives_again_with_a_wheel_in_the_air_at_the_finish() {
+    let mut game = counted_down();
+    wait(&mut game, 200);
+    let finish = game.flow().finish();
+    game.put_at(finish - 20.0);
+    wait(&mut game, 240);
+    assert_eq!(game.flow().stage, Stage::Finished);
+    // A car that is put on the road is put a little over it.
+    game.put_at(finish);
+    let falls = (0..5).any(|_| {
+        game.frame();
+        game.driven().loads[0] <= 0.0
+    });
+    assert!(falls, "the first wheel stands on the road");
+    tap(&mut game, KeyCode::Enter);
+    assert_eq!(game.flow().stage, Stage::Countdown);
 }
 
 /// How far the widest text in the middle reaches to each side of it, by the width of a letter

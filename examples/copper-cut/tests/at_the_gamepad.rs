@@ -118,6 +118,26 @@ fn a_button_each_for_the_pause_the_view_the_road_and_the_start() {
     assert_eq!(game.flow().stage, Stage::Countdown);
 }
 
+/// The car is put back a little over the road and falls on it. In a pause the wheels stay as
+/// they are, so one that is in the air carries nothing until the drive goes on.
+#[test]
+fn a_pause_with_a_wheel_in_the_air_ends_when_it_is_asked_to() {
+    let mut game = driving(120);
+    let mut in_the_air = 0;
+    for frames in 0..12 {
+        tap(&mut game, GamepadButton::East);
+        wait(&mut game, frames);
+        tap(&mut game, GamepadButton::Start);
+        assert!(game.flow().is_paused, "{frames} frames after the way back");
+        wait(&mut game, 60);
+        in_the_air += u32::from(game.driven().loads[0] <= 0.0);
+        tap(&mut game, GamepadButton::South);
+        assert!(!game.flow().is_paused, "{frames} frames after the way back");
+        wait(&mut game, 60);
+    }
+    assert!(in_the_air > 0, "no pause had the first wheel in the air");
+}
+
 #[test]
 fn the_start_button_starts_at_the_title() {
     let mut game = Keyed::at_the_title().expect("the car stands on the road");
