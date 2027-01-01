@@ -145,7 +145,8 @@ impl Terrains {
 /// Reads the terrains that are new or name another folder, with their colliders, and takes
 /// away what was made of those that are gone. It changes nothing but its own record and,
 /// by commands, the entities of its colliders. The commands are done when the phase ends,
-/// so the steps of physics of the same frame have the colliders, or have them no more.
+/// so the steps of physics of the same frame have the colliders, or have them no more. In a
+/// frame without a step the queries of physics have the ground from before it.
 fn follow_in_frame(
     named: Query<(Entity, &Terrain)>,
     mut terrains: ResMut<Terrains>,

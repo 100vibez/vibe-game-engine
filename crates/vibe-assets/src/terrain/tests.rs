@@ -150,6 +150,59 @@ fn req_asset_045_a_header_without_a_tile_or_with_a_tile_too_far_is_refused() {
     assert!(TerrainHeader::parse(&beyond).is_err());
 }
 
+/// Numbers that the text can hold and that the numbers of 32 bits of the picture and of physics
+/// cannot (the review of pull request 1730): the ground was then at no place, or had no collider
+/// and no reason.
+#[test]
+fn req_asset_045_a_header_whose_numbers_do_not_fit_in_32_bits_is_refused() {
+    let good = small_header("[0, 0]", "[0, 0]");
+    let read = |changes: &[(&str, &str)]| {
+        let mut text = good.clone();
+        for (from, to) in changes {
+            assert!(text.contains(from), "the header has {from}");
+            text = text.replace(from, to);
+        }
+        TerrainHeader::parse(&text)
+    };
+    let (finest, next) = (r#""spacing": 0.5"#, r#""spacing": 2.0"#);
+    let (low, high) = (r#""height_min": 0.0"#, r#""height_max": 65.535"#);
+    let origin = r#""origin": [0, 0]"#;
+    let refused: [&[(&str, &str)]; 11] = [
+        &[(origin, r#""origin": [1e39, 0]"#)],
+        &[(origin, r#""origin": [0, -1e39]"#)],
+        // A number of 32 bits holds this one, and not the next post beside it.
+        &[(origin, r#""origin": [8388600, 0]"#)],
+        &[(finest, r#""spacing": 1e39"#), (next, r#""spacing": 4e39"#)],
+        &[
+            (finest, r#""spacing": 1e-39"#),
+            (next, r#""spacing": 4e-39"#),
+        ],
+        // Four times the first spacing is more than a number of 64 bits holds.
+        &[
+            (finest, r#""spacing": 1e308"#),
+            (next, r#""spacing": 1e308"#),
+        ],
+        &[(finest, r#""spacing": 1e17"#), (next, r#""spacing": 4e17"#)],
+        &[
+            (low, r#""height_min": -3e38"#),
+            (high, r#""height_max": 3e38"#),
+        ],
+        &[(high, r#""height_max": 1e39"#)],
+        &[(high, r#""height_max": 3e38"#)],
+        &[(high, r#""height_max": 1e-44"#)],
+    ];
+    for changes in refused {
+        let header = read(changes);
+        assert!(
+            matches!(header, Err(TerrainError::Number(_))),
+            "{changes:?}: {header:?}"
+        );
+    }
+    // The last place at which the posts are told apart: 2 to the power of 24 posts of 0.5 m.
+    let last = read(&[(origin, r#""origin": [8388576, -8388608]"#)]);
+    assert!(last.is_ok(), "{last:?}");
+}
+
 #[test]
 fn req_asset_045_the_maps_of_a_tile_are_read_by_rows_with_the_lower_byte_first() {
     // Three posts a side: the codes 0, 1, 2 in the first row, and 0x0102 last.

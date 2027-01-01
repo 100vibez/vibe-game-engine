@@ -17,6 +17,11 @@ pub const STEP: i32 = 4;
 /// of 32 bits, with room for the sums that are made with them.
 pub const FURTHEST_POST: i64 = 1 << 24;
 
+/// The longest length that a terrain can have, in metres, and the shortest is one divided by
+/// it: a number of 32 bits holds the square of each, which what draws and what collides make
+/// of them.
+const LONGEST: f64 = 1e18;
+
 /// One tile of one level: the level, counted from the finest, and the tile's column and row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TileAt {
@@ -124,6 +129,7 @@ impl TerrainHeader {
         }
         nested(&levels)?;
         within_reach(&levels, text.tile_cells)?;
+        told_apart(&levels, text.tile_cells, text.origin)?;
         let road = text.road.map(|road| road.tiles).unwrap_or_default();
         let mut once = BTreeSet::new();
         if let Some(twice) = road.iter().find(|tile| !once.insert(**tile)) {
@@ -199,9 +205,15 @@ fn numbers(text: &Text) -> Result<(), TerrainError> {
     if !text.origin.iter().all(|at| at.is_finite()) {
         return Err(TerrainError::Number("the origin is not a number"));
     }
-    let heights = text.height_min.is_finite() && text.height_max.is_finite();
-    if !heights || text.height_max <= text.height_min {
+    let (low, high) = (text.height_min, text.height_max);
+    if !low.is_finite() || !high.is_finite() || high <= low {
         return Err(TerrainError::Number("height_max must be above height_min"));
+    }
+    let highest = f64::from(low.abs().max(high.abs()));
+    if highest > LONGEST || (high - low) / f32::from(u16::MAX) < f32::MIN_POSITIVE {
+        return Err(TerrainError::Number(
+            "the heights are too large or too close for numbers of 32 bits",
+        ));
     }
     if !text.tile_cells.is_power_of_two() || text.tile_cells < 4 || text.tile_cells > 1024 {
         return Err(TerrainError::Number(
@@ -221,6 +233,12 @@ fn numbers(text: &Text) -> Result<(), TerrainError> {
     if !first.is_finite() || first <= 0.0 {
         return Err(TerrainError::Number(
             "the spacing of the finest level must be above zero",
+        ));
+    }
+    let is_length = |level: &LevelText| (1.0 / LONGEST..=LONGEST).contains(&level.spacing);
+    if !text.levels.iter().all(is_length) {
+        return Err(TerrainError::Number(
+            "a spacing is too large or too small for numbers of 32 bits",
         ));
     }
     for (level, pair) in text.levels.windows(2).enumerate() {
@@ -272,6 +290,34 @@ fn within_reach(levels: &[TerrainLevel], tile_cells: u32) -> Result<(), TerrainE
             .find(|tile| !tile.iter().all(|at| reached(*at)))
         {
             return Err(TerrainError::TooFar { level, tile: *tile });
+        }
+    }
+    Ok(())
+}
+
+/// Every post has a place of its own in the world in numbers of 32 bits: with the origin of
+/// the terrain, no tile goes further from zero than [`FURTHEST_POST`] times the finest spacing,
+/// nor than [`LONGEST`].
+fn told_apart(
+    levels: &[TerrainLevel],
+    tile_cells: u32,
+    origin: [f64; 2],
+) -> Result<(), TerrainError> {
+    let Some(finest) = levels.first() else {
+        return Ok(());
+    };
+    let furthest = (FURTHEST_POST as f64 * finest.spacing).min(LONGEST);
+    for level in levels {
+        let size = level.spacing * f64::from(tile_cells);
+        let is_near = |(from, at): (&f64, &i32)| {
+            let first = from + f64::from(*at) * size;
+            first.abs() <= furthest && (first + size).abs() <= furthest
+        };
+        let all = |tile: &[i32; 2]| origin.iter().zip(tile).all(is_near);
+        if !level.tiles.iter().all(all) {
+            return Err(TerrainError::Number(
+                "the ground lies too far from the origin of the world for its spacing",
+            ));
         }
     }
     Ok(())

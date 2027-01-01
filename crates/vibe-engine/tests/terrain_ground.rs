@@ -321,7 +321,20 @@ fn req_phys_046_a_folder_that_nothing_can_be_made_of_makes_no_collider_and_no_pa
         &header_of("[134217728, 0]", "[33554432, 0]"),
         &[(0, 134_217_728, 0), (1, 33_554_432, 0)],
     );
-    for folder in [empty, far] {
+    // Numbers that become no number, or an endless one, in 32 bits.
+    let good = header_of("[0, 0]", "[0, 0]");
+    let wide = good
+        .replace(": 0.5,", ": 1e39,")
+        .replace(": 2.0,", ": 4e39,");
+    let tall = good
+        .replace(": 0.0,", ": -3e38,")
+        .replace(": 65.535", ": 3e38");
+    let away = good.replace("[0, 0], \"height_min", "[1e39, 0], \"height_min");
+    let odd = [("wide", wide), ("tall", tall), ("away", away)].map(|(name, header)| {
+        assert_ne!(header, good, "{name}");
+        folder_of(&format!("odd-{name}"), &header, &[(0, 0, 0), (1, 0, 0)])
+    });
+    for folder in [empty, far].into_iter().chain(odd) {
         let mut app = App::new();
         app.add_plugin(CorePlugin);
         app.add_plugin(PhysicsPlugin);

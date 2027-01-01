@@ -35,12 +35,14 @@ The ground of a route or of an open world is too large for one model, and it is 
 
 ## Verification
 
-- Criteria 1 to 4: the tests `req_asset_045_*` in `crates/vibe-assets/src/terrain/tests.rs`, one for each criterion in this order, and for criterion 3 also `req_asset_045_a_header_without_a_tile_or_with_a_tile_too_far_is_refused`.
+- Criteria 1 to 4: the tests `req_asset_045_*` in `crates/vibe-assets/src/terrain/tests.rs`, one for each criterion in this order, and for criterion 3 also `req_asset_045_a_header_without_a_tile_or_with_a_tile_too_far_is_refused` and `req_asset_045_a_header_whose_numbers_do_not_fit_in_32_bits_is_refused`.
 
 ## Notes
 
 A terrain in this form is checked before it is read: the posts of common edges are equal, and a post of a coarser level has the number of the finer level's post at its place. The reader does not test these; a terrain that breaks them is drawn with a crack. The posts along the outer edge of the finer tiles need not lie on the line between the coarser posts: the renderer draws that edge at the posts of the level beyond it ([REQ-RND-161](../rendering/REQ-RND-161.md), criterion 2). A tool that wants no visible change of shape just inside that edge still keeps them near that line. A level can end against one that is at most as many levels wider as there are levels whose spacing fits in a side of a tile: one for tiles of 4 cells, two from 16, three from 64.
 
 The reader also refuses, with the reason, what criterion 3 does not name: an origin that is not a number, no level, more than 255 layers, a terrain of which no level has a tile, a tile of the road that is named twice, and a tile with a post further than 2 to the power of 24 posts of the finest level from the origin along x or z (`FURTHEST_POST`). Further out a number of 32 bits with a point does not tell two neighbouring posts apart, and what draws the ground and what makes its collider count the posts in whole numbers of 32 bits.
+
+The text holds larger numbers than the picture and physics, which have 32 bits for a length. So the reader refuses, too: a spacing or a height whose square such a number cannot hold (a spacing outside 1e-18 m to 1e18 m, a height further than 1e18 m from 0), heights so close that one step of the code is no number, and a ground that lies, with its origin, further from the origin of the world than 2 to the power of 24 times its finest spacing, where two neighbouring posts have one place. With posts 0.25 m apart that is 4,194 km.
 
 Not in this version: the pictures of the layers and the map that says which layer lies where (issue #1620, the second part).
