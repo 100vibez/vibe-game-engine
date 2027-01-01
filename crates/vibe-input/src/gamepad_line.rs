@@ -156,12 +156,22 @@ impl GamepadLine {
     }
 }
 
+/// What a report says of a gamepad or of the focus. A value that is no number says nothing, also
+/// not that its gamepad is there.
+fn said(report: WindowReport) -> Option<Said> {
+    match report {
+        WindowReport::Gamepad { pad, change } => {
+            is_valid(&change).then_some(Said::Gamepad((pad, change)))
+        }
+        WindowReport::Focused(focused) => Some(Said::Focused(focused)),
+        _ => None,
+    }
+}
+
 /// Puts a report into the line, if it is one of a gamepad or of the focus.
 pub(crate) fn enter(world: &mut World, report: WindowReport) {
-    let said = match report {
-        WindowReport::Gamepad { pad, change } => Said::Gamepad((pad, change)),
-        WindowReport::Focused(focused) => Said::Focused(focused),
-        _ => return,
+    let Some(said) = said(report) else {
+        return;
     };
     let playing = world.resource::<InputPlayer>().playing();
     let mut line = world.resource_mut::<GamepadLine>();
@@ -183,15 +193,12 @@ pub(crate) fn walk(
     let playing = player.playing();
     let mut all = std::mem::take(&mut line.line);
     // A test can say what a gamepad does without a window.
-    all.extend(reports.read().filter_map(|report| match *report {
-        WindowReport::Gamepad { pad, change } => Some((playing, Said::Gamepad((pad, change)))),
-        _ => None,
-    }));
+    let sent = reports.read().copied();
+    let sent = sent.filter(|report| matches!(report, WindowReport::Gamepad { .. }));
+    all.extend(sent.filter_map(said).map(|said| (playing, said)));
     for (_, said) in &all {
         line.note(*said);
     }
-
-    let said = line.sort(&mut pads, all, playing, recorder.is_starting());
 
     // At a load everything is let go of, in the game that plays a recording too (REQ-INPUT-020).
     let (enters, loads) = if player.steps() {
@@ -200,15 +207,22 @@ pub(crate) fn walk(
         (recorder.enters_load(), recorder.waits())
     };
     if enters {
+        // A recording that is made has to have it from a load that is not its own.
+        if player.steps() {
+            let let_go = pads.iter().map(|pad| (pad.id(), GamepadChange::LetGo));
+            line.waited.extend(let_go);
+        }
         pads.clear();
     }
+    let counts = line.sort(&mut pads, all, playing, recorder.is_starting());
+
     let waits = wait.get().is_some() || loads;
     let waited = std::mem::replace(&mut line.waits, waits);
     if !waits {
         if waited || enters {
             pads.ask();
         }
-        line.take_step(&mut pads, said);
+        line.take_step(&mut pads, counts);
         return;
     }
     // What is held is let go of. In a recording that plays, that is in its next step already.
@@ -216,5 +230,9 @@ pub(crate) fn walk(
         let releases = pads.releases();
         line.waited.extend(releases);
     }
-    line.wait(&mut pads, said, playing.is_some());
+    line.wait(&mut pads, counts, playing.is_some());
+    // The load of the recording that plays is no wait for the one that is made.
+    if player.steps() && wait.get().is_none() {
+        line.take_step(&mut pads, Vec::new());
+    }
 }

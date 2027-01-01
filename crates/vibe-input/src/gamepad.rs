@@ -207,6 +207,13 @@ impl Gamepad {
         value != before && self.is_moved(axis)
     }
 
+    /// Lets go of everything, without a button that tells it.
+    fn let_go(&mut self) {
+        self.held.clear();
+        self.buttons.clear();
+        self.axes.clear();
+    }
+
     /// Whether a stick or a trigger stands outside its dead zone.
     fn is_held(&self) -> bool {
         GamepadAxis::ALL.into_iter().any(|axis| self.is_moved(axis))
@@ -344,6 +351,10 @@ impl Gamepads {
                 pad.set(axis, layout.value(axis, value));
                 false
             }
+            GamepadChange::LetGo => {
+                pad.let_go();
+                false
+            }
             GamepadChange::Connected | GamepadChange::Removed => false,
         };
         if is_used {
@@ -385,11 +396,7 @@ impl Gamepads {
 
     /// Lets go of everything, without telling the game of a button that goes up.
     pub(crate) fn clear(&mut self) {
-        for pad in self.pads.values_mut() {
-            pad.held.clear();
-            pad.buttons.clear();
-            pad.axes.clear();
-        }
+        self.pads.values_mut().for_each(Gamepad::let_go);
     }
 
     /// Takes every gamepad for the rest of this frame: for the systems that run after, no

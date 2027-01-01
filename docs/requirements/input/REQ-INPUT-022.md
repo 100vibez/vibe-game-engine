@@ -35,7 +35,7 @@ Tests in `crates/vibe-input/tests/gamepads.rs`:
 | 1, 2 | `req_input_022_a_stick_grows_from_the_end_of_its_dead_zone_to_one` |
 | 3 | `req_input_022_a_trigger_grows_from_the_end_of_its_dead_zone_to_one` |
 | 4, 5 | `req_input_022_the_game_sets_the_dead_zone_also_for_what_is_connected`; for the recording `req_input_021_a_recording_gives_every_frame_the_same_gamepad_again` in `crates/vibe-input/tests/gamepad_recording.rs` |
-| 6 | `req_input_022_a_value_that_is_no_number_changes_nothing`, `req_input_022_a_dead_zone_that_is_none_does_not_move_a_gamepad`; `req_input_022_a_value_that_is_no_number_is_not_recorded` in `crates/vibe-input/tests/gamepad_recording.rs` |
+| 6 | `req_input_022_a_value_that_is_no_number_changes_nothing`, `req_input_022_a_value_that_is_no_number_makes_no_gamepad_known`, `req_input_022_a_dead_zone_that_is_none_does_not_move_a_gamepad`; `req_input_022_a_value_that_is_no_number_is_not_recorded` and `req_input_022_a_value_in_a_file_that_is_no_number_gets_into_no_recording` in `crates/vibe-input/tests/gamepad_recording.rs` |
 
 ## Notes
 

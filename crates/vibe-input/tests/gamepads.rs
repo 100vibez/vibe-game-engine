@@ -2,7 +2,9 @@
 //! the reports that a window would hand over.
 
 use vibe_core::{App, GamepadAxis, GamepadButton, GamepadChange, InputGate, WindowReport};
-use vibe_input::{DeadZone, Gamepad, GamepadLayout, Gamepads, InputPlugin, Stick};
+use vibe_input::{
+    DeadZone, Gamepad, GamepadLayout, Gamepads, InputPlugin, InputRecorder, StepsWait, Stick,
+};
 
 fn app() -> App {
     let mut app = App::new();
@@ -407,4 +409,56 @@ fn req_input_023_a_layout_is_read_from_the_settings_of_a_player() {
         [(GamepadButton::South, GamepadButton::East)]
     );
     assert!(layout.turned.is_empty());
+}
+
+/// A gamepad that nothing was heard of yet, with a stick that gives no number: as the window hands
+/// it over, and as a test sends it.
+#[test]
+fn req_input_022_a_value_that_is_no_number_makes_no_gamepad_known() {
+    let (stick, trigger) = (GamepadAxis::LeftStickX, GamepadAxis::RightTrigger);
+    let stands = |value| GamepadChange::Stands {
+        axis: trigger,
+        value,
+    };
+    let wrong = [
+        axis(stick, f32::NAN),
+        axis(trigger, f32::INFINITY),
+        stands(f32::NAN),
+        stands(f32::NEG_INFINITY),
+    ];
+    let borders: [fn(&mut App); 4] = [
+        |_| {},
+        |app| app.world_mut().resource_mut::<InputRecorder>().start(),
+        |app| {
+            app.update();
+            app.world_mut().resource_mut::<InputRecorder>().start();
+        },
+        |app| {
+            app.insert_resource(StepsWait);
+        },
+    ];
+    for change in wrong {
+        for (place, border) in borders.iter().enumerate() {
+            let ways: [fn(&mut App, GamepadChange); 2] = [
+                |app, change| {
+                    let report = WindowReport::Gamepad { pad: 7, change };
+                    InputGate::default().admit(app.world_mut(), report);
+                },
+                |app, change| {
+                    let report = WindowReport::Gamepad { pad: 7, change };
+                    app.world_mut().send_event(report);
+                },
+            ];
+            for (way, say) in ways.iter().enumerate() {
+                let mut app = app();
+                app.update();
+                say(&mut app, change);
+                border(&mut app);
+                app.update();
+                app.world_mut().remove_resource::<StepsWait>();
+                app.update();
+                assert!(pads(&app).is_empty(), "{change:?}, {place}, {way}");
+            }
+        }
+    }
 }

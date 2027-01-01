@@ -119,4 +119,7 @@ pub enum GamepadChange {
         /// As for [`Self::Axis`].
         value: f32,
     },
+    /// Nothing of it is held any more, and no button tells that it went up: at a load of a
+    /// recording.
+    LetGo,
 }

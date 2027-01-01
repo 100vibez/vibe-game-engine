@@ -37,6 +37,7 @@ Option 2 of each.
 - The library's own dead zone is off. The game sets one (REQ-INPUT-022), and a recording has the values of the device, so that a later dead zone applies to an old recording too.
 - At the start of the game, when the window gets the focus back, when a recording starts, and when one has ended, the reader says which gamepads there are and how their sticks and triggers stand. The library sends no event for a gamepad that was there before the game, and without this a trigger that is held through would read 0 until it moves.
 - Where a stick or a trigger stands is a report of its own (`GamepadChange::Stands`), beside the one that it moved. Otherwise a gamepad that lies there with a held trigger would take the game out of the hand of the player each time the window gets the focus.
+- That everything is let go of at a load, without a button that tells it, is a report too (`GamepadChange::LetGo`). Only a recording that is made while another one plays needs it: the load is not its own, so nothing else in its file says it.
 - A recording starts without a gamepad, and the reader says in its first frame which there are. So the game that is recorded and the one that is played begin the same, and a button that was held before counts in neither.
 - A button is named by its place (`South`, `East`, `West`, `North`), because what is printed on it differs from maker to maker.
 

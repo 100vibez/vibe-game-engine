@@ -4,6 +4,7 @@
 
 mod game;
 mod machine;
+mod tape;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -21,6 +22,8 @@ enum Op {
     Release(usize),
     Pull(usize),
     Rest(usize),
+    /// A stick of the second gamepad gives no number, whether it is there or not.
+    Nonsense,
     Focus(bool),
     /// The borders of a recording that is made.
     Start,
@@ -32,6 +35,8 @@ enum Op {
     /// The borders of a recording that plays.
     Play,
     PlayWithLoads,
+    /// As the one before, and it has a load.
+    PlayAcrossLoad,
     StopPlaying,
     /// The first picture of a game is prepared, and is there.
     Wait,
@@ -41,22 +46,22 @@ enum Op {
 use Op::*;
 
 #[rustfmt::skip]
-const OPS: [Op; 26] = [
+const OPS: [Op; 28] = [
     Connect(0), Remove(0), Press(0), Release(0), Pull(0), Rest(0),
     Connect(1), Remove(1), Press(1), Release(1), Pull(1), Rest(1),
-    Focus(false), Focus(true),
+    Focus(false), Focus(true), Nonsense,
     Start, StartWithLoads, Stop, Load, Ready, Fail,
-    Play, PlayWithLoads, StopPlaying, Wait, GoOn, Frame,
+    Play, PlayWithLoads, PlayAcrossLoad, StopPlaying, Wait, GoOn, Frame,
 ];
 
 /// What was before a sequence. The first gamepad is connected and the second is not.
 #[rustfmt::skip]
-const BEFORE: [&[Op]; 12] = [
+const BEFORE: [&[Op]; 14] = [
     &[Frame],
     &[Press(0), Pull(0), Frame],
     &[Connect(1), Pull(1), Frame],
     &[Press(0), Pull(0), Frame, Focus(false), Frame],
-    &[Press(0), Pull(0), Frame, Start, Frame, Press(1)],
+    &[Connect(1), Press(0), Pull(0), Frame, Start, Frame, Press(1)],
     &[StartWithLoads, Press(0), Pull(0), Frame],
     &[StartWithLoads, Press(0), Pull(0), Frame, Load, Frame],
     &[Start, Press(0), Pull(0), Frame, Wait, Frame],
@@ -64,12 +69,14 @@ const BEFORE: [&[Op]; 12] = [
     &[Play, Frame, Press(0), Pull(0)],
     &[PlayWithLoads, Frame, Pull(0)],
     &[Play, Frame, Frame, Frame],
+    &[PlayAcrossLoad, Frame, Frame, Start, Frame],
+    &[PlayAcrossLoad, Frame, Frame, Frame, Frame],
 ];
 
 /// Longer ones, each of which was wrong once: what comes before the first frame of a run, what is
 /// done between a run that ended and the next one, and the first picture during a recording.
 #[rustfmt::skip]
-const LONGER: [&[Op]; 17] = [
+const LONGER: [&[Op]; 22] = [
     &[Press(0), Pull(0), Frame, StartWithLoads, Load, Focus(false), Fail, Frame, Frame],
     &[Press(0), Pull(0), Frame, StartWithLoads, Load, Focus(false), Stop, Frame, Frame],
     &[Press(0), Pull(0), Frame, StartWithLoads, Load, Remove(0), Fail, Frame, Frame],
@@ -80,13 +87,18 @@ const LONGER: [&[Op]; 17] = [
     &[StartWithLoads, Frame, Load, Frame, Fail, Remove(0), Connect(1), Press(1), Pull(1), Play],
     &[StartWithLoads, Frame, Load, Frame, Stop, Pull(0), PlayWithLoads],
     &[Remove(0), Frame, StartWithLoads, Load, Frame, Connect(0), Stop, Remove(0), Play],
-    &[Start, Frame, Press(0), Frame, Wait, Frame, Press(1), Frame, GoOn, Frame],
+    &[Connect(1), Start, Frame, Press(0), Frame, Wait, Frame, Press(1), Frame, GoOn, Frame],
     &[Start, Frame, Press(0), Frame, Wait, Frame, Release(0), Frame, GoOn, Frame],
     &[StartWithLoads, Frame, Press(0), Pull(0), Frame, Wait, Frame, Frame, GoOn, Frame],
     &[StartWithLoads, Press(0), Frame, Load, Frame, Release(0), Ready, Frame, Press(0)],
     &[Play, Frame, Frame, Frame, Wait, StartWithLoads, Frame, GoOn, Frame, Frame, Pull(0)],
     &[PlayWithLoads, Frame, Frame, Start, Frame, Frame, Stop, Frame],
     &[StartWithLoads, Press(0), Frame, PlayWithLoads, Frame, Frame, StopPlaying, Load, Frame],
+    &[Start, PlayAcrossLoad, Frame, Frame, Frame, Frame, Frame, Frame],
+    &[StartWithLoads, PlayAcrossLoad, Frame, Frame, Frame, Frame, Frame, Frame],
+    &[PlayAcrossLoad, Frame, Frame, Frame, Start, Frame, Frame, Frame],
+    &[PlayAcrossLoad, Frame, Frame, Frame, Frame, Start, Frame, Frame, Frame],
+    &[Start, PlayAcrossLoad, Frame, Frame, Frame, Wait, Frame, Frame, GoOn, Frame, Frame],
 ];
 
 #[derive(Default)]
@@ -100,9 +112,8 @@ struct Outcome {
 fn follow(before: &[Op], word: &mut Vec<Op>, more: usize, outcome: &mut Outcome) {
     let mut game = Game::new();
     for &op in before.iter().chain(word.iter()) {
-        if game.can(op) {
-            game.run(op);
-        }
+        assert!(game.can(op), "{op:?} is none in {before:?} {word:?}");
+        game.run(op);
     }
     let next: Vec<Op> = OPS.into_iter().filter(|&op| game.can(op)).collect();
     // Two frames in a row are at the end of every sequence.
@@ -123,10 +134,11 @@ fn follow(before: &[Op], word: &mut Vec<Op>, more: usize, outcome: &mut Outcome)
     }
 }
 
-/// Every sequence of up to `length` operations after each start, on up to four threads.
-fn check(length: usize) {
+/// Every sequence of up to `length` operations after each of these beginnings, on up to four
+/// threads.
+fn check(length: usize, beginnings: &[&'static [Op]]) {
     let mut tasks = Vec::new();
-    for before in BEFORE {
+    for &before in beginnings {
         tasks.push((before, Vec::new(), 0));
         let firsts = OPS.map(|op| (before, vec![op], length - 1));
         tasks.extend(firsts.into_iter().filter(|(_, word, _)| {
@@ -177,13 +189,31 @@ fn req_input_021_nothing_is_lost_or_left_at_the_borders_of_a_run() {
     );
 }
 
+// Four tests, since one that takes 30 seconds in the checks of a pull request is stopped.
+
+/// Each is as the machine and as its replay.
 #[test]
-fn req_input_021_every_short_sequence_is_as_the_machine_and_as_its_replay() {
-    check(3);
+fn req_input_021_every_short_sequence_of_a_game() {
+    check(3, &BEFORE[..4]);
 }
 
 #[test]
-#[ignore = "a long check: the same with one operation more, 66 seconds"]
+fn req_input_021_every_short_sequence_of_a_recording() {
+    check(3, &BEFORE[4..8]);
+}
+
+#[test]
+fn req_input_021_every_short_sequence_of_a_wait_and_a_playing() {
+    check(3, &BEFORE[8..11]);
+}
+
+#[test]
+fn req_input_021_every_short_sequence_of_an_end_and_a_load_of_a_playing() {
+    check(3, &BEFORE[11..]);
+}
+
+#[test]
+#[ignore = "a long check: the same with one operation more, 198 seconds"]
 fn req_input_021_every_longer_sequence_is_as_the_machine_and_as_its_replay() {
-    check(4);
+    check(4, &BEFORE);
 }

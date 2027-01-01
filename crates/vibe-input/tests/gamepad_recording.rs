@@ -83,6 +83,10 @@ fn read(app: &App) -> Read {
 fn played(app: &mut App, recording: InputRecording) -> Vec<Read> {
     let frames = recording.frame_count();
     play(app, recording);
+    each_frame(app, frames)
+}
+
+fn each_frame(app: &mut App, frames: u64) -> Vec<Read> {
     let each = |_| {
         app.update();
         read(app)
@@ -379,4 +383,108 @@ fn req_input_021_a_gamepad_stays_known_at_a_start_and_in_a_wait() {
     assert!(now.1.iter().all(|pad| !pad.2), "its press is not told");
     let again = played(&mut self::app(), stop(&mut app));
     assert_eq!(again.last(), Some(&now));
+}
+
+fn record_with_loads(app: &mut App) {
+    let mut recorder = app.world_mut().resource_mut::<InputRecorder>();
+    recorder.start_with_loads();
+}
+
+fn play_with_loads(app: &mut App, recording: InputRecording) {
+    app.world_mut()
+        .resource_mut::<InputPlayer>()
+        .play_with_loads(recording);
+}
+
+/// Two gamepads that are held, the second in hand, and a load after the first step. In the
+/// last of its four steps the first one presses South anew.
+fn recorded_with_a_load() -> InputRecording {
+    let pull = axis(GamepadAxis::RightTrigger, 0.75);
+    let mut app = app();
+    record_with_loads(&mut app);
+    admit(&mut app, 2, &[SOUTH, pull]);
+    frame(&mut app, 5, &[SOUTH, pull]);
+    let mut recorder = app.world_mut().resource_mut::<InputRecorder>();
+    let visit = recorder.loads().request("town");
+    recorder.loads().ready(&visit);
+    (0..2).for_each(|_| app.update());
+    frame(&mut app, 2, &[SOUTH]);
+    stop(&mut app)
+}
+
+fn player(app: &mut App) -> &mut InputPlayer {
+    app.world_mut().resource_mut::<InputPlayer>().into_inner()
+}
+
+/// What a game reads that plays this recording, whose load takes `frames` frames. Before the frame
+/// `from` it starts a recording.
+fn played_with_a_load(
+    app: &mut App,
+    frames: usize,
+    (from, start): (usize, fn(&mut App)),
+) -> Vec<Read> {
+    play_with_loads(app, recorded_with_a_load());
+    let mut visit = None;
+    let mut live = Vec::new();
+    for frame in 0..frames + 4 {
+        if frame == from {
+            start(app);
+        }
+        if frame == 1 {
+            visit = Some(player(app).loads().request("town"));
+        }
+        if frame == frames + 1 {
+            let visit = visit.take().expect("a load");
+            player(app).loads().ready(&visit);
+        }
+        app.update();
+        live.push(read(app));
+    }
+    live
+}
+
+/// The recording that plays has the load, and the game lets go there. The one that is made has
+/// no load of its own that says so, and can start before the load, with it, in it and after it.
+#[test]
+fn req_input_021_a_load_of_the_recording_that_plays_is_in_the_one_that_is_made() {
+    for frames in 0..4 {
+        for from in 0..frames + 4 {
+            check_load(frames, from, record, play);
+            check_load(frames, from, record_with_loads, play_with_loads);
+        }
+    }
+}
+
+fn check_load(frames: usize, from: usize, start: fn(&mut App), play: fn(&mut App, InputRecording)) {
+    let mut app = app();
+    let live = played_with_a_load(&mut app, frames, (from, start));
+    let what = format!("a load of {frames} frames, recorded from {from}: {live:?}");
+    let is_still = |pad: &(u32, [f32; 6], bool, bool)| pad.1 == [0.0; 6] && !pad.2 && !pad.3;
+    let (last, loaded) = live[1..].split_last().expect("four steps");
+    let is_right = |read: &Read| read.1.len() == 2 && read.1.iter().all(is_still);
+    assert!(loaded.iter().all(is_right), "{what}");
+    // A recording starts with nothing in the hand, and then the first one is taken.
+    let in_hand = if from == 0 { 5 } else { 2 };
+    assert!(from > 1 || loaded[0].0 == Some(in_hand), "{what}");
+    assert!(last.0 == Some(2) && last.1[0].2, "pressed anew, {what}");
+
+    let (made, mut again) = (stop(&mut app), self::app());
+    let count = made.frame_count();
+    play(&mut again, made);
+    assert_eq!(each_frame(&mut again, count), live[from..], "{what}");
+}
+
+/// A file can have a value that is none, which would leave the recording of it unreadable.
+#[test]
+fn req_input_022_a_value_in_a_file_that_is_no_number_gets_into_no_recording() {
+    let (_, tape) = recorded_live(&[], &[&[(0, axis(GamepadAxis::LeftStickX, 0.5))]]);
+    let text = tape.to_json();
+    assert_eq!(text.matches("0.5").count(), 1, "{text}");
+    let tape = InputRecording::from_json(&text.replace("0.5", "1e39")).expect("a recording");
+    let mut app = app();
+    record(&mut app);
+    play(&mut app, tape);
+    app.update();
+    let now = read(&app);
+    assert_eq!(played(&mut self::app(), stop(&mut app)), [now]);
 }
