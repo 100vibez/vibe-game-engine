@@ -9,9 +9,12 @@ use runtime_scenes::*;
 use serde_json::json;
 use vibe_engine::component_registry;
 use vibe_engine::ecs::World;
+use vibe_engine::math::Vec3;
+use vibe_engine::renderer::Tint;
 use vibe_engine::scene::{
-    derived_id, EncodedComponent, EntityIdMap, InScene, RuntimeEntity, RuntimeScene, SceneDocument,
-    SceneError, SceneHandle, SceneSources, SceneSpawner, SpawnProblem, SpawnWarning,
+    derived_id, EncodedComponent, EntityIdMap, InScene, RuntimeEntity, RuntimeScene,
+    SceneBuilderExt, SceneDocument, SceneError, SceneHandle, SceneSources, SceneSpawner,
+    SpawnProblem, SpawnWarning,
 };
 
 fn built(scene: &SceneDocument) -> RuntimeScene {
@@ -217,6 +220,32 @@ fn req_scene_028_every_scene_file_of_the_repository_is_the_same_both_ways() {
             spawned.is_ok_and(|entities| !entities.is_empty()),
             "{file:?}"
         );
+    }
+}
+
+/// REQ-RND-172, criterion 8: no scene file of the repository has a `Tint`, so this one is written.
+#[test]
+fn req_rnd_172_a_scene_file_holds_a_tint_both_ways() {
+    let tint = Tint::new(Vec3::new(0.125, 0.625, 1.5));
+    let mut scene = SceneDocument::new("tinted");
+    let cube = scene.spawn("cube").mesh_cube();
+    let _ = cube.component("Tint", &tint).build();
+    let file = std::env::temp_dir().join(format!("vibe-{}-tint.vscene", std::process::id()));
+    scene.save(&file).expect("the scene file is written");
+    let read = SceneDocument::load(&file);
+    std::fs::remove_file(&file).expect("the file was there");
+
+    let read = read.expect("the scene file is read");
+    let ways = assert_same(
+        &read,
+        &SceneSources::files,
+        &component_registry(),
+        &engine_writers(),
+    );
+    for mut world in [ways.text, ways.runtime] {
+        let mut tints = world.query::<&Tint>();
+        let tints: Vec<Tint> = tints.iter(&world).copied().collect();
+        assert_eq!(tints, [tint]);
     }
 }
 

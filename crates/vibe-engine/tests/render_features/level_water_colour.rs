@@ -8,7 +8,7 @@ use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::rays::RayPreference;
 use vibe_engine::renderer::{
     AmbientLight, BandEdge, DirectionalLight, LampShadows, LevelWater, Material, PointLight,
-    QualityTier, RenderConfig, SkyOpenness, SunShadows, Surface, SurfaceLook,
+    QualityTier, RenderConfig, SkyOpenness, SunShadows, Surface, SurfaceLook, Tint,
 };
 use vibe_engine::scene::SceneBuilderExt;
 
@@ -440,4 +440,43 @@ fn req_rnd_093_water_does_not_glow_in_the_dark() {
     assert!(dark.iter().all(|&l| l == Vec3::ZERO), "it glows: {dark:?}");
     let is_water = mirrored[0].x > 0.2 && mirrored[1].y > 0.2;
     assert!(is_water, "no mirrored cubes: {mirrored:?}");
+}
+
+/// The light of water with this red, which a tint multiplies, in the sun.
+fn light_of_water(red: f32, tint: Vec3) -> Option<Vec3> {
+    let yard = Yard {
+        color: Vec3::ZERO,
+        ..Yard::new(Ground::Matt)
+    };
+    let mut scene = yard.scene();
+    let water = scene
+        .doc
+        .spawn_plane()
+        .position(0., 0.01, 0.)
+        .scale(40., 1., 40.);
+    let water = water.material(Material {
+        roughness: 1.,
+        ..matte(red, 0.3, 0.2)
+    });
+    let water = water.component("LevelWater", &LevelWater { ripples: 0. });
+    water.component("Tint", &Tint::new(tint)).build();
+    Some(light(&scene, &with_sun_shadows(), 4, &PLACES[..1])?[0])
+}
+
+// REQ-RND-172, criteria 1 and 6
+#[test]
+fn req_rnd_172_the_colour_of_water_ends_at_white() {
+    let white = require_gpu!(light_of_water(1., Vec3::ONE));
+    assert!(white.x > 2. * white.y, "the light is not red: {white}");
+    for (red, tint) in [(2., Vec3::ONE), (0.5, Vec3::new(4., 1., 1.))] {
+        let above = require_gpu!(light_of_water(red, tint));
+        assert!(
+            near(above, white, 0.005),
+            "red {red}, {tint}: {above}, {white}"
+        );
+    }
+    // The tint comes first, and then the end.
+    let [half, product] = [(0.5, 1.), (2., 0.25)]
+        .map(|(red, tint)| light_of_water(red, Vec3::new(tint, 1., 1.)).expect("same GPU"));
+    assert!(near(product, half, 0.005), "{product}, {half}");
 }

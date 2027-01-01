@@ -17,6 +17,7 @@ mod in_rays;
 mod levels;
 mod lists;
 mod object;
+mod part_lights;
 mod pipelines;
 mod settling;
 mod trace;
@@ -33,7 +34,7 @@ use wgpu::{BindGroup, BindGroupLayout, Buffer, Device, Queue};
 use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
 use crate::work::{CountedDevice, CountedQueue};
-use changes::{changed_places, surfaces_differ};
+use changes::changed_places;
 use in_rays::{row_states, RayObjects};
 
 pub use blended::BlendOrder;
@@ -43,6 +44,7 @@ use lists::Batch;
 pub use lists::{CameraLists, DrawList};
 use object::BatchKey;
 pub use object::DrawObject;
+use part_lights::PartLights;
 pub use pipelines::Drawing;
 pub(crate) use pipelines::{ObjectPipelines, ObjectShaders};
 
@@ -75,6 +77,8 @@ pub struct ObjectTable {
     batch_objects: Vec<u32>,
     /// Simplified copies, for rays.
     traced: RayObjects,
+    /// The light of all parts, to find out whether it changed.
+    lights: PartLights,
     rows: Vec<ModelUniformPbr>,
     rows_buffer: Buffer,
     visible: Mutex<Visible>,
@@ -118,6 +122,7 @@ impl ObjectTable {
             batches: Vec::new(),
             batch_objects: Vec::new(),
             traced: RayObjects::default(),
+            lights: PartLights::default(),
             rows: Vec::new(),
             rows_buffer,
             visible: Mutex::new(visible),
@@ -151,8 +156,8 @@ impl ObjectTable {
         objects: Vec<DrawObject>,
         traced: Vec<TraceObject>,
     ) {
-        self.surfaces_changed = surfaces_differ(self.traced.all(), traced.iter());
         let states = row_states(&objects, &rows);
+        self.surfaces_changed = self.lights.replace(&objects, &rows, &traced);
         self.traced.replace(traced, |row| states[row as usize]);
         self.frame = self.frame.wrapping_add(1);
         let places = changed_places((&self.objects, &self.rows), (&objects, &rows));

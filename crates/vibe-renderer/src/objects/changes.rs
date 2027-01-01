@@ -4,7 +4,6 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
 use super::{BatchKey, Bounds, DrawObject, SurfaceKind};
-use crate::gi::TraceObject;
 use crate::pbr::ModelUniformPbr;
 use crate::TextureFlags;
 
@@ -60,16 +59,6 @@ fn look(object: &DrawObject, rows: &[ModelUniformPbr]) -> Look {
         seen: object.seen,
         holes,
     }
-}
-
-/// Whether a surface reflects or sends out other light than before. Objects that appear
-/// or disappear are found by their place.
-pub(super) fn surfaces_differ<'a>(
-    before: impl Iterator<Item = &'a TraceObject>,
-    after: impl Iterator<Item = &'a TraceObject>,
-) -> bool {
-    let mut pairs = before.zip(after);
-    pairs.any(|(a, b)| a.albedo != b.albedo || a.emissive != b.emissive)
 }
 
 /// Where two sets of objects differ, and whether what is there moves.

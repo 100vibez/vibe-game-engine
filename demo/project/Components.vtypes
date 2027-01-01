@@ -1134,6 +1134,21 @@
       }
     },
     {
+      "name": "Tint",
+      "default": {
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "fields": {
+        "color": {
+          "kind": "colour"
+        }
+      }
+    },
+    {
       "name": "Velocity",
       "default": {
         "angular": [
