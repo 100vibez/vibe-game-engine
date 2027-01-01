@@ -23,8 +23,8 @@ const EV100: f32 = 13.5;
 const SUN_LUX: f32 = 80_000.0;
 const SUN_COLOUR: Vec3 = Vec3::new(1.0, 0.93, 0.82);
 const TOWARDS_SUN: Vec3 = Vec3::new(0.469_855, 0.573_823, 0.670_793);
-/// The shadows need not reach farther than round two cars.
-const SHADOWS: f32 = 25.0;
+/// How far the shadows reach: about one car, and about a row of them.
+const SHADOWS: (f32, f32) = (25.0, 50.0);
 /// The light of a bar, in candela a square metre: white in the picture at the exposure of
 /// the island.
 const BAR: f32 = 15_000.0;
@@ -34,6 +34,8 @@ const BARS: (f32, f32) = (10.0, 4.0);
 const SOFT: f32 = 0.4;
 /// How far the cars are from each other when they stand side by side, in metres.
 const BESIDE: f32 = 2.9;
+/// Half of the width of a car with its mirrors.
+const HALF: f32 = 1.15;
 /// The ground reflects this much in the light of the island, and under the bars.
 const GROUND: (f32, f32) = (0.18, 0.02);
 
@@ -302,6 +304,11 @@ impl Stage {
     }
 }
 
+/// How far a row of cars beside each other reaches to each side, in metres.
+pub fn half_of_the_row(count: usize) -> f32 {
+    (count as f32 - 1.0) * 0.5 * BESIDE + HALF
+}
+
 /// Where each of `count` cars stands, to the left of the middle, or nowhere.
 fn places(count: usize, shown: &Shown) -> Vec<Option<f32>> {
     let middle = (count as f32 - 1.0) * 0.5;
@@ -329,7 +336,7 @@ fn sun(shown: &Shown) -> DirectionalLight {
     DirectionalLight::new(turned * -TOWARDS_SUN, SUN_COLOUR)
         .with_intensity(lux)
         .with_shadows(true)
-        .with_shadow_distance(SHADOWS)
+        .with_shadow_distance(if shown.beside { SHADOWS.1 } else { SHADOWS.0 })
 }
 
 /// The light of the bars from a direction, with 1 in a bar. They run along the car like

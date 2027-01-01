@@ -8,7 +8,7 @@ use vibe_engine::prelude::*;
 use super::eyes::{HOME, VIEWS};
 use super::orbit::Orbit;
 use super::solid::Solid;
-use super::stage::{Body, Shown, Stage};
+use super::stage::{half_of_the_row, Body, Shown, Stage};
 
 /// The keys, as the program writes them when it starts.
 pub const KEYS: &str = "\
@@ -31,6 +31,8 @@ const NEARER: f32 = 0.87;
 const LINE: f32 = 40.0;
 /// How fast an arrow moves the picture, as a part of its height in a second.
 const ARROW: f32 = 0.5;
+/// So many of the views have the whole car in them.
+const WHOLE: usize = 3;
 /// The keys of the views, in their order.
 const DIGITS: [KeyCode; 6] = [
     KeyCode::Digit1,
@@ -51,8 +53,9 @@ struct Moves {
     wheel: f32,
     /// The ray under the pointer.
     under: Option<(Vec3, Vec3)>,
-    /// The height of the picture in pixels.
+    /// The height of the picture in pixels, and how many times as wide it is.
     height: f32,
+    aspect: f32,
 }
 
 /// Where the hand has the view, and where the picture is on its way there.
@@ -84,6 +87,16 @@ impl Views {
             self.want.keep(solid);
         }
         self.now = self.now.eased(&self.want, seconds);
+    }
+
+    /// The view from the same side with the whole car in it, or with the whole row.
+    fn of_the_whole(&self, row: Option<f32>, aspect: f32) -> Orbit {
+        let view = Orbit {
+            aim: HOME,
+            far: VIEWS[0].1.far,
+            ..self.want
+        };
+        row.map_or(view, |row| view.with_room_for(row, aspect))
     }
 
     /// Goes to a view of a key.
@@ -199,6 +212,7 @@ fn go(world: &mut World) {
         let moves = moves(world, seconds);
         let keyboard = world.resource::<Keyboard>();
         let digit = DIGITS.iter().position(|key| keyboard.just_pressed(*key));
+        let was_beside = table.shown.beside;
         table.shown = pressed(table.shown, keyboard, stage.count(), seconds);
         let title = stage.title(&table.shown);
         if let Some(window) = world.get_resource::<WindowHandle>() {
@@ -209,8 +223,14 @@ fn go(world: &mut World) {
             }
         }
         stage.show(world, table.shown);
+        let row = table.shown.beside.then(|| half_of_the_row(stage.count()));
         if let Some((_, view)) = digit.and_then(|digit| VIEWS.get(digit)) {
-            table.views.to(*view, stage.solid());
+            let whole = row.filter(|_| digit < Some(WHOLE));
+            let view = whole.map_or(*view, |row| view.with_room_for(row, moves.aspect));
+            table.views.to(view, stage.solid());
+        } else if was_beside != table.shown.beside {
+            let view = table.views.of_the_whole(row, moves.aspect);
+            table.views.to(view, stage.solid());
         }
         table.views.go(&moves, stage.solid(), seconds);
         look_from(world, &table.views.now);
@@ -221,7 +241,8 @@ fn go(world: &mut World) {
 /// Reads the mouse and the arrows.
 fn moves(world: &World, seconds: f32) -> Moves {
     let view = world.get_resource::<CameraView>();
-    let height = view.map_or(900.0, |view| view.size().y.max(1.0));
+    let size = view.map_or(Vec2::new(1600.0, 900.0), |view| view.size().max(Vec2::ONE));
+    let height = size.y;
     let (mouse, keyboard) = (world.resource::<Mouse>(), world.resource::<Keyboard>());
     let drag = Vec2::from(mouse.delta());
     let left = mouse.pressed(MouseButton::Left);
@@ -244,6 +265,7 @@ fn moves(world: &World, seconds: f32) -> Moves {
             (ray.origin, ray.direction)
         }),
         height,
+        aspect: size.x / size.y,
     }
 }
 
@@ -294,6 +316,19 @@ mod tests {
         }
         assert_eq!(views.want, VIEWS[0].1);
         assert!((views.now.eye() - VIEWS[0].1.eye()).length() < 1e-4);
+    }
+
+    #[test]
+    fn the_row_gets_room_and_the_one_car_its_place_again() {
+        let views = Views {
+            want: Orbit::new(Vec3::new(0.9, 0.4, 1.3), 75.0, 4.0, 0.4),
+            ..Views::START
+        };
+        let row = views.of_the_whole(Some(half_of_the_row(5)), 16.0 / 9.0);
+        assert_eq!((row.aim, row.round), (HOME, views.want.round));
+        assert!(row.far > 9.0, "{} m", row.far);
+        let one = views.of_the_whole(None, 16.0 / 9.0);
+        assert_eq!((one.aim, one.far), (HOME, VIEWS[0].1.far));
     }
 
     #[test]

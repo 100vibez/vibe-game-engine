@@ -11,12 +11,20 @@ use super::solid::Solid;
 /// The angle of view from the lower to the upper edge of the picture, in degrees: that of a
 /// long lens, which does not bend the lines of the body.
 pub const VIEW: f32 = 30.0;
-/// The nearest and the farthest that the eye is from the point that it looks at, in metres.
-const REACH: (f32, f32) = (0.10, 14.0);
+/// The nearest and the farthest that the eye is from the point that it looks at, in metres:
+/// from there eight cars beside each other are in the picture.
+const REACH: (f32, f32) = (0.10, 32.0);
+/// From so far away the middle of the car is the middle of the picture again.
+const MIDDLE_AT: f32 = 14.0;
+/// The lowest and the highest corner of a car by which a picture has room for it, but for
+/// how wide it is.
+const ROOM: (Vec3, Vec3) = (Vec3::new(0.0, 0.0, -2.1), Vec3::new(0.0, 1.25, 2.45));
+/// The part of the picture that cars beside each other fill at the most.
+const FILLS: f32 = 0.94;
 /// How far the eye stays out of every surface, and over the ground.
 const CLEAR: f32 = 0.05;
 /// How far the point that is looked at goes from the middle, sideways and along.
-const ASIDE: f32 = 4.5;
+const ASIDE: (f32, f32) = (11.0, 4.5);
 /// How far it is over the ground.
 const HIGH: (f32, f32) = (0.02, 1.6);
 /// The steepest that the eye looks down.
@@ -112,14 +120,34 @@ impl Orbit {
         self.far = far.min(REACH.1);
         self.aim = eye - out * far;
         if factor > 1.0 {
-            let left = (REACH.1 - self.far) / (REACH.1 - was.min(REACH.1 - 1e-3));
+            let left = (MIDDLE_AT - self.far) / (MIDDLE_AT - was.min(MIDDLE_AT - 1e-3));
             self.aim = home.lerp(self.aim, left.clamp(0.0, 1.0));
         }
     }
 
+    /// The same view from so far away that a row of cars is in the picture, which reaches
+    /// `half` metres to each side and whose picture is `aspect` times as wide as it is high.
+    pub fn with_room_for(mut self, half: f32, aspect: f32) -> Self {
+        let turned = self.place().rotation;
+        let high = (VIEW.to_radians() * 0.5).tan() * FILLS;
+        let (low, top) = ROOM;
+        let mut far = REACH.0;
+        for x in [-half, half] {
+            for y in [low.y, top.y] {
+                for z in [low.z, top.z] {
+                    let at = turned.inverse() * (Vec3::new(x, y, z) - self.aim);
+                    let needs = (at.x.abs() / (high * aspect)).max(at.y.abs() / high);
+                    far = far.max(at.z + needs);
+                }
+            }
+        }
+        self.far = far;
+        self
+    }
+
     /// Keeps the eye over the ground and out of the car, and the point near the car.
     pub fn keep(&mut self, solid: &Solid) {
-        let side = Vec3::new(ASIDE, 0.0, ASIDE);
+        let side = Vec3::new(ASIDE.0, 0.0, ASIDE.1);
         self.aim = self
             .aim
             .clamp(-side + Vec3::Y * HIGH.0, side + Vec3::Y * HIGH.1);
@@ -240,6 +268,30 @@ mod tests {
         }
         assert!((view.far - REACH.1).abs() < 1e-3);
         assert!((view.aim - HOME).length() < 0.02, "{}", view.aim);
+    }
+
+    #[test]
+    fn a_row_of_cars_is_in_the_picture_from_every_side() {
+        let high = (VIEW.to_radians() * 0.5).tan();
+        for cars in 2..=8 {
+            let half = crate::stage::half_of_the_row(cars);
+            for (aspect, round) in [1.6, 16.0 / 9.0]
+                .into_iter()
+                .flat_map(|aspect| (0..24).map(move |step| (aspect, step as f32 * 15.0)))
+            {
+                let view = Orbit::new(HOME, round, 12.0, 1.0).with_room_for(half, aspect);
+                assert!(view.far < REACH.1, "{cars} cars from {} m", view.far);
+                for (x, y, z) in [-half, half]
+                    .into_iter()
+                    .flat_map(|x| [(x, 0.0), (x, 1.2)])
+                    .flat_map(|(x, y)| [(x, y, -2.0), (x, y, 2.4)])
+                {
+                    let at = seen(&view, Vec3::new(x, y, z));
+                    let is_in = at.x.abs() < high * aspect && at.y.abs() < high;
+                    assert!(is_in, "{cars} cars at {round} degrees: {at}");
+                }
+            }
+        }
     }
 
     #[test]

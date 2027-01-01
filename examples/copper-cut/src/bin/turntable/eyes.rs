@@ -6,7 +6,7 @@ use vibe_engine::prelude::*;
 use super::orbit::Orbit;
 #[cfg(test)]
 use super::stage::Light;
-use super::stage::Shown;
+use super::stage::{half_of_the_row, Shown};
 
 /// The middle of the car, where the picture comes back to.
 pub const HOME: Vec3 = Vec3::new(0.0, 0.55, 0.2);
@@ -34,7 +34,7 @@ pub const VIEWS: [Eye; 6] = [
 ];
 
 /// More eyes of the frames: from above, from the ground, and as near as the eye goes.
-const MORE: [Eye; 7] = [
+const MORE: [Eye; 11] = [
     ("above", Orbit::new(HOME, 90.0, 85.0, 6.5)),
     ("low", Orbit::new(HOME, 30.0, -10.0, 5.6)),
     (
@@ -56,6 +56,22 @@ const MORE: [Eye; 7] = [
     (
         "paint-near",
         Orbit::new(Vec3::new(0.95, 0.75, -1.2), 110.0, 20.0, 0.5),
+    ),
+    (
+        "window",
+        Orbit::new(Vec3::new(0.6, 0.95, -0.4), 120.0, 25.0, 1.7),
+    ),
+    (
+        "wing",
+        Orbit::new(Vec3::new(0.7, 0.75, 1.4), 50.0, 30.0, 1.7),
+    ),
+    (
+        "shoulder",
+        Orbit::new(Vec3::new(0.7, 0.85, -1.3), 140.0, 30.0, 1.6),
+    ),
+    (
+        "rear-arch",
+        Orbit::new(Vec3::new(0.95, 0.6, -1.35), 100.0, 12.0, 1.6),
     ),
 ];
 
@@ -99,8 +115,8 @@ pub fn frames(cars: usize) -> Vec<Frame> {
         }
     }
     if cars > 1 {
-        let away = (4.0 * cars as f32).clamp(8.0, 14.0);
-        let far = |round: f32| Orbit::new(HOME, round, 12.0, away);
+        let row = half_of_the_row(cars);
+        let far = |round: f32| Orbit::new(HOME, round, 12.0, 1.0).with_room_for(row, 16.0 / 9.0);
         for (light, shown) in lights {
             for (name, view) in [("front", far(25.0)), ("tail", far(180.0))] {
                 frames.push(Frame {
@@ -137,12 +153,21 @@ fn keys() -> Vec<Frame> {
         ..island
     };
     let (whole, tail) = (VIEWS[0].1, VIEWS[2].1);
+    let chase = Orbit::new(HOME, 180.0, 12.0, 7.35);
     let frames = [
         ("key-sun-turned-120", turned(120.0, island), whole),
         ("key-bars-turned-90", turned(90.0, bars), whole),
         ("key-bars-on-copper", plain(false, bars), whole),
         ("key-plain-on-the-island", plain(true, island), whole),
         ("key-lamps-off", dark, tail),
+        // The camera of the drive, with the sun behind it: it looks along the deck.
+        ("chase-sun-behind", turned(145.0, island), chase),
+        (
+            "chase-plain-sun-behind",
+            turned(145.0, plain(true, island)),
+            chase,
+        ),
+        ("chase-bars", bars, chase),
     ];
     let frame = |(name, shown, view): (&str, Shown, Orbit)| Frame {
         name: name.to_owned(),
