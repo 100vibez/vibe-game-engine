@@ -7,13 +7,22 @@ default-run = "copper-cut"
 description = "The Copper Cut: a copper two-seater on the first 420 m of a mountain road, to be driven"
 
 [dependencies]
-vibe-engine = { path = "../../crates/vibe-engine" }
-kart-track = { path = "../kart-track" }
+vibe-engine = { path = "../../crates/vibe-engine", default-features = false, features = [
+    "encoder-block-compression",
+    "encoder-texture-compressor",
+    "same-on-every-machine",
+] }
+kart-track = { path = "../kart-track", default-features = false }
 env_logger = "0.11"
 log = "0.4"
 glam.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
+
+[features]
+default = ["gamepad"]
+# The turntable of the car is built without it: `--no-default-features --bin turntable`.
+gamepad = ["vibe-engine/gamepad", "kart-track/gamepad"]
 
 [lints]
 workspace = true

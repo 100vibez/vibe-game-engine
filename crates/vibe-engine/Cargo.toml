@@ -8,7 +8,8 @@ description = "Vibe Game Engine - A cross-platform 3D game engine"
 [dependencies]
 vibe-core = { path = "../vibe-core" }
 vibe-renderer = { path = "../vibe-renderer" }
-vibe-input = { path = "../vibe-input" }
+# Without its defaults: the feature `gamepad` of this crate turns its one on.
+vibe-input = { path = "../vibe-input", default-features = false }
 # Without its defaults: the feature `same-on-every-machine` of this crate turns its one on.
 vibe-physics = { path = "../vibe-physics", default-features = false }
 # Colliders from tile maps, with the feature `physics-2d` (ADR-0108).
@@ -37,7 +38,15 @@ block_compression = { workspace = true, optional = true }
 wgpu = { workspace = true, features = ["noop"] }
 
 [features]
-default = ["encoder-block-compression", "encoder-texture-compressor", "same-on-every-machine"]
+default = [
+    "encoder-block-compression",
+    "encoder-texture-compressor",
+    "gamepad",
+    "same-on-every-machine",
+]
+# Reads the gamepads of the machine (REQ-INPUT-021). A program that leaves it out opens none,
+# and its `Gamepads` stay empty.
+gamepad = ["vibe-input/gamepad"]
 # The same step of the physics on every machine (REQ-PHYS-044, ADR-0215). It reaches `glam`
 # in the whole build, which then uses no SIMD. A game that wants the SIMD back and does not
 # need equal results on two machines leaves it out.

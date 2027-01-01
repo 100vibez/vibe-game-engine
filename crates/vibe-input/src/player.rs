@@ -126,8 +126,8 @@ impl InputPlayer {
     }
 
     /// Whether the next frame is the first one that plays.
-    // Nothing reads a gamepad in a browser yet (ADR-0238).
-    #[cfg(not(target_arch = "wasm32"))]
+    // Nothing reads a gamepad in a browser yet (ADR-0238), or without the feature.
+    #[cfg(all(feature = "gamepad", not(target_arch = "wasm32")))]
     pub(crate) fn is_starting(&self) -> bool {
         self.starting
     }

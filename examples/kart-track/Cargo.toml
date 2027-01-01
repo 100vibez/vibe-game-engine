@@ -6,12 +6,20 @@ publish = false
 description = "A grey kart on a track that is made from a line: the vehicle and the road of the engine, to be driven"
 
 [dependencies]
-vibe-engine = { path = "../../crates/vibe-engine" }
+vibe-engine = { path = "../../crates/vibe-engine", default-features = false, features = [
+    "encoder-block-compression",
+    "encoder-texture-compressor",
+    "same-on-every-machine",
+] }
 env_logger = "0.11"
 log = "0.4"
 glam.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
+
+[features]
+default = ["gamepad"]
+gamepad = ["vibe-engine/gamepad"]
 
 [lints]
 workspace = true
