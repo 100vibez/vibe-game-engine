@@ -40,7 +40,7 @@ The paint of a car is a rough metallic colour under a smooth clear layer. The en
 | 4 | `req_rnd_152_a_normal_map_does_not_reach_the_coat` in the same file |
 | 5 | `req_rnd_152_a_coat_takes_from_the_surface_what_it_reflects` and `req_rnd_152_the_coat_mirrors_the_sky` in `clear_coat/surroundings.rs` |
 | 6 | `req_rnd_152_reflections_on_the_screen_serve_the_coat` and `req_rnd_152_reflections_on_the_screen_pass_through_the_coat` in the same file |
-| 7 | `req_rnd_152_the_lowest_level_has_the_highlight_of_the_sun_alone` in `clear_coat/levels.rs`; `req_rnd_152_the_clear_coat_is_a_choice_with_two_forms` in `crates/vibe-renderer/src/render_choices.rs` |
+| 7 | `req_rnd_152_the_lowest_level_has_the_highlight_of_the_sun_alone` in `clear_coat/levels.rs`; `req_rnd_152_the_clear_coat_is_a_choice_with_two_forms` in `crates/vibe-renderer/src/render_choices/tests.rs` |
 | 8 | `req_rnd_152_a_coat_of_zero_changes_nothing`, `req_rnd_152_a_coat_comes_and_goes` and `req_rnd_152_a_surface_beside_a_coated_one_keeps_its_light` in `clear_coat/levels.rs`; `scripts/same_pictures.sh` against `develop`, reported in the pull request |
 | 9 | `time_of_a_clear_coat_on_every_pixel` in `clear_coat/cost.rs`, run by hand |
 | 10 | `cargo run --release -p vibe-reference -- furnace-coat sun-coat sun-metal`, reported in the pull request |

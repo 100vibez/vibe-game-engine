@@ -53,7 +53,7 @@ One picture for a whole bank of a road has to cover hundreds of square metres. A
 | 2 | `req_rnd_167_the_mask_and_the_heights_choose_the_layer` in `crates/vibe-engine/tests/render_features/ground_layers.rs` |
 | 3 | `req_rnd_167_normals_of_a_layer_lean_as_its_picture_says` there, and `crates/vibe-assets/src/gltf_loader/tests/placement.rs` |
 | 4 | `req_rnd_167_layers_are_drawn_near_and_the_baked_maps_far_away` |
-| 5 | `req_rnd_167_a_project_chooses_the_layers_of_ground` in `crates/vibe-renderer/src/render_choices.rs`, `req_rnd_167_the_levels_of_quality_of_ground_layers` in `slots.rs` |
+| 5 | `req_rnd_167_a_project_chooses_the_layers_of_ground` in `crates/vibe-renderer/src/render_choices/tests.rs`, `req_rnd_167_the_levels_of_quality_of_ground_layers` in `slots.rs` |
 | 6 | `req_rnd_167_layers_take_the_tone_of_the_bake_and_keep_their_detail` |
 | 7 | `req_rnd_167_forward_lighting_draws_the_baked_maps` for lighting without a G-buffer. The others have no version of their shader with layers |
 | 8 | `req_rnd_167_a_set_is_on_the_gpu_once_and_is_made_again_with_its_pictures` in `crates/vibe-engine/src/render/textures/ground.rs`; `req_rnd_167_a_layer_shows_the_picture_of_before_until_the_new_one_is_there` in `reload_tests/store_changes.rs` for a picture that changes |

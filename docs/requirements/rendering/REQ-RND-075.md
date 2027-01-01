@@ -40,7 +40,7 @@ The issue also showed a white area with a jagged glare beside it in the editor's
 | 1, 2 | `req_rnd_075_a_bright_window_keeps_its_detail`, `req_rnd_075_a_small_lamp_stays_white` in `crates/vibe-engine/tests/render_features/local_exposure.rs`, on the GPU |
 | 3 | `req_rnd_075_the_wall_away_from_the_window_stays` in the same file |
 | 4 | `req_rnd_075_a_picture_without_such_light_stays_the_same` in the same file |
-| 5 | `req_rnd_075_local_exposure_is_a_choice_of_new_projects` in `crates/vibe-renderer/src/render_choices.rs` |
+| 5 | `req_rnd_075_local_exposure_is_a_choice_of_new_projects` in `crates/vibe-renderer/src/render_choices/tests.rs` |
 | 6 | Inspection: pictures of the demo before and after, listed in the pull request of #967 |
 | 7 | `req_rnd_075_sun_and_shade_through_a_window_stay_apart` in `crates/vibe-engine/tests/render_features/local_exposure.rs`, on the GPU |
 | 8 | `req_rnd_075_glow_does_not_light_up_a_dark_frame` in the same file |

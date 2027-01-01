@@ -29,7 +29,7 @@ The air of a clear day is nearly invisible at the scale of a building: over 30 m
 
 ## Verification
 
-Tests in `crates/vibe-engine/tests/render_features/aerial_perspective.rs`; the model is in `crates/vibe-engine/tests/render_features/air_model.rs`. Criterion 4 in `crates/vibe-renderer/src/render_choices.rs`.
+Tests in `crates/vibe-engine/tests/render_features/aerial_perspective.rs`; the model is in `crates/vibe-engine/tests/render_features/air_model.rs`. Criterion 4 in `crates/vibe-renderer/src/render_choices/tests.rs`.
 
 | Criterion | Test |
 |---|---|

@@ -4,8 +4,6 @@
 //! the render graph at runtime. Configuration changes are validated and can
 //! trigger graph recompilation.
 
-use thiserror::Error;
-
 use crate::csm::CsmConfig;
 use crate::game_feature::Added;
 use crate::rounding::Dithering;
@@ -17,6 +15,10 @@ use crate::slots::{
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
+
+mod error;
+
+pub use error::ConfigError;
 
 /// The curve that turns the light of the picture into colours for the display.
 #[derive(
@@ -340,30 +342,6 @@ impl Default for DebugSettings {
             water_unlit: false,
         }
     }
-}
-
-/// Validation errors for pipeline configuration.
-#[derive(Debug, Error, Clone, PartialEq, Eq)]
-pub enum ConfigError {
-    #[error("output scale must be > 0")]
-    InvalidOutputScale,
-    /// A fixed view without a width or a height.
-    #[error("`Smoothing::FixedView` needs a width and a height of at least 1 pixel")]
-    EmptyFixedView,
-    /// An output scale beside a fixed view, which has a size of its own.
-    #[error("`output.scale` has to be 1 with `Smoothing::FixedView`, which has a size of its own")]
-    ScaleWithFixedView,
-    /// A setting whose job is done on the surfaces of solid objects, in a frame without them.
-    #[error(
-        "`{setting}` needs the surfaces of solid objects, and `surface` is `Surface::None`: \
-         choose `{without}`, or another surface"
-    )]
-    NeedsSurface {
-        /// The field of [`RenderConfig`].
-        setting: &'static str,
-        /// The version of it that a frame without a surface can have.
-        without: &'static str,
-    },
 }
 
 impl RenderConfig {
