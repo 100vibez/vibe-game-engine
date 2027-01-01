@@ -27,6 +27,8 @@ pub struct TerrainFrame {
     pub on_gpu: std::sync::Arc<TerrainOnGpu>,
     /// How finely it is drawn.
     pub detail: Detail,
+    /// The place of the eye on the plan that the pieces of the camera were chosen for.
+    pub eye: [f32; 2],
 }
 
 pub use data::{smaller_sizes, TerrainData, TileMaps, APRON};

@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use wgpu::{BindGroup, Device, Features, Queue, RenderPass, RenderPipeline};
 
 use crate::csm::Cascade;
@@ -10,15 +10,33 @@ use crate::objects::Bounds;
 use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
 use crate::terrain::{pieces_of_ring, ring_across, TerrainFrame, TerrainView};
 
-/// What a map shows of the ground: the terrain, by its address, and the spacing of the
-/// pieces that were chosen for the map, as their ring. `None` without ground.
-pub(super) type Shown = Option<(usize, u32)>;
+/// What a map shows of the ground: the terrain, by its address, the spacing of the pieces
+/// that were chosen for the map, as their ring, and the eye of the picture that the map was
+/// drawn for. `None` without ground.
+pub(super) type Shown = Option<(usize, u32, [f32; 2])>;
 
 /// What a map shows of the ground of a frame, or would show if it were drawn now.
 pub(super) fn shown(frame: Option<&TerrainFrame>, cascade: &Cascade) -> Shown {
     let frame = frame?;
     let address = std::sync::Arc::as_ptr(&frame.on_gpu) as usize;
-    Some((address, ring(frame, cascade)))
+    Some((address, ring(frame, cascade), frame.eye))
+}
+
+/// Whether a map is still right for the ground of a frame: it shows the same terrain at the
+/// same spacing, and the eye is where the map allows it to be.
+pub(super) fn is_right(kept: Shown, frame: Option<&TerrainFrame>, cascade: &Cascade) -> bool {
+    match (kept, shown(frame, cascade)) {
+        (Some((terrain, ring, from)), Some((terrain_now, ring_now, eye))) => {
+            let gone = Vec2::from(from).distance(Vec2::from(eye));
+            (terrain, ring) == (terrain_now, ring_now) && gone <= drift(cascade)
+        }
+        (kept, now) => kept.is_none() && now.is_none(),
+    }
+}
+
+/// How far the eye may go from where it was when a map was drawn, in metres on the plan.
+fn drift(cascade: &Cascade) -> f32 {
+    super::FREE_MOVE * cascade.reach
 }
 
 /// The ring of the pieces that a map shows of a terrain.
@@ -44,9 +62,10 @@ impl Ground {
             cascade.sees(bounds.center, bounds.radius)
         });
         let view = TerrainView::SunMap(layer);
+        let picture = Some((frame.eye, drift(cascade)));
         frame
             .on_gpu
-            .set_view(gpu, view, (None, frame.detail), &chosen);
+            .set_view(gpu, view, (None, frame.detail), picture, &chosen);
     }
 
     /// Draws the pieces that [`Ground::choose`] set for the map.

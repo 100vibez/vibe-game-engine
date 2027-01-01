@@ -53,8 +53,12 @@ impl SceneTerrain {
         let seen = |low: [f32; 3], high: [f32; 3]| frustum.intersects_aabb(low.into(), high.into());
         let chosen = pieces(on_gpu.tiles(), detail, eye, seen);
         let view = (Some(eye), detail);
-        on_gpu.set_view((device, queue), TerrainView::Camera, view, &chosen);
-        self.last = Some(TerrainFrame { on_gpu, detail });
+        on_gpu.set_view((device, queue), TerrainView::Camera, view, None, &chosen);
+        self.last = Some(TerrainFrame {
+            on_gpu,
+            detail,
+            eye,
+        });
         self.last.clone()
     }
 }

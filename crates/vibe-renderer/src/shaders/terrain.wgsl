@@ -25,6 +25,9 @@ struct Terrain {
     // its own.
     tile_cells: i32,
     apron: i32,
+    // In a map of the sun: how far from `eye` the picture draws the ground with its finest
+    // posts, all of them in place. Zero in every other view.
+    picture_finest: f32,
     // The first tile of the finest level in the table of the road maps, and the size of
     // that table.
     road_first: vec2<i32>,
@@ -32,6 +35,8 @@ struct Terrain {
     // Where the road is nearer than this in millimetres, inside its paved part, the ground
     // is not drawn. Below zero.
     road_cut: f32,
+    // In a map of the sun: how far the eye of the picture may have gone from `eye`.
+    picture_drift: f32,
 }
 
 @group(1) @binding(0) var<uniform> terrain: Terrain;

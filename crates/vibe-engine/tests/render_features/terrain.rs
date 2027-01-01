@@ -10,6 +10,7 @@ mod levels;
 mod posts;
 mod precision;
 mod tool_depth;
+mod two_spacings;
 
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{DirectionalLight, RenderConfig};

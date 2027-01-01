@@ -291,8 +291,9 @@ impl Node for ShadowPass {
             state.frame = table.frame();
             let ground = resources.terrain.as_ref();
             // A map shows the ground that it was drawn with, at the spacing that was chosen
-            // for it then: another terrain or another spacing draws it again.
-            let shows = |kept: &KeptCascade| kept.ground == ground::shown(ground, &kept.cascade);
+            // for it then and for the eye of that frame: another terrain, another spacing or
+            // an eye far from there draws it again.
+            let shows = |kept: &KeptCascade| ground::is_right(kept.ground, ground, &kept.cascade);
             for kept in &mut state.kept {
                 *kept = kept.take().filter(|kept| shows(kept));
             }

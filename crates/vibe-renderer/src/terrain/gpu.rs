@@ -46,11 +46,11 @@ struct Numbers {
     height_step: f32,
     tile_cells: i32,
     apron: i32,
-    _pad: u32,
+    picture_finest: f32,
     road_first: [i32; 2],
     road_size: [i32; 2],
     road_cut: f32,
-    _end: u32,
+    picture_drift: f32,
 }
 
 /// One piece as the shader takes it (`Piece` in `terrain.wgsl`).
@@ -175,11 +175,11 @@ impl TerrainOnGpu {
             height_step: data.height_step,
             tile_cells: data.tile_cells as i32,
             apron: APRON,
-            _pad: 0,
+            picture_finest: 0.0,
             road_first: maps.road_first,
             road_size: maps.road_size,
             road_cut: ROAD_CUT,
-            _end: 0,
+            picture_drift: 0.0,
         };
         let layout = terrain_layout(device);
         let sampler = crate::texture_utils::create_material_sampler(
@@ -211,12 +211,16 @@ impl TerrainOnGpu {
     }
 
     /// Sets what a view draws in this frame: its pieces, and the eye and the detail that
-    /// they were chosen for. Without an eye no post is moved between two spacings.
+    /// they were chosen for. Without an eye no post is moved between two spacings. A map of
+    /// the sun has the eye of the picture as `picture`, and how far that may go from there
+    /// before the map is drawn again: where the picture has posts of another spacing than the
+    /// map, the map has the ground deeper than it lies.
     pub fn set_view(
         &self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
         view: TerrainView,
         (eye, detail): (Option<[f32; 2]>, Detail),
+        picture: Option<([f32; 2], f32)>,
         pieces: &[Piece],
     ) {
         let (grid, reach) = detail.used(&self.tiles);
@@ -242,8 +246,10 @@ impl TerrainOnGpu {
         let rows: Vec<PieceRow> = whole.chain(quarters).collect();
         let wholes = pieces.iter().filter(|piece| !piece.quarter).count() as u32;
         let numbers = Numbers {
-            eye: eye.unwrap_or_default(),
+            eye: eye.or(picture.map(|(eye, _)| eye)).unwrap_or_default(),
             reach: eye.map_or(0.0, |_| reach),
+            picture_finest: picture.map_or(0.0, |_| reach * (1.0 - MORPH_PART)),
+            picture_drift: picture.map_or(0.0, |(_, drift)| drift),
             ..self.numbers
         };
         let mut slots = self.slots.lock().expect("terrain views lock poisoned");

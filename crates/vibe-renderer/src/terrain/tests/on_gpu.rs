@@ -198,7 +198,7 @@ fn check(
     assert!(chosen.len() <= ROWS as usize, "{} pieces", chosen.len());
     let view = eye.map_or(TerrainView::SunMap(0), |_| TerrainView::Camera);
     let gpu = (&context.device, &context.queue);
-    terrain.set_view(gpu, view, (eye, detail), chosen);
+    terrain.set_view(gpu, view, (eye, detail), None, chosen);
     let from_shader = placed(context, pipeline, terrain, view);
     // The arithmetic of the pieces has no view without an eye: a reach that nothing comes
     // near moves no post either.
