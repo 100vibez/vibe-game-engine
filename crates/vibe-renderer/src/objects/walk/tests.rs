@@ -8,7 +8,7 @@ use glam::{Mat4, Vec3};
 use vibe_core::ecs::{Entity, World};
 
 use super::*;
-use crate::objects::{Bounds, DrawList, Leveled, SurfaceKind};
+use crate::objects::{Bounds, CameraLists, DrawList, Leveled, SurfaceKind};
 use crate::pass::test_context;
 use crate::pbr::ModelUniformPbr;
 use crate::work::CountedDevice;
@@ -168,9 +168,21 @@ fn listed(
             table.list_for(&context.queue, None, viewer, sees)
         };
         let asked = asked.into_inner();
+        // Each object has a mesh of its own here and there is no eye, so each is a batch, in order.
+        let drawn = list.batches.iter().map(|batch| batch.object);
+        assert!(drawn.eq(asked.iter().copied()), "{:?}", list.batches);
         assert_eq!(list.instances() as usize, asked.len());
         (asked, table.list_visits())
     })
+}
+
+/// The lists of the camera at `eye`, and how many objects they have looked at: one list each of
+/// what is solid, has holes, and is seen through.
+fn camera_lists(table: &mut ObjectTable, context: &RenderContext, eye: Vec3) -> (CameraLists, u64) {
+    table.begin_frame(&context.device, 8);
+    let camera = (&Mat4::from_translation(-eye), &projection());
+    let lists = table.camera_lists(&context.queue, camera, eye, None, None);
+    (lists, table.list_visits())
 }
 
 /// What [`listed`] gives when the lists look at nothing in vain.
@@ -207,9 +219,15 @@ fn req_rnd_178_each_view_looks_at_the_level_that_it_has_chosen() {
     let mut table = tree(&context);
     let settings = MeshLevels::of(QualityTier::High).at_once();
     for (level, objects) in AT_LEVEL.into_iter().enumerate() {
-        go_to(&mut table, &context, level, settings);
+        let eye = go_to(&mut table, &context, level, settings);
         let listed = listed(&mut table, &context, Viewer::Camera);
         assert_eq!(listed, only(objects), "the camera at level {level}");
+        let (_, visits) = camera_lists(&mut table, &context, eye);
+        assert_eq!(
+            visits,
+            3 * objects.len() as u64,
+            "the camera at level {level}"
+        );
         check_other_views(&mut table, &context, level);
     }
 }
@@ -233,15 +251,12 @@ fn req_rnd_178_the_camera_alone_looks_at_both_levels_of_a_change() {
         .map(|o| o.indices.start / 3)
         .eq(AT_LEVEL[1].iter().copied()));
 
-    table.begin_frame(&context.device, 8);
-    let camera = (&Mat4::from_translation(-eye), &projection());
-    let lists = table.camera_lists(&context.queue, camera, eye, None, None);
+    let (lists, visits) = camera_lists(&mut table, &context, eye);
     // What comes and goes is drawn as if it had holes. What is in both levels, and the stone, stay
     // solid and are there once.
     assert_eq!(
         [&lists.opaque, &lists.masked].map(DrawList::instances),
         [2, 6]
     );
-    // One list each of what is solid, has holes, and is seen through.
-    assert_eq!(table.list_visits(), 3 * IN_A_CHANGE.len() as u64);
+    assert_eq!(visits, 3 * IN_A_CHANGE.len() as u64);
 }
