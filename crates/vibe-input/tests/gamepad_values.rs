@@ -8,7 +8,7 @@ use std::path::Path;
 
 use vibe_core::{App, GamepadAxis, GamepadChange, InputGate, WindowReport};
 use vibe_input::{
-    Gamepads, InputPlayer, InputPlugin, InputRecorder, InputRecording, RecordingError,
+    Gamepads, InputLoads, InputPlayer, InputPlugin, InputRecorder, InputRecording, RecordingError,
 };
 
 use common::TestFolder;
@@ -73,35 +73,63 @@ fn req_input_022_no_door_to_the_game_lets_in_a_value_that_is_no_number() {
     }
 }
 
+/// The view of a load at the step 1 gets these changes: of a recording that plays, or of one that
+/// is made.
+fn seen_in_a_load(plays: bool, changes: &[GamepadChange]) -> Vec<WindowReport> {
+    let mut app = app();
+    let world = app.world_mut();
+    if plays {
+        let text = r#"{"version":2,"waits":[{"step":1,"destination":"town","occurrence":0}],
+            "step_nanos":10,"frame_count":5,"frames":[]}"#;
+        let recording = InputRecording::from_json(text).expect("a recording");
+        let mut player = world.resource_mut::<InputPlayer>();
+        player.play_with_loads(recording);
+    } else {
+        world.resource_mut::<InputRecorder>().start_with_loads();
+    }
+    app.update();
+    fn loads(app: &mut App, plays: bool, act: &mut dyn FnMut(&mut InputLoads)) {
+        if plays {
+            act(app.world_mut().resource_mut::<InputPlayer>().loads());
+        } else {
+            act(app.world_mut().resource_mut::<InputRecorder>().loads());
+        }
+    }
+    loads(&mut app, plays, &mut |loads| {
+        loads.request("town");
+    });
+    for change in changes {
+        through_the_gate(&mut app, *change);
+    }
+    app.update();
+    let mut seen = Vec::new();
+    loads(&mut app, plays, &mut |loads| {
+        seen = loads.loading_input().expect("a load").to_vec();
+    });
+    seen
+}
+
 /// The view of a load gets what the devices do past the game, so it is a door of its own.
 #[test]
 fn req_input_022_the_view_of_a_load_gets_no_value_that_is_no_number() {
-    let seen = |change| {
-        let mut app = app();
-        let world = app.world_mut();
-        world.resource_mut::<InputRecorder>().start_with_loads();
-        app.update();
-        let mut recorder = app.world_mut().resource_mut::<InputRecorder>();
-        recorder.loads().request("town");
-        through_the_gate(&mut app, change);
-        app.update();
-        let mut recorder = app.world_mut().resource_mut::<InputRecorder>();
-        let seen = recorder.loads().loading_input().expect("a load");
-        seen.to_vec()
-    };
-    for change in WRONG.into_iter().flat_map(both) {
-        assert_eq!(seen(change), [], "{change:?}");
-    }
-    for change in both(0.5) {
-        assert_eq!(seen(change), [report(change)]);
+    let [moved, stands] = both(0.5);
+    for plays in [false, true] {
+        for wrong in WRONG.into_iter().flat_map(both) {
+            let seen = seen_in_a_load(plays, &[stands, wrong, moved]);
+            let right = [report(stands), report(moved)];
+            assert_eq!(seen, right, "{wrong:?}, a recording plays: {plays}");
+        }
     }
 }
 
-/// The text of a file with one report of a gamepad, in the frame 3, in both versions.
-fn files(kind: &str, value: &str) -> [String; 2] {
-    let input = format!(
-        r#"{{"gamepad":{{"pad":{PAD},"change":{{"{kind}":{{"axis":"LeftStickX","value":{value}}}}}}}}}"#
-    );
+/// The text of a file with these values of a gamepad, in the frame 3, in both versions.
+fn files(values: &[(&str, &str)]) -> [String; 2] {
+    let input = values.iter().map(|(kind, value)| {
+        format!(
+            r#"{{"gamepad":{{"pad":{PAD},"change":{{"{kind}":{{"axis":"LeftStickX","value":{value}}}}}}}}}"#
+        )
+    });
+    let input = input.collect::<Vec<_>>().join(",");
     ["", r#""version": 2, "waits": [], "#].map(|version| {
         format!(
             r#"{{{version}"step_nanos": 10, "frame_count": 5, "frames": [{{"frame":3,"input":[{input}]}}]}}"#
@@ -131,13 +159,15 @@ fn refusals(path: &Path, text: &str) -> [String; 3] {
 fn req_input_022_a_file_with_a_value_past_the_largest_number_is_refused() {
     let folder = TestFolder::new("gamepad-values-refused");
     let path = folder.join("run.json");
-    for (kind, value) in [
-        ("Axis", "1e39"),
-        ("Axis", "-1e39"),
-        ("Stands", "1e39"),
-        ("Stands", "-1e39"),
+    for (kind, other, value) in [
+        ("Axis", "Stands", "1e39"),
+        ("Axis", "Stands", "-1e39"),
+        ("Stands", "Axis", "1e39"),
+        ("Stands", "Axis", "-1e39"),
     ] {
-        let reasons = files(kind, value).map(|text| refusals(&path, &text));
+        // Between two that are right, so that each report has to be looked at.
+        let values = [(other, "0.5"), (kind, value), (other, "0.5")];
+        let reasons = files(&values).map(|text| refusals(&path, &text));
         for reason in reasons.as_flattened() {
             let is_named = ["frame 3", kind, "gamepad 9"].map(|part| reason.contains(part));
             assert_eq!(is_named, [true; 3], "{reason}");
@@ -169,7 +199,7 @@ fn req_input_022_a_file_keeps_every_finite_value_to_the_bit() {
     let values = finite.into_iter().flat_map(|value| [value, -value]);
     let all = values.flat_map(|value| {
         let kinds = ["Axis", "Stands"].into_iter().zip(both(value));
-        kinds.map(move |(kind, change)| (files(kind, &format!("{value:e}")), change, value))
+        kinds.map(move |(kind, change)| (files(&[(kind, &format!("{value:e}"))]), change, value))
     });
     for (texts, change, value) in all {
         for text in texts {

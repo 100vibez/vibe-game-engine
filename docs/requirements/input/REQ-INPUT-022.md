@@ -24,7 +24,7 @@ A stick that nobody touches does not stand exactly in its middle, and it differs
 3. The same holds for a trigger, with a dead zone of its own.
 4. The default is 0.15 for a stick and 0.05 for a trigger. A game can set both at any time, for the gamepads that are connected and for later ones.
 5. The value without a dead zone can be read too, and is what a recording keeps.
-6. A value that is not a finite number changes nothing, connects no gamepad, is not recorded and does not reach the view of a load. That holds at every door: the device, the gate of the window, an event that a program sends, and `Gamepads::process`. A file of a recording that has one is refused, with the frame and the kind of the report. Every finite value is kept to the bit when a file is written and read again. A dead zone is held between 0 and 1, and one that is no number is the default.
+6. A value that is not a finite number changes nothing, connects no gamepad, is not recorded and does not reach the view of a load. That holds at every door: the device, the gate of the window, an event that a program sends, and `Gamepads::process`. A file of a recording that has one is refused: with the frame, the kind of the report and the gamepad for a number that the reader of JSON takes and `f32` cannot hold, such as `1e39`; with its line and column for one that the reader itself cannot hold, such as `1e309`. Every finite value is kept to the bit when a file is written and read again. A dead zone is held between 0 and 1, and one that is no number is the default.
 
 ## Verification
 

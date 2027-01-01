@@ -91,6 +91,7 @@ impl GamepadAxis {
 
 /// What happened to a gamepad.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum GamepadChange {
     /// It is there: it was plugged in, or it was there when the game started. It can be said
     /// again of one that is known already.
