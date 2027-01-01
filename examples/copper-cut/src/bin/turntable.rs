@@ -5,7 +5,8 @@
 //! `cargo run --release -p copper-cut --no-default-features --bin turntable` opens the
 //! window. It reads no gamepad and is built without the library that does. Files of bodies
 //! can follow, which a key changes between: `... --bin turntable -- <a.glb> <b.glb>`. They
-//! stand on the wheels of the kits (`COPPER_KITS`).
+//! stand on the wheels of the kits (`COPPER_KITS`), or, with `<a.glb>,<folder>`, on those of
+//! another folder, which has them by the same names.
 //!
 //! `... --bin turntable -- frames <folder> [<a.glb> ...]` writes pictures of the same
 //! from a list of eyes, without a window. `COPPER_SIZE=1280x720` gives them another size.
@@ -28,6 +29,8 @@ mod skin;
 mod solid;
 #[path = "turntable/stage.rs"]
 mod stage;
+#[path = "turntable/wheels.rs"]
+mod wheels;
 
 use stage::{Body, Stage};
 
@@ -52,7 +55,7 @@ fn main() -> Result<(), String> {
         let own = kits.folder().join(scenery::body_file(&kits));
         asked.push(own.to_string_lossy().into_owned());
     }
-    let bodies = asked.iter().map(|file| Body::read(Path::new(file)));
+    let bodies = asked.iter().map(|one| Body::read(one));
     let bodies = bodies.collect::<Result<Vec<Body>, String>>()?;
     match folder {
         Some(folder) => write_frames(&folder, &kits, bodies),

@@ -15,6 +15,7 @@ use vibe_engine::renderer::{
 
 use super::skin::{self, Parts};
 use super::solid::Solid;
+use super::wheels;
 
 /// The look of the island: the exposure of the camera (EV at ISO 100), the light of the sun
 /// on a surface that faces it, in lux, its colour, and the way to it at the start.
@@ -93,11 +94,18 @@ pub struct Body {
     name: String,
     parts: Parts,
     solid: Solid,
+    /// The folder of its wheels and brakes, when they are not those of the kits.
+    wheels: Option<PathBuf>,
 }
 
 impl Body {
-    /// Reads the body of a car.
-    pub fn read(file: &Path) -> Result<Self, String> {
+    /// Reads the body of a car: its file, and after a `,` the folder of its wheels, when they
+    /// are not those of the kits.
+    pub fn read(asked: &str) -> Result<Self, String> {
+        let (file, wheels) = match asked.split_once(',') {
+            Some((file, wheels)) => (Path::new(file), Some(wheels::folder(Path::new(wheels))?)),
+            None => (Path::new(asked), None),
+        };
         let body = read(file)?;
         let mut solid = Solid::default();
         solid.add(&body, Mat4::IDENTITY);
@@ -111,16 +119,19 @@ impl Body {
         println!("{}: {} triangles", file.display(), solid.triangles());
         let folder = file.parent().and_then(Path::file_name);
         let words = folder.into_iter().chain(file.file_name());
+        let words = words.chain(wheels.as_deref().and_then(Path::file_name));
         let words: Vec<_> = words.map(|word| word.to_string_lossy()).collect();
         Ok(Self {
             name: words.join("/"),
             parts,
             solid,
+            wheels,
         })
     }
 }
 
-fn read(file: &Path) -> Result<Model, String> {
+/// Reads a model.
+pub fn read(file: &Path) -> Result<Model, String> {
     GltfLoader::load_from_file(file).map_err(|error| format!("{}: {error}", file.display()))
 }
 
@@ -220,10 +231,9 @@ impl Stage {
         let stood = self.shown.map(|was| (was.car, was.beside));
         if stood != Some((shown.car, shown.beside)) {
             self.solid = Solid::default();
-            for (car, place) in self.cars.iter().zip(&places) {
-                if let Some(x) = place {
-                    self.solid.add_moved(&car.solid, Vec3::X * *x);
-                }
+            let stand = self.cars.iter().zip(&places);
+            for (car, x) in stand.filter_map(|(car, place)| Some((car, (*place)?))) {
+                self.solid.add_moved(&car.solid, Vec3::X * x);
             }
         }
         for (car, place) in self.cars.iter().zip(places) {
@@ -349,8 +359,11 @@ fn place(world: &mut World, kits: &Kits, number: usize, body: Body) -> Result<Ca
     let mut shades = world.query_filtered::<(Entity, &Parent), With<BodyShade>>();
     let shades = shades.iter(world).filter(|(_, on)| on.0 == root);
     let shade = shades.map(|(entity, _)| entity).collect();
+    if let Some(wheels) = &body.wheels {
+        wheels::change(world, root, wheels);
+    }
     let mut solid = body.solid;
-    add_wheels(world, kits, root, &mut solid)?;
+    wheels::add(world, kits, root, &mut solid)?;
     scenery::pose_at_once(world, root, CarPose::default());
     let mut hang = |name: &str, model: Model| {
         let name = format!("turntable/{number}/{name}");
@@ -388,35 +401,6 @@ fn made(world: &mut World, name: &str, model: Model) {
     world
         .resource_mut::<Assets<Model>>()
         .insert_with_id(handle.id(), model);
-}
-
-/// Adds the wheels and brakes of a car to its surfaces.
-fn add_wheels(
-    world: &mut World,
-    kits: &Kits,
-    car: Entity,
-    solid: &mut Solid,
-) -> Result<(), String> {
-    let mut gear = world.query::<(Entity, &FromKit, &Mesh)>();
-    let gear = gear.iter(world).filter(|(_, from, _)| from.0 == "gear");
-    let gear: Vec<(Entity, String)> = gear
-        .filter_map(|(entity, _, mesh)| match &mesh.source {
-            MeshSource::Asset(file) => Some((entity, file.clone())),
-            _ => None,
-        })
-        .collect();
-    for (entity, file) in gear {
-        let (mut place, mut at) = (Mat4::IDENTITY, entity);
-        while let Some(parent) = world.get::<Parent>(at).map(|parent| parent.0) {
-            let own = world.get::<Transform>(at).copied().unwrap_or_default();
-            place = own.to_matrix() * place;
-            at = parent;
-        }
-        if at == car {
-            solid.add(&read(&kits.folder().join(file))?, place);
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

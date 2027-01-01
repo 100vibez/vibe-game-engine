@@ -70,9 +70,11 @@ needs the models of step 1, not the road, and is built without gamepads.
 | `N` | The next car, when several files are given, with Shift the one before |
 | `B` | All of them beside each other, and back |
 
-Files of other bodies can follow, to compare them on the wheels of the kits: `... --bin
-turntable -- <first.glb> <second.glb>`. Their paint is what has a clear coat over a metal. `... --bin turntable -- frames <folder>` writes the same as pictures from
-a list of eyes, without a window.
+Files of other bodies can follow, to compare them: `... --bin turntable -- <first.glb>
+<second.glb>`. Their paint is what has a clear coat over a metal. They stand on the wheels of the
+kits; `<first.glb>,<folder>` puts one on the wheels and brakes of another folder, which has them
+by the same names (`spinFL.glb`, `carrierFL.glb` and so on). `... --bin turntable -- frames
+<folder>` writes the same as pictures from a list of eyes, without a window.
 
 ## Another route
 

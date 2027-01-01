@@ -89,15 +89,18 @@ pub fn frames(cars: usize) -> Vec<Frame> {
         for (light, shown) in lights {
             let (name, shown) = (format!("car{}-{light}", car + 1), Shown { car, ..shown });
             frames.extend([45, 135, 180, 225].map(|degrees| round(&name, shown, degrees)));
-            frames.push(Frame {
-                name: format!("{name}-tail-lamp"),
-                shown,
-                view: VIEWS[5].1,
-            });
+            for (part, view) in [VIEWS[3], VIEWS[5]] {
+                frames.push(Frame {
+                    name: format!("{name}-{part}"),
+                    shown,
+                    view,
+                });
+            }
         }
     }
     if cars > 1 {
-        let far = |round: f32| Orbit::new(HOME, round, 12.0, 12.0);
+        let away = (4.0 * cars as f32).clamp(8.0, 14.0);
+        let far = |round: f32| Orbit::new(HOME, round, 12.0, away);
         for (light, shown) in lights {
             for (name, view) in [("front", far(25.0)), ("tail", far(180.0))] {
                 frames.push(Frame {
