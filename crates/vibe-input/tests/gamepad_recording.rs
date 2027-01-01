@@ -473,18 +473,3 @@ fn check_load(frames: usize, from: usize, start: fn(&mut App), play: fn(&mut App
     play(&mut again, made);
     assert_eq!(each_frame(&mut again, count), live[from..], "{what}");
 }
-
-/// A file can have a value that is none, which would leave the recording of it unreadable.
-#[test]
-fn req_input_022_a_value_in_a_file_that_is_no_number_gets_into_no_recording() {
-    let (_, tape) = recorded_live(&[], &[&[(0, axis(GamepadAxis::LeftStickX, 0.5))]]);
-    let text = tape.to_json();
-    assert_eq!(text.matches("0.5").count(), 1, "{text}");
-    let tape = InputRecording::from_json(&text.replace("0.5", "1e39")).expect("a recording");
-    let mut app = app();
-    record(&mut app);
-    play(&mut app, tape);
-    app.update();
-    let now = read(&app);
-    assert_eq!(played(&mut self::app(), stop(&mut app)), [now]);
-}

@@ -316,3 +316,42 @@ fn req_input_021_what_a_gamepad_does_reaches_the_engine_with_its_value() {
         assert_eq!(change_of(event), expected, "{event:?}");
     }
 }
+
+/// A library that gives a value that is none, as a change and when it is asked how the sticks
+/// stand. Neither makes the gamepad known.
+#[test]
+fn req_input_022_a_device_says_nothing_with_a_value_that_is_no_number() {
+    struct Broken(f32);
+    impl Device for Broken {
+        fn changes(&mut self) -> Vec<WindowReport> {
+            let (axis, value) = (GamepadAxis::LeftStickX, self.0);
+            vec![pad(GamepadChange::Axis { axis, value })]
+        }
+
+        fn everything(&self) -> Vec<WindowReport> {
+            let (axis, value) = (GamepadAxis::RightTrigger, self.0);
+            vec![pad(GamepadChange::Stands { axis, value })]
+        }
+
+        fn is_there(&self) -> bool {
+            true
+        }
+    }
+    for (value, is_known) in [
+        (f32::NAN, false),
+        (f32::INFINITY, false),
+        (f32::NEG_INFINITY, false),
+        (0.5, true),
+    ] {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin);
+        app.world_mut().insert_resource(Reader::Open {
+            device: Box::new(Mutex::new(Broken(value))),
+            search: Search::Since(Instant::now()),
+        });
+        frame(&mut app);
+        frame(&mut app);
+        let pads = app.world().resource::<Gamepads>();
+        assert_eq!(pads.get(0).is_some(), is_known, "{value}");
+    }
+}

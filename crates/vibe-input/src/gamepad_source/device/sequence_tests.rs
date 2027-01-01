@@ -134,9 +134,16 @@ fn follow(before: &[Op], word: &mut Vec<Op>, more: usize, outcome: &mut Outcome)
     }
 }
 
-/// Every sequence of up to `length` operations after each of the beginnings, on up to four
-/// threads. They are dealt out to `parts` tests, and this is the one with the number `part`.
-fn check(length: usize, part: usize, parts: usize) {
+/// Every sequence of up to `length` operations after each of the beginnings, but those with two
+/// frames in a row, on up to four threads. They are dealt out to `parts` tests, and this is the
+/// one with the number `part`.
+///
+/// What the model foresees is what a game reads of the gamepads. Whether a run goes on it takes
+/// from the run itself, so a run that ended too early would only leave less to check. That is
+/// why the sequences and the replays are counted, and `counts` is how many there have to be. By
+/// hand, `req_input_021_a_load_of_the_recording_that_plays_is_in_the_one_that_is_made` in
+/// `tests/gamepad_recording.rs` has a run that must not end.
+fn check(length: usize, (part, parts): (usize, usize), counts: (usize, usize)) {
     let mut tasks = Vec::new();
     for before in BEFORE {
         tasks.push((before, Vec::new(), 0));
@@ -173,6 +180,8 @@ fn check(length: usize, part: usize, parts: usize) {
         all.sequences,
         all.wrong[..all.wrong.len().min(40)].join("\n")
     );
+    let is = (all.sequences, all.replays);
+    assert_eq!(is, counts, "the sequences and the replays of part {part}");
 }
 
 #[test]
@@ -192,9 +201,10 @@ fn req_input_021_nothing_is_lost_or_left_at_the_borders_of_a_run() {
 
 /// A test for each part of the sequences of up to three operations, since one that takes 30
 /// seconds in the checks of a pull request is stopped. How many parts there are is counted here,
-/// so none of them can be without its test.
+/// so none of them can be without its test. Behind each is how many sequences and replays it has:
+/// with an operation more or less, or another beginning, they are other numbers.
 macro_rules! short_sequences {
-    ($($name:ident: $part:literal,)*) => {
+    ($($name:ident: $part:literal => $counts:expr,)*) => {
         const PARTS: usize = [$($part),*].len();
         const _: () = {
             let (parts, mut at) = ([$($part),*], 0);
@@ -207,41 +217,41 @@ macro_rules! short_sequences {
             /// Each is as the machine and as its replay.
             #[test]
             fn $name() {
-                check(3, $part, PARTS);
+                check(3, ($part, PARTS), $counts);
             }
         )*
     };
 }
 
 short_sequences! {
-    req_input_021_every_short_sequence_01: 0,
-    req_input_021_every_short_sequence_02: 1,
-    req_input_021_every_short_sequence_03: 2,
-    req_input_021_every_short_sequence_04: 3,
-    req_input_021_every_short_sequence_05: 4,
-    req_input_021_every_short_sequence_06: 5,
-    req_input_021_every_short_sequence_07: 6,
-    req_input_021_every_short_sequence_08: 7,
-    req_input_021_every_short_sequence_09: 8,
-    req_input_021_every_short_sequence_10: 9,
-    req_input_021_every_short_sequence_11: 10,
-    req_input_021_every_short_sequence_12: 11,
-    req_input_021_every_short_sequence_13: 12,
-    req_input_021_every_short_sequence_14: 13,
-    req_input_021_every_short_sequence_15: 14,
-    req_input_021_every_short_sequence_16: 15,
-    req_input_021_every_short_sequence_17: 16,
-    req_input_021_every_short_sequence_18: 17,
-    req_input_021_every_short_sequence_19: 18,
-    req_input_021_every_short_sequence_20: 19,
-    req_input_021_every_short_sequence_21: 20,
-    req_input_021_every_short_sequence_22: 21,
-    req_input_021_every_short_sequence_23: 22,
-    req_input_021_every_short_sequence_24: 23,
+    req_input_021_every_short_sequence_01: 0 => (1659, 1848),
+    req_input_021_every_short_sequence_02: 1 => (1841, 1904),
+    req_input_021_every_short_sequence_03: 2 => (1865, 2072),
+    req_input_021_every_short_sequence_04: 3 => (1652, 1896),
+    req_input_021_every_short_sequence_05: 4 => (1531, 1774),
+    req_input_021_every_short_sequence_06: 5 => (1654, 1796),
+    req_input_021_every_short_sequence_07: 6 => (1892, 1360),
+    req_input_021_every_short_sequence_08: 7 => (2056, 2332),
+    req_input_021_every_short_sequence_09: 8 => (1980, 2252),
+    req_input_021_every_short_sequence_10: 9 => (1781, 1276),
+    req_input_021_every_short_sequence_11: 10 => (1760, 1472),
+    req_input_021_every_short_sequence_12: 11 => (1984, 2386),
+    req_input_021_every_short_sequence_13: 12 => (1804, 2822),
+    req_input_021_every_short_sequence_14: 13 => (2017, 3158),
+    req_input_021_every_short_sequence_15: 14 => (1679, 2666),
+    req_input_021_every_short_sequence_16: 15 => (1992, 2540),
+    req_input_021_every_short_sequence_17: 16 => (2155, 2650),
+    req_input_021_every_short_sequence_18: 17 => (2078, 2544),
+    req_input_021_every_short_sequence_19: 18 => (2064, 2542),
+    req_input_021_every_short_sequence_20: 19 => (1618, 1970),
+    req_input_021_every_short_sequence_21: 20 => (1571, 2162),
+    req_input_021_every_short_sequence_22: 21 => (1478, 2916),
+    req_input_021_every_short_sequence_23: 22 => (1767, 2964),
+    req_input_021_every_short_sequence_24: 23 => (1865, 2432),
 }
 
 #[test]
 #[ignore = "a long check: the same with one operation more, 198 seconds"]
 fn req_input_021_every_longer_sequence_is_as_the_machine_and_as_its_replay() {
-    check(4, 0, 1);
+    check(4, (0, 1), (642_092, 882_734));
 }

@@ -60,6 +60,10 @@ pub(crate) struct Live {
 vibe_core::resource!(Live);
 
 pub(crate) fn route(world: &mut World, report: WindowReport) -> bool {
+    // No input at all, neither for the game nor for the view of a load.
+    if crate::gamepad::wrong(&report).is_some() {
+        return true;
+    }
     crate::gamepad_line::enter(world, report);
     let is_gamepad = matches!(report, WindowReport::Gamepad { .. });
     let active =

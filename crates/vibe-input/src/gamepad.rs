@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use vibe_core::{GamepadAxis, GamepadButton, GamepadChange};
+use vibe_core::{GamepadAxis, GamepadButton, GamepadChange, WindowReport};
 
 use crate::{GamepadLayout, KeyState};
 
@@ -64,6 +64,17 @@ pub(crate) fn is_valid(change: &GamepadChange) -> bool {
         }
         _ => true,
     }
+}
+
+/// What is wrong with a report of a gamepad that has a value that is no number. `None` for
+/// every other report.
+pub(crate) fn wrong(report: &WindowReport) -> Option<String> {
+    let WindowReport::Gamepad { pad, change } = report else {
+        return None;
+    };
+    (!is_valid(change)).then(|| {
+        format!("the value of a stick or a trigger of gamepad {pad} is not finite: {change:?}")
+    })
 }
 
 /// `value`, from 0 to 1, without the part of the way that does not count. A dead zone as wide

@@ -219,6 +219,11 @@ impl RecordingFile {
             }
             last = Some(frame.frame);
             let reports: Vec<WindowReport> = frame.input.into_iter().map(Report::into).collect();
+            // JSON has no infinity, but a number past the largest one is read as it, and would
+            // be written as `null`.
+            if let Some(wrong) = reports.iter().find_map(crate::gamepad::wrong) {
+                return Err(format!("frame {}: {wrong}", frame.frame));
+            }
             if !reports.is_empty() {
                 frames.push((frame.frame, reports));
             }
