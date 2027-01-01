@@ -187,7 +187,7 @@ fn glyph_pixel(in: GlyphVertex, light: vec3<f32>, alpha: f32) -> GlyphPixel {
 @fragment
 fn fs_lit(in: GlyphVertex) -> GlyphPixel {
     let color = glyph_color(in);
-    if text_views.picture.w > 0.0 { return glyph_pixel(in, color.rgb, color.a); }
+    if text_views.picture.w > 0.0 { return glyph_pixel(in, at_most_white(color.rgb), color.a); }
     let place = text_places[in.row].to_world;
     var surface: Surface;
     surface.position = in.world_position;
