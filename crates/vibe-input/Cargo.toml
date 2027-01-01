@@ -22,8 +22,8 @@ gilrs = { workspace = true, features = ["serde-serialize"] }
 
 [features]
 default = ["gamepad"]
-# Opens the gamepads of the machine. A program without it has `Gamepads` that stay empty, and
-# does not build the library that reads them.
+# Opens the gamepads of the machine. A program without it does not build the library that reads
+# them, and its `Gamepads` hold only what a recording plays and what is sent as a report.
 gamepad = ["dep:gilrs"]
 
 [lints]

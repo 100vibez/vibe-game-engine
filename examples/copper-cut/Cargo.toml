@@ -21,7 +21,8 @@ uuid.workspace = true
 
 [features]
 default = ["gamepad"]
-# The turntable of the car is built without it: `--no-default-features --bin turntable`.
+# Reads the gamepads of the machine. Only `--no-default-features` leaves it out, as in the command
+# for the turntable of the car in the README: choosing that program alone does not.
 gamepad = ["vibe-engine/gamepad", "kart-track/gamepad"]
 
 [lints]

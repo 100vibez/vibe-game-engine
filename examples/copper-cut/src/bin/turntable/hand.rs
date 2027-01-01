@@ -63,12 +63,15 @@ struct Moves {
 struct Views {
     want: Orbit,
     now: Orbit,
+    /// Where the hand had the one car, before all of them stood beside each other.
+    alone: Orbit,
 }
 
 impl Views {
     const START: Self = Self {
         want: VIEWS[0].1,
         now: VIEWS[0].1,
+        alone: VIEWS[0].1,
     };
 
     /// One frame of `seconds`.
@@ -89,14 +92,18 @@ impl Views {
         self.now = self.now.eased(&self.want, seconds);
     }
 
-    /// The view from the same side with the whole car in it, or with the whole row.
-    fn of_the_whole(&self, row: Option<f32>, aspect: f32) -> Orbit {
-        let view = Orbit {
-            aim: HOME,
-            far: VIEWS[0].1.far,
-            ..self.want
+    /// Goes to where a row of cars is in the picture, seen from the same side, or back from
+    /// there to the view that one car had before.
+    fn beside(&mut self, row: Option<f32>, aspect: f32, solid: &Solid) {
+        let view = match row {
+            Some(row) => {
+                self.alone = self.want;
+                let aim = HOME;
+                Orbit { aim, ..self.want }.with_room_for(row, aspect)
+            }
+            None => self.alone,
         };
-        row.map_or(view, |row| view.with_room_for(row, aspect))
+        self.to(view, solid);
     }
 
     /// Goes to a view of a key.
@@ -229,8 +236,7 @@ fn go(world: &mut World) {
             let view = whole.map_or(*view, |row| view.with_room_for(row, moves.aspect));
             table.views.to(view, stage.solid());
         } else if was_beside != table.shown.beside {
-            let view = table.views.of_the_whole(row, moves.aspect);
-            table.views.to(view, stage.solid());
+            table.views.beside(row, moves.aspect, stage.solid());
         }
         table.views.go(&moves, stage.solid(), seconds);
         look_from(world, &table.views.now);
@@ -319,16 +325,24 @@ mod tests {
     }
 
     #[test]
-    fn the_row_gets_room_and_the_one_car_its_place_again() {
-        let views = Views {
-            want: Orbit::new(Vec3::new(0.9, 0.4, 1.3), 75.0, 4.0, 0.4),
-            ..Views::START
-        };
-        let row = views.of_the_whole(Some(half_of_the_row(5)), 16.0 / 9.0);
-        assert_eq!((row.aim, row.round), (HOME, views.want.round));
-        assert!(row.far > 9.0, "{} m", row.far);
-        let one = views.of_the_whole(None, 16.0 / 9.0);
-        assert_eq!((one.aim, one.far), (HOME, VIEWS[0].1.far));
+    fn the_row_gets_room_and_the_one_car_its_view_again() {
+        let near = Orbit::new(Vec3::new(1.0, 0.4, 1.3), 75.0, 4.0, 0.6);
+        let (mut views, car) = (Views::START, car());
+        views.to(near, &car);
+        let before = views.want;
+        for aspect in [1.6, 16.0 / 9.0] {
+            let row = half_of_the_row(4);
+            views.beside(Some(row), aspect, &car);
+            let pictures = Orbit::new(HOME, 75.0, 4.0, 1.0).with_room_for(row, aspect);
+            assert!(
+                (views.want.far - pictures.far).abs() < 1e-3,
+                "as the frames"
+            );
+            assert_eq!(views.want.aim, HOME);
+            views.beside(None, aspect, &car);
+            assert!((views.want.eye() - before.eye()).length() < 1e-3);
+            assert!((views.want.aim - before.aim).length() < 1e-3);
+        }
     }
 
     #[test]

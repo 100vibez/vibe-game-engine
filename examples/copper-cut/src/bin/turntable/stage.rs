@@ -367,7 +367,7 @@ fn place(world: &mut World, kits: &Kits, number: usize, body: Body) -> Result<Ca
     let shades = shades.iter(world).filter(|(_, on)| on.0 == root);
     let shade = shades.map(|(entity, _)| entity).collect();
     if let Some(wheels) = &body.wheels {
-        wheels::change(world, root, wheels);
+        wheels::change(world, root, wheels)?;
     }
     let mut solid = body.solid;
     wheels::add(world, kits, root, &mut solid)?;

@@ -55,7 +55,8 @@ cargo run --release -p copper-cut --no-default-features --bin turntable
 ```
 
 This opens a window with the car on a plain ground, in its finest model at every distance. It
-needs the models of step 1, not the road, and is built without gamepads.
+needs the models of step 1, not the road. `--no-default-features` leaves out what reads the
+gamepads of the machine; `--bin turntable` alone does not.
 
 | Hand | What it does |
 |---|---|
@@ -72,9 +73,10 @@ needs the models of step 1, not the road, and is built without gamepads.
 
 Files of other bodies can follow, to compare them: `... --bin turntable -- <first.glb>
 <second.glb>`. Their paint is what has a clear coat over a metal. They stand on the wheels of the
-kits; `<first.glb>,<folder>` puts one on the wheels and brakes of another folder, which has them
-by the same names (`spinFL.glb`, `carrierFL.glb` and so on). `... --bin turntable -- frames
-<folder>` writes the same as pictures from a list of eyes, without a window.
+kits; `<first.glb>,<folder>` puts one on the wheels and brakes of another folder, which has all
+eight by the same names (`spinFL.glb`, `carrierFL.glb` and so on; one that is missing is named, and
+the program ends). `... --bin turntable -- frames <folder>` writes the same as pictures from a list
+of eyes, without a window.
 
 ## Another route
 

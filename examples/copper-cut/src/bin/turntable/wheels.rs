@@ -13,23 +13,40 @@ use crate::stage::read;
 /// The whole path of a folder of wheels: the engine starts other names at the kits.
 pub fn folder(folder: &Path) -> Result<PathBuf, String> {
     let whole = folder.canonicalize();
-    let whole = whole.map_err(|error| format!("{}: {error}", folder.display()))?;
-    let part = whole.join("spinFL.glb");
-    let is_there = part.is_file().then_some(whole);
-    is_there.ok_or_else(|| format!("{} is missing", part.display()))
+    whole.map_err(|error| format!("{}: {error}", folder.display()))
+}
+
+/// The files of the same names in another folder.
+///
+/// # Errors
+///
+/// When one is missing: a car on the wheels of two folders would be taken for a whole set.
+fn in_folder(files: &[String], folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let other = |file: &String| {
+        let name = Path::new(file).file_name().unwrap_or_default();
+        let other = folder.join(name);
+        let is_there = other.is_file();
+        is_there
+            .then_some(other)
+            .ok_or_else(|| format!("{} is missing", folder.join(name).display()))
+    };
+    files.iter().map(other).collect()
 }
 
 /// Gives the wheels and brakes of a car the models of the same names in a folder.
-pub fn change(world: &mut World, car: Entity, wheels: &Path) {
-    for (entity, file, _) in gear_of(world, car) {
-        let other = Path::new(&file).file_name().map(|name| wheels.join(name));
-        let Some(other) = other.filter(|other| other.is_file()) else {
-            continue;
-        };
-        if let Some(mut mesh) = world.get_mut::<Mesh>(entity) {
+///
+/// # Errors
+///
+/// When the folder does not have every one of them.
+pub fn change(world: &mut World, car: Entity, wheels: &Path) -> Result<(), String> {
+    let gear = gear_of(world, car);
+    let files: Vec<String> = gear.iter().map(|(_, file, _)| file.clone()).collect();
+    for ((entity, ..), other) in gear.iter().zip(in_folder(&files, wheels)?) {
+        if let Some(mut mesh) = world.get_mut::<Mesh>(*entity) {
             *mesh = Mesh::asset(other.to_string_lossy());
         }
     }
+    Ok(())
 }
 
 /// Adds the wheels and brakes of a car to its surfaces.
@@ -60,4 +77,26 @@ fn gear_of(world: &mut World, car: Entity) -> Vec<(Entity, String, Mat4)> {
         (at == car).then_some((entity, file, place))
     });
     placed.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_without_one_of_the_wheels_is_refused_by_the_name_of_the_file() {
+        let folder = std::env::temp_dir().join(format!("copper-wheels-{}", std::process::id()));
+        let names = ["spinFL.glb", "carrierFL.glb", "spinRR.glb"];
+        let files = names.map(|name| format!("gear-3/high/{name}"));
+        std::fs::create_dir_all(&folder).expect("the folder is made");
+        for name in &names[..2] {
+            std::fs::write(folder.join(name), "").expect("the file is written");
+        }
+        let short = in_folder(&files, &folder);
+        std::fs::write(folder.join(names[2]), "").expect("the file is written");
+        let whole = in_folder(&files, &folder);
+        std::fs::remove_dir_all(&folder).expect("the folder is removed");
+        assert!(short.is_err_and(|error| error.contains("spinRR.glb is missing")));
+        assert_eq!(whole, Ok(names.map(|name| folder.join(name)).to_vec()));
+    }
 }
