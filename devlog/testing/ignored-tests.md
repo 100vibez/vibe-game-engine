@@ -317,15 +317,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 
 ### `long-check`: a check with more cases than a test run needs
 
-- **Why:** it makes 504,000 random casts, which takes 7 seconds. The same check with 42,000 of them, `req_phys_018_random_casts_end_where_they_should`, runs by default.
+- **Why:** each has a smaller one of its kind that runs by default.
+  - `req_phys_018` makes 504,000 random casts, which takes 7 seconds. The same check with 42,000 of them is `req_phys_018_random_casts_end_where_they_should`.
+  - `req_input_021` runs 642,092 sequences of what gamepads, the focus and recordings do, up to four operations long, which takes 198 seconds on four threads in the dev profile. The same check with the 43,743 of up to three is in the 24 `req_input_021_every_short_sequence_…`.
 - **Needs:** nothing.
-- **Asserts:** that no cast misses, that each stops within 0.5 mm of the surface or of the distance it keeps, and that no search is left without an end.
-- **Decision:** #1488.
-- **Revisit:** none; run it after a change of `crates/vibe-physics/src/cast/search.rs`.
+- **Asserts:** for the casts, that no cast misses, that each stops within 0.5 mm of the surface or of the distance it keeps, and that no search is left without an end; for the sequences, that each frame is as a model of the machine has it, and each recording plays as it was made.
+- **Decision:** #1488; #1764.
+- **Revisit:** none; run it after a change of `crates/vibe-physics/src/cast/search.rs`, or of `crates/vibe-input/src/gamepad_line.rs`.
 
 | Test | Source | Command | Added |
 |---|---|---|---|
 | `req_phys_018_many_random_casts_end_where_they_should` | `crates/vibe-physics/src/cast/tests/random.rs` | `cargo test -p vibe-physics --lib req_phys_018_many_random_casts_end_where_they_should -- --ignored --nocapture` | #1489 |
+| `req_input_021_every_longer_sequence_is_as_the_machine_and_as_its_replay` | `crates/vibe-input/src/gamepad_source/device/sequence_tests.rs` | `cargo test -p vibe-input --lib req_input_021_every_longer_sequence_is_as_the_machine_and_as_its_replay -- --ignored --nocapture` | #1764 |
 
 ### `kept-measurement`: a measurement kept with its results, outside the crates
 

@@ -58,6 +58,8 @@ pub struct InputLoads {
     failure: Option<String>,
     live: Vec<WindowReport>,
     waiting: bool,
+    /// This frame is the first one of a load, or the step of a load without a wait.
+    enters: bool,
 }
 
 impl InputLoads {
@@ -173,9 +175,15 @@ impl InputLoads {
     pub(crate) fn enter(&mut self) -> bool {
         self.live.clear();
         self.waiting = self.pending.as_ref().is_some_and(|p| !p.ready);
-        self.pending
+        self.enters = self
+            .pending
             .as_mut()
-            .is_some_and(|p| !std::mem::replace(&mut p.entered, true))
+            .is_some_and(|p| !std::mem::replace(&mut p.entered, true));
+        self.enters
+    }
+
+    pub(crate) fn enters(&self) -> bool {
+        self.enters
     }
 
     pub(crate) fn waiting(&self) -> bool {

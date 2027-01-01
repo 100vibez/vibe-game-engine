@@ -2,13 +2,13 @@
 
 use crate::player::play_input;
 use crate::recorder::record_input;
-use crate::{InputActions, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
+use crate::{Gamepads, InputActions, InputPlayer, InputRecorder, Keyboard, Mouse, Touches};
 use vibe_core::ecs::{EventReader, ResMut, SystemOrder};
 use vibe_core::{App, Phase, Plugin, StartOfFrame, WindowInput, WindowReport};
 
-/// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`] and
-/// [`InputActions`], and the systems of the phase `Input` that write the first three in
-/// each frame.
+/// Adds the input state to an app: the resources [`Keyboard`], [`Mouse`], [`Touches`],
+/// [`Gamepads`] and [`InputActions`], and the systems of the phase `Input` that write the
+/// first four in each frame.
 ///
 /// It also adds [`InputPlayer`] and [`InputRecorder`], and their systems first in the phase
 /// `Input`, before the clock, whose length of the frame they set while they play or record.
@@ -23,6 +23,9 @@ impl Plugin for InputPlugin {
         world.init_resource::<Keyboard>();
         world.init_resource::<Mouse>();
         world.init_resource::<Touches>();
+        world.init_resource::<Gamepads>();
+        world.init_resource::<crate::gamepad_line::GamepadLine>();
+        crate::gamepad_source::install(world);
         world.init_resource::<InputActions>();
         world.init_resource::<InputPlayer>();
         world.init_resource::<crate::live::Live>();
@@ -30,7 +33,12 @@ impl Plugin for InputPlugin {
         world.init_resource::<InputRecorder>();
         app.add_system_in(
             Phase::Input,
-            (crate::live::prepare, play_input, record_input)
+            (
+                crate::live::prepare,
+                crate::gamepad_line::walk,
+                play_input,
+                record_input,
+            )
                 .chain()
                 .before(StartOfFrame),
         );
