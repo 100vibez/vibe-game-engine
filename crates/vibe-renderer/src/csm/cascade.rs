@@ -11,12 +11,15 @@ use crate::objects::Bounds;
 /// Maximum number of shadow cascades supported.
 pub const MAX_CASCADES: usize = 4;
 
+/// Most reads of one map for the edge of a shadow, whatever [`CsmConfig::edge_taps`] says.
+pub const MAX_EDGE_TAPS: u32 = 64;
+
 /// Distance from the camera at which the logarithmic split begins. It is not the near
 /// plane, which is much closer than anything that is worth a shadow map of its own.
 const SPLIT_START: f32 = 1.0;
 /// How far the depth of a shadow map goes beyond its area, along the light. What is further
 /// towards the light is drawn at the beginning of the depth (`ShadowPipeline::for_sun`).
-const CASTER_DISTANCE: f32 = 100.0;
+pub(super) const CASTER_DISTANCE: f32 = 100.0;
 
 /// Shadow maps for the first directional light that requests shadows.
 ///
@@ -51,6 +54,10 @@ pub struct CsmConfig {
     /// where the thing that casts the shadow touches, and wider by about 1 cm for each metre
     /// away from it, but no finer than the texels of the map. More reads make a wide edge
     /// smoother. With 0, every edge has the width of `pcf_kernel_size`.
+    ///
+    /// This is the number with smoothing over time, where the frames add to each other. Without
+    /// it there are twice as many, since a read that misses what casts the shadow then misses it
+    /// in every frame. Neither is ever more than [`MAX_EDGE_TAPS`].
     #[serde(default)]
     pub edge_taps: u32,
 }
@@ -122,6 +129,16 @@ impl CsmConfig {
             pcf_kernel_size: 5,
             edge_taps: 32,
             ..Default::default()
+        }
+    }
+
+    /// Reads of one map for an edge, in a picture with or without smoothing over time.
+    pub(super) fn edge_reads(&self, is_smoothed: bool) -> u32 {
+        let reads = self.edge_taps.min(MAX_EDGE_TAPS);
+        if is_smoothed {
+            reads
+        } else {
+            (2 * reads).min(MAX_EDGE_TAPS)
         }
     }
 

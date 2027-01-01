@@ -153,6 +153,17 @@ impl TestScene {
         )
     }
 
+    /// The place on the ground, at a height of 0, in the middle of a pixel of a picture.
+    pub fn ground_at(&self, x: u32, y: u32) -> Vec3 {
+        let view = look_at_mat4(self.eye, self.target, Vec3::Y);
+        let aspect = WIDTH as f32 / HEIGHT as f32;
+        let projection = directx::perspective(FOV_DEGREES.to_radians(), aspect, 0.1, 1000.0);
+        let right = ((x as f32 + 0.5) / WIDTH as f32 * 2.0 - 1.0) / projection.x_axis.x;
+        let up = (1.0 - (y as f32 + 0.5) / HEIGHT as f32 * 2.0) / projection.y_axis.y;
+        let along = view.inverse().transform_vector3(Vec3::new(right, up, -1.0));
+        self.eye - along * (self.eye.y / along.y)
+    }
+
     /// Returns the pixel of a world position in a picture of any size.
     pub fn pixel(&self, world: Vec3, width: u32, height: u32) -> (u32, u32) {
         let (x, y) = self.on_screen(world, width, height);

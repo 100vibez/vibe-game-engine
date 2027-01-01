@@ -7,5 +7,5 @@ mod cascade;
 mod uniforms;
 
 pub(crate) use cascade::{cascade_center, reach_scale};
-pub use cascade::{Cascade, CsmConfig, MAX_CASCADES};
+pub use cascade::{Cascade, CsmConfig, MAX_CASCADES, MAX_EDGE_TAPS};
 pub use uniforms::{CsmCascadeUniform, CsmUniform};

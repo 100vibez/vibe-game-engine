@@ -3,8 +3,8 @@
 // One shadow map of the sun (matches Rust CsmCascadeUniform, 80 bytes)
 struct CsmCascade {
     light_view_proj: mat4x4<f32>,
-    // Distance from the camera that the map reaches.
-    reach: f32,
+    // How far from its middle the map is used, as a part of half its width.
+    end: f32,
     // Size of a texel, as a part of the map.
     texel_size: f32,
     // Largest change of the depth per texel.

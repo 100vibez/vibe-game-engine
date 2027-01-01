@@ -1,5 +1,7 @@
 //! The settings that the frame is drawn with.
 
+mod sun_edge;
+
 use super::*;
 use vibe_renderer::{AntiAliasingMode, QualityTier};
 
