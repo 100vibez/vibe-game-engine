@@ -115,6 +115,8 @@ pub(super) struct Levels {
     things: Vec<Leveled>,
     /// Parallel to `things`.
     chosen: Vec<Chosen>,
+    /// Whether one level gives way to another somewhere. Each draw of the glow asks.
+    is_any_changing: bool,
     settings: MeshLevels,
 }
 
@@ -145,7 +147,7 @@ impl Levels {
     }
 
     /// Whether a viewer that chose `levels` has a part of a thing.
-    fn lists(&self, part: &InLevels, viewer: Viewer, levels: &[usize]) -> bool {
+    pub fn lists(&self, part: &InLevels, viewer: Viewer, levels: &[usize]) -> bool {
         if matches!(viewer, Viewer::Camera) {
             return self.shows(part) || self.change_of(part).is_some();
         }
@@ -259,8 +261,10 @@ impl ObjectTable {
             let same = before.filter(|(sizes, _)| Arc::ptr_eq(sizes, &thing.sizes));
             same.map(|(_, chosen)| *chosen).unwrap_or_default()
         };
+        let chosen: Vec<Chosen> = things.iter().map(chosen).collect();
         self.levels = Levels {
-            chosen: things.iter().map(chosen).collect(),
+            is_any_changing: chosen.iter().any(|chosen| chosen.leaving.is_some()),
+            chosen,
             things,
             settings: old.settings,
         };
@@ -288,6 +292,7 @@ impl ObjectTable {
         let focal = projection.y_axis.y.abs();
         let step = (by_size.change_seconds > 0.0).then(|| seconds / by_size.change_seconds);
         let mut changing = Vec::new();
+        self.levels.is_any_changing = false;
         for index in 0..self.levels.things.len() {
             let ball = self.ball_of(index);
             let size = if is_flat {
@@ -303,6 +308,7 @@ impl ObjectTable {
             let old = self.levels.chosen[index];
             let new = old.next(level, back, is_seen, step);
             self.levels.chosen[index] = new;
+            self.levels.is_any_changing |= new.leaving.is_some();
             // A new table has rows that say nothing of a change.
             if old.leaving.is_some() || new.leaving.is_some() {
                 changing.push(index);
@@ -314,8 +320,7 @@ impl ObjectTable {
     /// Whether one level gives way to another somewhere, which takes more frames.
     #[must_use]
     pub fn changes_levels(&self) -> bool {
-        let mut chosen = self.levels.chosen.iter();
-        chosen.any(|chosen| chosen.leaving.is_some())
+        self.levels.is_any_changing
     }
 
     /// The ball around a thing, in the world.
@@ -340,6 +345,7 @@ impl ObjectTable {
 
     /// Ends the change-overs, and shows the finest level of everything.
     fn finish_changes(&mut self, queue: &Queue) {
+        self.levels.is_any_changing = false;
         let chosen = self.levels.chosen.iter_mut().enumerate();
         let changed = chosen.filter_map(|(index, chosen)| {
             let old = std::mem::take(chosen);
@@ -398,22 +404,10 @@ impl ObjectTable {
         part.is_none_or(|part| self.levels.shows(part))
     }
 
-    /// Whether the camera draws the object. While one level of detail gives way to another it
-    /// draws both, and the shader cuts them.
-    pub(crate) fn is_drawn(&self, object: &DrawObject) -> bool {
-        self.is_shown(object) || self.is_changing(object)
-    }
-
     /// Whether objects of this mesh may be cut in this frame. All objects of a batch are in the
     /// same levels, so one of them answers for all.
     pub(crate) fn may_be_cut(&self, object: &DrawObject) -> bool {
         object.in_levels.is_some() && self.changes_levels()
-    }
-
-    /// Whether a viewer that chose `levels` has the object.
-    pub(super) fn is_listed(&self, object: &DrawObject, viewer: Viewer, levels: &[usize]) -> bool {
-        let part = object.in_levels.as_ref();
-        part.is_none_or(|part| self.levels.lists(part, viewer, levels))
     }
 
     /// The level of each thing for a viewer. Empty when no level is chosen.

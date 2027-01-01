@@ -66,9 +66,7 @@ pub(super) fn grid_for(
 pub(super) fn view_line(resources: &PassResources, table: &ObjectTable) -> ViewLine {
     let view = &resources.camera_view;
     let shown = table
-        .objects()
-        .iter()
-        .filter(|object| object.is_finest())
+        .finest()
         .map(|object| (object.bounds.center, object.bounds.radius));
     let from = cascade_center(
         resources.camera_position,
