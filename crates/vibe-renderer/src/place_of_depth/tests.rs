@@ -106,7 +106,7 @@ fn pixels_between(view: Mat4, lens: Mat4, first: Vec3, second: Vec3) -> f64 {
 /// What the shader gives for these places, and behind them what the old way gives. `None` without a GPU.
 fn ask(camera: &CameraUniformPbr, places: &[Vec3]) -> Option<Vec<Vec3>> {
     let context = crate::pass::test_context()?;
-    let (device, queue) = (&context.device, &context.queue);
+    let device = &context.device;
     let source = [
         ASK,
         include_str!("../shaders/place_of_depth.wgsl"),
