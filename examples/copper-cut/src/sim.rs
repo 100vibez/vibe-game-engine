@@ -4,7 +4,7 @@ use vibe_engine::core::{Clock, CorePlugin, FixedTime};
 use vibe_engine::ecs::Entity;
 use vibe_engine::physics::{
     ColliderShape, PhysicsPlugin, PhysicsWorld, SurfaceKind, Vehicle, VehicleDrive, VehicleState,
-    Velocity,
+    Velocity, WheelState,
 };
 use vibe_engine::prelude::*;
 
@@ -210,28 +210,33 @@ impl Sim {
         self.velocity().dot(self.transform().forward())
     }
 
+    /// Something of each wheel after the last step: front left, front right, rear left, rear
+    /// right.
+    fn of_wheels(&self, read: impl Fn(&WheelState) -> f32) -> [f32; 4] {
+        let state = self.app.world().get::<VehicleState>(self.car);
+        let wheels = &state.expect("the car has driven a step").wheels;
+        assert_eq!(wheels.len(), 4, "the wheels of the car");
+        std::array::from_fn(|wheel| read(&wheels[wheel]))
+    }
+
     /// How far each wheel is pushed in from its rest, in metres.
+    ///
+    /// # Panics
+    ///
+    /// Before the first step.
     #[must_use]
     pub fn travel(&self) -> [f32; 4] {
-        let mut travel = [0.0; 4];
-        let state = self.app.world().get::<VehicleState>(self.car);
-        let wheels = state.map_or(&[][..], |state| &state.wheels);
-        for (travel, wheel) in travel.iter_mut().zip(wheels) {
-            *travel = wheel.travel;
-        }
-        travel
+        self.of_wheels(|wheel| wheel.travel)
     }
 
     /// The load on each wheel, in N: front left, front right, rear left, rear right.
+    ///
+    /// # Panics
+    ///
+    /// Before the first step.
     #[must_use]
     pub fn loads(&self) -> [f32; 4] {
-        let mut loads = [0.0; 4];
-        let state = self.app.world().get::<VehicleState>(self.car);
-        let wheels = state.map_or(&[][..], |state| &state.wheels);
-        for (load, wheel) in loads.iter_mut().zip(wheels) {
-            *load = wheel.load;
-        }
-        loads
+        self.of_wheels(|wheel| wheel.load)
     }
 }
 
