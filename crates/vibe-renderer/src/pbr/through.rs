@@ -7,6 +7,11 @@ use crate::material::TextureFlags;
 /// The flags that say what the picture of a thin surface holds.
 const PICTURE: u32 = TextureFlags::THROUGH_HAS_COLOUR | TextureFlags::THROUGH_HAS_SHARE;
 
+/// The largest product of a colour and a tint in a row. It is white with every texel that is not
+/// black, and black times it is black. Black times an infinite number would be no number. The
+/// ground pattern, which comes before the picture, can make it 5 % larger.
+const LARGEST_PRODUCT: f32 = 1e30;
+
 impl ModelUniformPbr {
     /// Makes the surface a thin one that passes light to its far side, as a leaf or a sheet
     /// of paper does: `share` of the light that arrives there, by colour, leaves on the near
@@ -32,11 +37,24 @@ impl ModelUniformPbr {
         self.set_texture_flags(flags | TextureFlags::IS_THIN | (picture & PICTURE));
     }
 
-    /// Multiplies what the surface reflects, for the tint of an entity (REQ-RND-172). What it
-    /// passes to its far side is given to [`Self::set_light_through`] with the tint.
+    /// Multiplies what the surface reflects and what it passes to its far side, for the tint of an
+    /// entity (REQ-RND-172, ADR-0237). To be called after [`Self::set_light_through`].
+    ///
+    /// The products can be above 1 here, also of a material that is brighter than white by itself.
+    /// The shaders end them at white, after they have read the pictures, which can make them darker
+    /// again. A white tint changes nothing.
     pub fn tint(&mut self, factor: glam::Vec3) {
-        for (channel, factor) in self.base_color.iter_mut().zip(factor.to_array()) {
-            *channel *= factor;
+        if factor == glam::Vec3::ONE {
+            return;
+        }
+        let multiply = |numbers: &mut [f32]| {
+            for (number, factor) in numbers.iter_mut().zip(factor.to_array()) {
+                *number = (*number * factor).min(LARGEST_PRODUCT);
+            }
+        };
+        multiply(&mut self.base_color[..3]);
+        if self.is_thin() {
+            multiply(&mut self.emissive_color[..3]);
         }
     }
 
@@ -88,6 +106,39 @@ mod tests {
         assert_eq!((flags >> 8) & 15, 5, "and the look");
         // A float holds the flags exactly.
         assert_eq!(row.texture_params[0], flags as f32);
+    }
+
+    // REQ-RND-172, criteria 2, 5 and 6
+    #[test]
+    fn req_rnd_172_a_tint_works_on_the_share_and_not_on_a_glow() {
+        let mut row = glowing();
+        row.base_color = [0.5, 0.5, 0.5, 0.25];
+        row.tint(Vec3::new(3.0, 0.5, 1.0));
+        assert_eq!(row.base_color, [1.5, 0.25, 0.5, 0.25]);
+        assert_eq!(row.emissive_color[..3], glowing().emissive_color[..3]);
+
+        let mut leaf = ModelUniformPbr::default();
+        leaf.set_light_through(Vec3::splat(0.5), 0);
+        leaf.tint(Vec3::new(0.5, 1.0, 0.0));
+        assert_eq!(leaf.light_through(), Vec3::new(0.25, 0.5, 0.0));
+        assert_eq!(leaf.texture_params[0] as u32, TextureFlags::IS_THIN);
+
+        // Infinite times the black of a picture would be no number.
+        let mut vast = ModelUniformPbr::default();
+        vast.set_light_through(Vec3::ONE, 0);
+        vast.base_color = [2.0; 4];
+        vast.tint(Vec3::splat(f32::MAX));
+        let light = vast.base_color.iter().chain(&vast.emissive_color);
+        assert!(light.into_iter().all(|number| (number * 2.0).is_finite()));
+
+        // White changes no number, however large.
+        vast.base_color = [2e30, f32::INFINITY, 0.0, 1.0];
+        vast.emissive_color[0] = 2e30;
+        for row in [glowing(), vast] {
+            let mut white = row;
+            white.tint(Vec3::ONE);
+            assert_eq!(bytemuck::bytes_of(&white), bytemuck::bytes_of(&row));
+        }
     }
 
     // REQ-RND-154, criterion 3

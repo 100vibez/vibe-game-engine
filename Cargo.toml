@@ -67,6 +67,9 @@ bytemuck = { version = "1.24", features = ["derive"] }
 # Windowing
 winit = "0.30"
 
+# Gamepads (ADR-0238). `winit` has none on any system.
+gilrs = "0.11.2"
+
 # Asset loading
 image = { version = "0.25", features = ["hdr"] }
 gltf = "1.4"

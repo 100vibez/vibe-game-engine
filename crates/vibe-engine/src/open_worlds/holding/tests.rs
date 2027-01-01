@@ -2,8 +2,10 @@
 //! tests say what a renderer would say, so they need no GPU.
 
 use vibe_core::ecs::{EventReader, Res, With};
-use vibe_core::{App, Clock, Name, Phase, Time, WindowReport};
-use vibe_input::KeyCode;
+use vibe_core::{
+    App, Clock, GamepadAxis, GamepadButton, GamepadChange, Name, Phase, Time, WindowReport,
+};
+use vibe_input::{Gamepad, Gamepads, KeyCode};
 
 use super::*;
 use crate::frame_trace::FrameTrace;
@@ -21,7 +23,7 @@ struct Steps(u32);
 vibe_core::resource!(Steps);
 
 /// A game with a renderer that keeps pictures, on the level "One".
-fn game() -> App {
+pub(super) fn game() -> App {
     let mut app = Game::new().into_app();
     app.insert_resource(Clock::with_frames_of(FRAME));
     app.insert_resource(Steps::default());
@@ -65,7 +67,7 @@ fn state(app: &App, request: SceneRequest) -> SceneState {
     app.world().resource::<Scenes>().state(request)
 }
 
-fn say(app: &mut App, copies: &[&str], rounds: Option<u32>) {
+pub(super) fn say(app: &mut App, copies: &[&str], rounds: Option<u32>) {
     let copies = copies.iter().map(|name| (*name).to_owned()).collect();
     let mut held = app.world_mut().resource_mut::<HeldScene>();
     let shaders = Vec::new();
@@ -284,15 +286,36 @@ fn req_scene_045_a_held_change_can_be_removed_or_replaced_in_one_frame() {
 struct Seen {
     w: bool,
     w_new: bool,
+    throttle: f32,
     pressed: Vec<String>,
 }
 vibe_core::resource!(Seen);
 
-fn look(keys: Res<Keyboard>, mut menus: EventReader<MenuPressed>, mut seen: ResMut<Seen>) {
+fn look(
+    keys: Res<Keyboard>,
+    pads: Res<Gamepads>,
+    mut menus: EventReader<MenuPressed>,
+    mut seen: ResMut<Seen>,
+) {
+    seen.throttle = pads.in_hand().map_or(0.0, Gamepad::right_trigger);
     seen.w = keys.pressed(KeyCode::W);
     seen.w_new = keys.just_pressed(KeyCode::W);
     let pressed = menus.read().map(|event| event.button.clone());
     seen.pressed.extend(pressed);
+}
+
+pub(super) const SOUTH: GamepadChange = GamepadChange::Button {
+    button: GamepadButton::South,
+    pressed: true,
+};
+const THROTTLE: GamepadChange = GamepadChange::Axis {
+    axis: GamepadAxis::RightTrigger,
+    value: 1.0,
+};
+
+pub(super) fn pad(app: &mut App, change: GamepadChange) {
+    let report = WindowReport::Gamepad { pad: 0, change };
+    app.world_mut().send_event(report);
 }
 
 fn key(app: &mut App, key: KeyCode, pressed: bool) {
@@ -319,12 +342,14 @@ fn req_scene_045_menus_answer_and_the_new_scene_gets_no_input() {
     app.world_mut().insert(staged, in_front);
 
     key(&mut app, KeyCode::W, true);
+    pad(&mut app, THROTTLE);
     key(&mut app, KeyCode::Enter, true);
     app.update();
     key(&mut app, KeyCode::Enter, false);
     app.update();
     let seen = app.world().resource::<Seen>();
     assert!(!seen.w && !seen.w_new, "no key for the new scene");
+    assert_eq!(seen.throttle, 0.0, "nor a gamepad");
     assert_eq!(seen.pressed, ["quit"], "the menu that is seen answers");
 
     // A modal menu keeps every key from the game.
@@ -340,6 +365,7 @@ fn req_scene_045_menus_answer_and_the_new_scene_gets_no_input() {
         "a key that is still held counts in the first picture"
     );
     assert!(!seen.w_new);
+    assert_eq!(seen.throttle, 1.0);
 }
 
 #[test]
@@ -375,6 +401,8 @@ fn waiting(app: &mut App) -> usize {
 #[test]
 fn req_scene_045_the_first_picture_of_a_game_waits_too() {
     let mut app = game();
+    pad(&mut app, SOUTH);
+    app.update();
     let elapsed = app.world().resource::<Time>().elapsed();
     begin_first(app.world_mut());
     let time = app.world().resource::<Time>();
@@ -411,6 +439,9 @@ fn req_scene_045_the_first_picture_of_a_game_waits_too() {
     assert!(!app.world().contains_resource::<StepsWait>());
     let keyboard = app.world().resource::<Keyboard>();
     assert!(!keyboard.pressed(KeyCode::W), "a new press is needed");
+    let pad = app.world().resource::<Gamepads>().get(0);
+    let south = pad.map(|pad| pad.pressed(GamepadButton::South));
+    assert_eq!(south, Some(false), "also of a gamepad");
     assert!(!app.world().contains_resource::<HeldScene>());
     app.update();
     assert_eq!(app.world().resource::<Time>().elapsed(), elapsed + FRAME);

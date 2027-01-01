@@ -171,6 +171,7 @@ fn surface_of(in: VertexOutput, is_front: bool) -> GBufferOutput {
     if (flags & HAS_BASE_COLOR_TEXTURE) != 0u {
         base_color = base_color * color_sample;
     }
+    base_color = up_to_white(base_color);
     let alpha_cutoff = model.texture_params.z;
     if alpha_cutoff > 0.0 && base_color.a < alpha_cutoff {
         discard;

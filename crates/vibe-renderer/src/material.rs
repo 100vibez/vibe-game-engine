@@ -40,7 +40,8 @@ const CURVATURE_STRENGTH: f32 = 0.15;
 #[serde(default)]
 pub struct Material {
     /// Base color (RGBA). This is the albedo color for non-metallic surfaces
-    /// and the specular color (F0) for metallic surfaces.
+    /// and the specular color (F0) for metallic surfaces. With its texture and a
+    /// [`Tint`](crate::Tint) it ends at white: what should shine has an [`Self::emissive`] color.
     pub base_color: Vec4,
 
     /// Metallic factor (0.0 = dielectric, 1.0 = metal).

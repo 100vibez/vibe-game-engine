@@ -361,6 +361,8 @@ mod tests {
         assert_eq!(text.kind_of("look.color"), Some(&FieldKind::Colour));
         let sprite = types.get("Sprite").expect("sprite");
         assert_eq!(sprite.kind_of("color"), Some(&FieldKind::Colour));
+        let tint = types.get("Tint").expect("tint");
+        assert_eq!(tint.kind_of("color"), Some(&FieldKind::Colour));
         let picture = FieldKind::asset(&PICTURES);
         assert_eq!(sprite.kind_of("picture"), Some(&picture));
         // So that the map of a pond gets into a pack and keeps its place when it is renamed.

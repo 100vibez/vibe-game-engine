@@ -33,7 +33,7 @@ Unit tests in `crates/vibe-input/src/recording.rs`, and tests in `crates/vibe-in
 | 1 | `req_input_014_a_recording_written_and_read_again_is_the_same`; `req_input_014_every_number_keeps_its_bits`, with 100 000 numbers |
 | 2 | `req_input_014_the_file_names_each_report_and_puts_a_frame_on_a_line`, which compares the whole text |
 | 3 | `req_input_014_a_missing_file_is_missing` |
-| 4 | `req_input_014_a_text_that_is_not_a_recording_is_refused`, with ten texts |
+| 4 | `req_input_014_a_text_that_is_not_a_recording_is_refused`, with ten texts; `req_input_014_an_unknown_field_is_refused_wherever_it_stands`, in every object of a file with every kind of report |
 
 ## Notes
 
