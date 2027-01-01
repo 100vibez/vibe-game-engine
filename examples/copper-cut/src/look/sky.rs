@@ -31,14 +31,21 @@ const CLOUD_LIT: Vec3 = Vec3::new(2.6, 1.7, 0.95);
 /// Writes the picture of the sky for a sun in the direction `towards_sun` and gives its
 /// path, or nothing where the folder for temporary files cannot be written.
 pub fn picture(towards_sun: Vec3) -> Option<PathBuf> {
-    let path = std::env::temp_dir().join("copper-cut-sky.hdr");
+    write("copper-cut-sky", |direction| {
+        light_from(direction, towards_sun)
+    })
+}
+
+/// Writes a picture of the light that comes from each direction to the folder for temporary
+/// files and gives its path, or nothing where that folder cannot be written.
+pub fn write(name: &str, light: impl Fn(Vec3) -> Vec3) -> Option<PathBuf> {
+    let path = std::env::temp_dir().join(format!("{name}.hdr"));
     let mut bytes =
         format!("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {HEIGHT} +X {WIDTH}\n").into_bytes();
     bytes.reserve(4 * WIDTH * HEIGHT);
     for row in 0..HEIGHT {
         for column in 0..WIDTH {
-            let light = light_from(direction_of(column, row), towards_sun);
-            bytes.extend_from_slice(&shared_exponent(light));
+            bytes.extend_from_slice(&shared_exponent(light(direction_of(column, row))));
         }
     }
     // Written beside and moved, so that a second start never reads half a picture.
@@ -49,7 +56,7 @@ pub fn picture(towards_sun: Vec3) -> Option<PathBuf> {
     match written {
         Ok(()) => Some(path),
         Err(error) => {
-            log::warn!("the sky of the engine is used, its picture was not written: {error}");
+            log::warn!("the picture of a sky was not written: {error}");
             None
         }
     }

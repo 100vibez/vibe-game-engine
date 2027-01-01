@@ -47,6 +47,13 @@ impl Kits {
         })
     }
 
+    /// The same kits with another tier of the car and the scenery.
+    #[must_use]
+    pub fn with_tier(mut self, tier: &str) -> Self {
+        tier.clone_into(&mut self.tier);
+        self
+    }
+
     /// The folder of the unpacked kits.
     #[must_use]
     pub fn folder(&self) -> &std::path::Path {

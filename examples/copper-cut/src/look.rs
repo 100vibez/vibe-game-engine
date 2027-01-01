@@ -10,6 +10,7 @@ mod route;
 mod sky;
 mod tail_lamps;
 
+pub use sky::write as write_sky;
 pub use tail_lamps::{light_tail_lamps, tail_light};
 
 use crate::chase::Chase;

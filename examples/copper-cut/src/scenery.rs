@@ -316,6 +316,13 @@ fn arm(name: &str, parts: &BTreeMap<String, Part>) -> Option<Moves> {
 /// (REQ-RND-171): its middle and half of its size, in metres from the origin of the car.
 const SHADE: (Vec3, Vec3) = (Vec3::new(0.0, 0.475, 0.258), Vec3::new(1.05, 0.375, 2.180));
 
+/// The file of the body of the car in the tier that is drawn, from the folder of the kits.
+#[must_use]
+pub fn body_file(kits: &Kits) -> String {
+    let tier = kits.tier_of(BODY);
+    format!("{BODY}/{tier}/copper-shell-{tier}.glb")
+}
+
 /// Puts the car into the world, with its parts under one entity, and gives that entity.
 ///
 /// # Errors
@@ -325,8 +332,7 @@ pub fn place_car(world: &mut World, kits: &Kits) -> Result<Entity, String> {
     let gear = kits.parts("gear")?;
     let cabin = kits.parts("cabin")?;
     let root = world.spawn((Name::new("Car"), Transform::default(), CarPose::default()));
-    let tier = kits.tier_of(BODY);
-    let shell = format!("{BODY}/{tier}/copper-shell-{tier}.glb");
+    let shell = body_file(kits);
     world.spawn((
         Name::new("Car body"),
         Parent(root),

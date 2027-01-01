@@ -48,6 +48,32 @@ where it belongs, and ends.
 `W`. The clock stops at the finish line, 90 m before the barrier at the end: brake there. Enter
 drives again. To only watch, press `P` after the countdown.
 
+## Look at the car alone
+
+```bash
+cargo run --release -p copper-cut --no-default-features --bin turntable
+```
+
+This opens a window with the car on a plain ground, in its finest model at every distance. It
+needs the models of step 1, not the road, and is built without gamepads.
+
+| Hand | What it does |
+|---|---|
+| Drag with the left button | Turns round the car, and from the ground to above |
+| Wheel | Goes nearer to what is under the pointer, down to a wheel nut, or farther |
+| Drag with the right button, or Shift and the left, or the arrows | Moves the picture |
+| `1` to `6` | Whole car, side, tail, front wheel, door joint, tail lamp |
+| `T` held | Turns the sun round the car, with Shift the other way |
+| `L` | The light of the island, or long bright bars over the car: an even surface bends them evenly, and a bump shows as a kink |
+| `K` | The copper paint, or a plain bright metal without any picture on it. The bars start with the metal, because the copper is too rough to mirror them |
+| `O` | Lamps on or off |
+| `N` | The next car, when several files are given, with Shift the one before |
+| `B` | All of them beside each other, and back |
+
+Files of other bodies can follow, to compare them on the wheels of the kits: `... --bin
+turntable -- <first.glb> <second.glb>`. Their paint is what has a clear coat over a metal. `... --bin turntable -- frames <folder>` writes the same as pictures from
+a list of eyes, without a window.
+
 ## Another route
 
 A route is a folder of its own, a pack, with its models, its ground and its light. It is not in
