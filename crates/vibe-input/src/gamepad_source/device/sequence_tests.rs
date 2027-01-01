@@ -134,11 +134,11 @@ fn follow(before: &[Op], word: &mut Vec<Op>, more: usize, outcome: &mut Outcome)
     }
 }
 
-/// Every sequence of up to `length` operations after each of these beginnings, on up to four
-/// threads.
-fn check(length: usize, beginnings: &[&'static [Op]]) {
+/// Every sequence of up to `length` operations after each of the beginnings, on up to four
+/// threads. They are dealt out to `parts` tests, and this is the one with the number `part`.
+fn check(length: usize, part: usize, parts: usize) {
     let mut tasks = Vec::new();
-    for &before in beginnings {
+    for before in BEFORE {
         tasks.push((before, Vec::new(), 0));
         let firsts = OPS.map(|op| (before, vec![op], length - 1));
         tasks.extend(firsts.into_iter().filter(|(_, word, _)| {
@@ -149,6 +149,7 @@ fn check(length: usize, beginnings: &[&'static [Op]]) {
             game.can(word[0])
         }));
     }
+    let tasks: Vec<_> = tasks.into_iter().skip(part).step_by(parts).collect();
     let (next, all) = (AtomicUsize::new(0), Mutex::new(Outcome::default()));
     let work = || {
         let mut own = Outcome::default();
@@ -189,31 +190,58 @@ fn req_input_021_nothing_is_lost_or_left_at_the_borders_of_a_run() {
     );
 }
 
-// Four tests, since one that takes 30 seconds in the checks of a pull request is stopped.
-
-/// Each is as the machine and as its replay.
-#[test]
-fn req_input_021_every_short_sequence_of_a_game() {
-    check(3, &BEFORE[..4]);
+/// A test for each part of the sequences of up to three operations, since one that takes 30
+/// seconds in the checks of a pull request is stopped. How many parts there are is counted here,
+/// so none of them can be without its test.
+macro_rules! short_sequences {
+    ($($name:ident: $part:literal,)*) => {
+        const PARTS: usize = [$($part),*].len();
+        const _: () = {
+            let (parts, mut at) = ([$($part),*], 0);
+            while at < PARTS {
+                assert!(parts[at] == at, "each part has one test, in order");
+                at += 1;
+            }
+        };
+        $(
+            /// Each is as the machine and as its replay.
+            #[test]
+            fn $name() {
+                check(3, $part, PARTS);
+            }
+        )*
+    };
 }
 
-#[test]
-fn req_input_021_every_short_sequence_of_a_recording() {
-    check(3, &BEFORE[4..8]);
-}
-
-#[test]
-fn req_input_021_every_short_sequence_of_a_wait_and_a_playing() {
-    check(3, &BEFORE[8..11]);
-}
-
-#[test]
-fn req_input_021_every_short_sequence_of_an_end_and_a_load_of_a_playing() {
-    check(3, &BEFORE[11..]);
+short_sequences! {
+    req_input_021_every_short_sequence_01: 0,
+    req_input_021_every_short_sequence_02: 1,
+    req_input_021_every_short_sequence_03: 2,
+    req_input_021_every_short_sequence_04: 3,
+    req_input_021_every_short_sequence_05: 4,
+    req_input_021_every_short_sequence_06: 5,
+    req_input_021_every_short_sequence_07: 6,
+    req_input_021_every_short_sequence_08: 7,
+    req_input_021_every_short_sequence_09: 8,
+    req_input_021_every_short_sequence_10: 9,
+    req_input_021_every_short_sequence_11: 10,
+    req_input_021_every_short_sequence_12: 11,
+    req_input_021_every_short_sequence_13: 12,
+    req_input_021_every_short_sequence_14: 13,
+    req_input_021_every_short_sequence_15: 14,
+    req_input_021_every_short_sequence_16: 15,
+    req_input_021_every_short_sequence_17: 16,
+    req_input_021_every_short_sequence_18: 17,
+    req_input_021_every_short_sequence_19: 18,
+    req_input_021_every_short_sequence_20: 19,
+    req_input_021_every_short_sequence_21: 20,
+    req_input_021_every_short_sequence_22: 21,
+    req_input_021_every_short_sequence_23: 22,
+    req_input_021_every_short_sequence_24: 23,
 }
 
 #[test]
 #[ignore = "a long check: the same with one operation more, 198 seconds"]
 fn req_input_021_every_longer_sequence_is_as_the_machine_and_as_its_replay() {
-    check(4, &BEFORE);
+    check(4, 0, 1);
 }

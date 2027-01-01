@@ -319,7 +319,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 
 - **Why:** each has a smaller one of its kind that runs by default.
   - `req_phys_018` makes 504,000 random casts, which takes 7 seconds. The same check with 42,000 of them is `req_phys_018_random_casts_end_where_they_should`.
-  - `req_input_021` runs 642,092 sequences of what gamepads, the focus and recordings do, up to four operations long, which takes 198 seconds on four threads in the dev profile. The same check with the 43,743 of up to three is in the four `req_input_021_every_short_sequence_of_…`.
+  - `req_input_021` runs 642,092 sequences of what gamepads, the focus and recordings do, up to four operations long, which takes 198 seconds on four threads in the dev profile. The same check with the 43,743 of up to three is in the 24 `req_input_021_every_short_sequence_…`.
 - **Needs:** nothing.
 - **Asserts:** for the casts, that no cast misses, that each stops within 0.5 mm of the surface or of the distance it keeps, and that no search is left without an end; for the sequences, that each frame is as a model of the machine has it, and each recording plays as it was made.
 - **Decision:** #1488; #1764.
