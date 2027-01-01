@@ -139,7 +139,9 @@ fn drive_over_level_ground(cells: u32, spacing: f32, degrees: f32) {
     for _ in 0..36 {
         steps(&mut app, 1);
         let what = format!("posts {spacing} m apart, {degrees} degrees");
-        for wheel in &state(&app, entity).wheels {
+        let wheels = &state(&app, entity).wheels;
+        assert_eq!(wheels.len(), 4, "{what}: wheels of the vehicle");
+        for wheel in wheels {
             assert!(wheel.ground.is_some(), "{what}: a wheel lost the ground");
             assert!(
                 wheel.point.y.abs() < 1e-5,

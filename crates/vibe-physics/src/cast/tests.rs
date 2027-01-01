@@ -8,6 +8,7 @@ mod heights_starts;
 mod mesh_starts;
 mod random;
 mod seams;
+mod shape_starts;
 mod starts;
 mod truth;
 mod uncut;

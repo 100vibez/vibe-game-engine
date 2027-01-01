@@ -5,10 +5,11 @@
 //! (issue #1620). Here every triangle under the way of the shape is searched as the parts
 //! of a mesh are, in `f64` ([`super::search`]), and the first hit is kept: the earliest,
 //! and of the triangles that the shape lies in at its start the one that it lies in most
-//! ([`super::is_first_of`]).
+//! ([`Met::is_before`]).
 
+use super::nearest::Met;
 use super::Vector;
-use super::{cast as onto_convex, is_first_of, DefaultQueryDispatcher, Pose, QueryDispatcher};
+use super::{cast as onto_convex, DefaultQueryDispatcher, Pose, QueryDispatcher};
 use super::{Shape, ShapeCastHit, ShapeCastOptions, Unsupported};
 use crate::rapier::parry::bounding_volume::BoundingVolume;
 use crate::rapier::parry::shape::HeightField;
@@ -35,7 +36,7 @@ pub(super) fn cast(
     let swept = begin
         .merged(&begin.translated(speed * longest))
         .loosened(kept);
-    let mut first: Option<ShapeCastHit> = None;
+    let mut first: Option<Met> = None;
     field.map_elements_in_local_aabb(&swept, &mut |_, triangle| {
         let hit = onto_convex(triangle, (shape, pose), speed, options);
         let hit = hit.unwrap_or_else(|Unsupported| {
@@ -43,9 +44,10 @@ pub(super) fn cast(
             library.ok().flatten()
         });
         let Some(hit) = hit else { return };
-        if first.is_none_or(|first| is_first_of(&hit, &first, pose)) {
-            first = Some(hit);
+        let met = Met::new(hit, triangle, pose.translation);
+        if first.is_none_or(|first| met.is_before(&first)) {
+            first = Some(met);
         }
     });
-    first
+    first.map(|first| first.hit)
 }

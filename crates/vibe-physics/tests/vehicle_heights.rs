@@ -43,7 +43,9 @@ fn req_phys_042_a_wall_in_a_grid_of_heights_is_not_the_ground_of_a_wheel() {
         VehicleDrive::default(),
     ));
     steps(&mut app, 1);
-    for (number, wheel) in state(&app, entity).wheels.iter().enumerate() {
+    let wheels = &state(&app, entity).wheels;
+    assert_eq!(wheels.len(), 4, "wheels of the vehicle");
+    for (number, wheel) in wheels.iter().enumerate() {
         let told = format!("wheel {number}: {wheel:?}");
         assert!(wheel.ground.is_some(), "{told}");
         assert!((wheel.load - REST_LOAD).abs() < 2.0, "{told}");

@@ -5,11 +5,12 @@
 //! the time 0, and which of them the tree gives first says nothing about the ground: beside
 //! the triangle that the shape lies in, the nearest point of a triangle is on an edge, and
 //! the normal from there rises over the face (the review of pull request 1730). So a hit
-//! at the time 0 on a mesh of triangles is given again here, as that of the triangle whose
-//! point is nearest to the middle of the shape ([`super::is_first_of`]), which is the rule
-//! of a grid of heights ([`super::heights`]). A hit after the start is not touched.
+//! at the time 0 on a mesh of triangles is given again here, as that of the triangle that is
+//! nearest to the middle of the shape ([`Met::is_before`]), which is the rule of a grid of
+//! heights ([`super::heights`]). A hit after the start is not touched.
 
-use super::{is_first_of, Pose, QueryDispatcher, Shape, ShapeCastHit, ShapeCastOptions, Vector};
+use super::nearest::Met;
+use super::{Pose, QueryDispatcher, Shape, ShapeCastHit, ShapeCastOptions, Vector};
 use crate::rapier::parry::bounding_volume::BoundingVolume;
 use crate::rapier::parry::shape::CompositeShape;
 
@@ -31,8 +32,8 @@ pub(super) fn first_hit<D: ?Sized + QueryDispatcher>(
     nearest_at_the_start(dispatcher, parts, moving, speed, options).or(found)
 }
 
-/// Of the parts that `shape` lies in when its cast begins, the hit of the one whose point
-/// is nearest to the middle of the shape, and of several as near that of the part with the
+/// Of the parts that `shape` lies in when its cast begins, the hit of the one that is
+/// nearest to the middle of the shape, and of several as near that of the part with the
 /// lowest number, so that the answer does not follow the order of the tree. `None` when no
 /// part is met at the time 0.
 fn nearest_at_the_start<D: ?Sized + QueryDispatcher>(
@@ -47,19 +48,23 @@ fn nearest_at_the_start<D: ?Sized + QueryDispatcher>(
     let near = shape.compute_aabb(pose).loosened(kept);
     let mut numbers: Vec<u32> = parts.bvh().intersect_aabb(&near).collect();
     numbers.sort_unstable();
-    let mut first: Option<ShapeCastHit> = None;
+    let mut first: Option<Met> = None;
     for number in numbers {
         parts.map_part_at(number, &mut |place, part, _| {
             let hit = on_part(dispatcher, (part, place), (shape, pose), speed, options);
             let Some(hit) = hit else { return };
-            if first.is_none_or(|first| is_first_of(&hit, &first, pose)) {
-                first = Some(ShapeCastHit {
-                    subshape1: number,
-                    ..hit
-                });
+            let hit = ShapeCastHit {
+                subshape1: number,
+                ..hit
+            };
+            let middle = place.map_or(pose.translation, |place| place.inv_mul(pose).translation);
+            let met = Met::new(hit, part, middle);
+            if first.is_none_or(|first| met.is_before(&first)) {
+                first = Some(met);
             }
         });
     }
+    let first = first.map(|first| first.hit);
     first.filter(|first| first.time_of_impact == 0.0)
 }
 

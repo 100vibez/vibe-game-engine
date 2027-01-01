@@ -11,6 +11,7 @@
 mod heights;
 #[cfg(dim3)]
 mod mesh;
+mod nearest;
 mod search;
 
 use crate::rapier::math::{Pose, Real, Vector};
@@ -77,39 +78,6 @@ fn cast(
         subshape1: 0,
         subshape2: 0,
     }))
-}
-
-/// How far a point of a collider is from the middle of a shape, in metres.
-///
-/// A shape that lies in several triangles of one collider when its cast begins meets each of
-/// them at the time 0. The one whose nearest point has the least of this measure is the one
-/// that the shape lies in most, and its normal is that of the ground there: beside it the
-/// nearest point of a triangle is on an edge, and the direction from there to the middle of
-/// the shape rises over the face (REQ-PHYS-046, criterion 8). What orders triangles by how
-/// near they are to a shape uses this one measure.
-pub(crate) fn from_the_middle(on_collider: Vector, middle: Vector) -> f64 {
-    #[cfg(dim3)]
-    let apart = on_collider.as_dvec3() - middle.as_dvec3();
-    #[cfg(dim2)]
-    let apart = on_collider.as_dvec2() - middle.as_dvec2();
-    apart.length()
-}
-
-/// Whether, of two hits of one cast against two triangles of a collider, `hit` is the one
-/// to keep in place of `found`, which was found before it. The shape is at `pose` in the
-/// frame of the collider when the cast begins.
-///
-/// The earlier hit is kept, and of two at one later time the one that was found first. Of
-/// two at the start, where the shape lies in both triangles, the one whose point is nearer
-/// to the middle of the shape is kept ([`from_the_middle`]). It only chooses: a hit is
-/// what the cast against its triangle alone gives.
-fn is_first_of(hit: &ShapeCastHit, found: &ShapeCastHit, pose: &Pose) -> bool {
-    let at_the_start = hit.time_of_impact == 0.0 && found.time_of_impact == 0.0;
-    if !at_the_start {
-        return hit.time_of_impact < found.time_of_impact;
-    }
-    let near = |hit: &ShapeCastHit| from_the_middle(hit.witness1, pose.translation);
-    near(hit) < near(found)
 }
 
 impl QueryDispatcher for Dispatcher {
