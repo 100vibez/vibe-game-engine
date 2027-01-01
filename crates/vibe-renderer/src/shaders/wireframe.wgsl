@@ -5,7 +5,7 @@
 @group(2) @binding(2) var under: texture_2d<f32>;
 
 struct Corner {
-    @builtin(position) clip: vec4<f32>,
+    @builtin(position) @invariant clip: vec4<f32>,
     @location(0) @interpolate(linear) weights: vec3<f32>,
 }
 
@@ -16,7 +16,8 @@ fn vs_corner(@builtin(vertex_index) corner: u32, @builtin(instance_index) instan
     let world = objects[visible_rows[instance]].model * vec4<f32>(pos, 1.0);
     var weights = vec3<f32>(0.0);
     weights[corner % 3u] = 1.0;
-    return Corner(camera.view_proj * world, weights);
+    let clip = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, world.xyz);
+    return Corner(clip, weights);
 }
 
 @fragment

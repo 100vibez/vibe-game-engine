@@ -124,6 +124,7 @@ fn source(ends: bool) -> String {
         shader_file!("lit_air_probes.wgsl"),
         shader_file!("lit_air_places.wgsl"),
         shader_file!("lit_air_ray.wgsl"),
+        shader_file!("place_of_depth.wgsl"),
         shader_file!("lit_air_surfaces.wgsl"),
         shader_file!("probes_volumes.wgsl"),
         shader_file!("probes_surfaces.wgsl"),

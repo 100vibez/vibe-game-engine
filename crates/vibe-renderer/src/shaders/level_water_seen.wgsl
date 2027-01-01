@@ -1,7 +1,10 @@
 // The box over level water that the pass asks the depth about (issue #1728).
 
 struct Asked {
-    view_projection: mat4x4f,
+    // The lens, the view and the place (xyz) of the camera
+    projection: mat4x4f,
+    view: mat4x4f,
+    eye: vec4f,
     low: vec4f,
     high: vec4f,
 }
@@ -18,7 +21,8 @@ const CORNERS = array<u32, 36>(
 fn box_corner(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
     var corners = CORNERS;
     let corner = vec3u(corners[index]) >> vec3u(0u, 1u, 2u) & vec3u(1u);
-    return asked.view_projection * vec4f(mix(asked.low.xyz, asked.high.xyz, vec3f(corner)), 1.);
+    let place = mix(asked.low.xyz, asked.high.xyz, vec3f(corner));
+    return clip_of_place(asked.projection, asked.view, asked.eye.xyz, place);
 }
 
 @fragment

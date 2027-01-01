@@ -15,7 +15,8 @@ override tilts: i32 = 8;
 struct WaterView {
     // Of the mirrored camera
     reflected: mat4x4f,
-    inverse_reflected: mat4x4f,
+    // From a place of its picture to the way from it
+    way_from_mirror: mat4x4f,
     // Multiplier of the slopes of the ripples (x), time in seconds (y), height of the water (z)
     wave: vec4f,
     // The next four are DepthUniform in water/depth.rs. Loss on each metre by colour (rgb), and
@@ -66,7 +67,7 @@ struct WaterPixel {
     let position = model.model * vec4f(p, 1.);
     // The row of the look is in the flags above those of the textures (ADR-0218).
     let look = (u32(model.textures.x) >> 8u) & 15u;
-    let clip = camera.view_proj * position;
+    let clip = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, position.xyz);
     return WaterPixel(clip, position.xyz, model.base.rgb, model.material.xy, look);
 }
 
@@ -133,6 +134,13 @@ fn surface_of_water(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> Surface 
     return surface;
 }
 
+/// Where the thing is that the mirrored picture shows at a place, from 0 to 1, and a depth.
+fn mirrored_place(uv: vec2f, depth: f32) -> vec3f {
+    let way = water.way_from_mirror * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), depth, 1.);
+    let eye = camera.camera_position.xyz;
+    return vec3f(eye.x, 2. * water.wave.z - eye.y, eye.z) + way.xyz / way.w;
+}
+
 /// The mirrored picture where the water shows it (rgb), and whether it is there (a). It ends a
 /// little outside the picture of the camera.
 fn mirrored_view(p: vec3f, incident: vec3f, normal: vec3f, roughness: f32) -> vec4f {
@@ -147,8 +155,8 @@ fn mirrored_view(p: vec3f, incident: vec3f, normal: vec3f, roughness: f32) -> ve
     let dims = vec2i(textureDimensions(capture));
     let ij = clamp(vec2i(base * vec2f(dims)), vec2i(0), dims - 1);
     let depth = textureLoad(capture_depth, ij, 0);
-    let hit = water.inverse_reflected * vec4f(base * vec2f(2,-2) + vec2f(-1,1), depth, 1);
-    let reach = select(clamp(distance(p, hit.xyz / hit.w), 0.01, 1500.), 1500., depth >= 0.99999);
+    let away = distance(p, mirrored_place(base, depth));
+    let reach = select(clamp(away, 0.01, 1500.), 1500., depth >= 0.99999);
     let uv = picture_position(p + reflect(incident, normal) * reach);
     if any(uv < vec2f(0.)) || any(uv > vec2f(1.)) {
         return vec4f(0.);
@@ -287,8 +295,7 @@ fn depth_behind(pixel: vec2i, surface: f32, deepest: f32) -> f32 {
         return deepest;
     }
     let uv = (vec2f(pixel) + 0.5) / vec2f(textureDimensions(behind_depth));
-    let place = camera.inverse_view_proj * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), depth, 1.);
-    return surface - place.y / place.w;
+    return surface - place_of_depth(uv * vec2f(2., -2.) + vec2f(-1., 1.), depth).y;
 }
 
 /// Whether one of the four pixels that are mixed at a place shows a thing that stands before the

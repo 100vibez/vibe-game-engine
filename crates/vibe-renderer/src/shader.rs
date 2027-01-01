@@ -72,6 +72,7 @@ pub(crate) fn gbuffer(deferred: bool, coats: bool) -> String {
     }
     [
         surface.into(),
+        shader_file!("clip_of_place.wgsl"),
         shader_file!("octahedral.wgsl"),
         shader_file!("environment_brdf.wgsl"),
         shader_file!("coat_row.wgsl"),

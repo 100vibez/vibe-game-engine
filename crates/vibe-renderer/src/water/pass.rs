@@ -9,6 +9,7 @@ use super::WaterParts;
 use crate::objects::{ObjectTable, SurfaceKind, Viewer};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
 use crate::pbr::CameraUniformPbr;
+use crate::place_of_depth::way_from_picture;
 use crate::reflection_probes::{begin_capture, Capture};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
 use crate::WaterWaves;
@@ -27,7 +28,7 @@ use wgpu::{
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct WaterView {
     reflected: [[f32; 4]; 4],
-    inverse_reflected: [[f32; 4]; 4],
+    way_from_mirror: [[f32; 4]; 4],
     wave: [f32; 4],
     depth: DepthUniform,
     wind: WindUniform,
@@ -61,7 +62,7 @@ impl View {
         let reflected = projection * view;
         let water = WaterView {
             reflected: reflected.to_cols_array_2d(),
-            inverse_reflected: reflected.inverse().to_cols_array_2d(),
+            way_from_mirror: way_from_picture(view, projection).to_cols_array_2d(),
             wave: [ripple, time, height, 0.],
             depth: depth.unwrap_or_default(),
             wind: wind.unwrap_or_default(),

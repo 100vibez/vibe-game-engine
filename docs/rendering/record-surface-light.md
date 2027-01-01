@@ -28,8 +28,8 @@ flowchart TD
 ### How it works
 
 With `Surface::Deferred`, `opaque` draws one full-screen triangle (`pass/opaque_pass/deferred.rs:43`,
-`:98-125`). Each pixel skips the sky (depth 1), rebuilds its world position from depth with
-`inverse_view_proj`, decodes both normals, rebuilds the surface and calls the shared `light_of`
+`:98-125`). Each pixel skips the sky (depth 1), rebuilds its world position from depth
+by the way from the camera (`shaders/place_of_depth.wgsl`), decodes both normals, rebuilds the surface and calls the shared `light_of`
 (`shaders/surface/deferred.wgsl:26-54`, `shaders/surface/shared.wgsl:542`). Alpha gets the
 luminance of the mirrored light, for SSR (`shaders/surface/deferred.wgsl:53`). A missing target
 stops the frame with the names of pass and input (`pipeline_builder/scene.rs:376-387`).

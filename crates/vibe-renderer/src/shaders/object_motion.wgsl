@@ -2,8 +2,11 @@
 // over what follows from the motion of the camera.
 
 struct Views {
-    // As the picture is drawn, with the samples of this frame
-    drawn: mat4x4<f32>,
+    // The lens with the samples of this frame, the view and the place (xyz) of the camera, as the
+    // picture is drawn
+    projection: mat4x4<f32>,
+    view: mat4x4<f32>,
+    camera_position: vec4<f32>,
     // Without the movement of the samples
     now: mat4x4<f32>,
     before: mat4x4<f32>,
@@ -34,7 +37,7 @@ const HAS_BASE_COLOR_TEXTURE: u32 = 1u;
 @group(2) @binding(3) var base_color_sampler: sampler;
 
 struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
+    @builtin(position) @invariant position: vec4<f32>,
     @location(0) now: vec3<f32>,
     @location(1) before: vec3<f32>,
     @location(2) uv: vec2<f32>,
@@ -52,7 +55,7 @@ fn vs_main(
     let world = objects[row].model * vec4<f32>(position, 1.0);
     let old_world = objects[row].previous_model * vec4<f32>(position, 1.0);
     var out: VertexOutput;
-    out.position = views.drawn * world;
+    out.position = clip_of_place(views.projection, views.view, views.camera_position.xyz, world.xyz);
     out.now = (views.now * world).xyw;
     out.before = (views.before * old_world).xyw;
     // Where the holes of the material are (REQ-RND-046).

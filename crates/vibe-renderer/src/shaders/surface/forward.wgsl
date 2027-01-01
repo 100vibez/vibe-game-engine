@@ -63,7 +63,7 @@ struct VertexInput {
 }
 
 struct VertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
+    @builtin(position) @invariant clip_position: vec4<f32>,
     @location(0) world_position: vec3<f32>,
     @location(1) world_normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
@@ -87,7 +87,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     out.world_position = world_pos.xyz;
 
     // Transform to clip space
-    out.clip_position = camera.view_proj * world_pos;
+    out.clip_position = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, world_pos.xyz);
 
     // Transform normal to world space using normal matrix
     // Normal matrix is the inverse transpose of the model matrix

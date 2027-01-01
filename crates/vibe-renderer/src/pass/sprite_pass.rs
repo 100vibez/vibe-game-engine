@@ -42,7 +42,8 @@ pub struct SpriteSettings {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct Views {
-    drawn: [[f32; 4]; 4],
+    projection: [[f32; 4]; 4],
+    view: [[f32; 4]; 4],
     now: [[f32; 4]; 4],
     before: [[f32; 4]; 4],
     camera_position: [f32; 4],
@@ -95,7 +96,8 @@ impl Views {
         };
         let (width, height) = resources.target_size;
         Self {
-            drawn: (resources.camera_projection * view).to_cols_array_2d(),
+            projection: resources.camera_projection.to_cols_array_2d(),
+            view: view.to_cols_array_2d(),
             now: (resources.camera_projection_unjittered * view).to_cols_array_2d(),
             before: resources.prev_view_proj.to_cols_array_2d(),
             camera_position: resources.camera_position.extend(1.0).to_array(),
@@ -138,7 +140,11 @@ impl SpritePass {
     pub fn new(device: &Device, settings: SpriteSettings) -> Self {
         let frame_layout = frame_layout(device, settings.lit_air);
         let views = KeptUniform::new(device, "Sprite Views", std::mem::size_of::<Views>());
-        let mut parts = vec![shader_file!("fog.wgsl"), shader_file!("sprite.wgsl")];
+        let mut parts = vec![
+            shader_file!("fog.wgsl"),
+            shader_file!("sprite.wgsl"),
+            shader_file!("clip_of_place.wgsl"),
+        ];
         if settings.lit_air {
             parts.extend([
                 shader_file!("lit_air_sprite.wgsl"),

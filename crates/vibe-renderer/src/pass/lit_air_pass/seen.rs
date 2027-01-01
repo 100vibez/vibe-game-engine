@@ -129,6 +129,7 @@ fn source() -> String {
     [
         shader_file!("lit_air_find_seen.wgsl"),
         shader_file!("lit_air_ray.wgsl"),
+        shader_file!("place_of_depth.wgsl"),
     ]
     .concat()
 }

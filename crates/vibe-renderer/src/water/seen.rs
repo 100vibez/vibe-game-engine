@@ -31,7 +31,9 @@ const TURNED: f32 = 0.966;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Asked {
-    view_projection: [[f32; 4]; 4],
+    projection: [[f32; 4]; 4],
+    view: [[f32; 4]; 4],
+    eye: [f32; 4],
     low: [f32; 4],
     high: [f32; 4],
 }
@@ -39,7 +41,9 @@ struct Asked {
 impl Asked {
     fn about(r: &PassResources, (low, high): (Vec3, Vec3)) -> Self {
         Self {
-            view_projection: (r.camera_projection * r.camera_view).to_cols_array_2d(),
+            projection: r.camera_projection.to_cols_array_2d(),
+            view: r.camera_view.to_cols_array_2d(),
+            eye: r.camera_position.extend(1.).to_array(),
             low: low.extend(0.).to_array(),
             high: high.extend(0.).to_array(),
         }
@@ -245,7 +249,11 @@ fn flag(device: &Device) -> Buffer {
 
 /// Draws both sides of the box where nothing stands before it, and leaves the pictures alone.
 fn pipeline(device: &Device, depth: TextureFormat, colors: &[TextureFormat]) -> RenderPipeline {
-    let source = shader_file!("level_water_seen.wgsl");
+    let source = [
+        shader_file!("level_water_seen.wgsl"),
+        shader_file!("clip_of_place.wgsl"),
+    ]
+    .concat();
     let module = crate::shader::create_shader_module(device, &source, "Level water seen");
     let untouched = |format: &TextureFormat| {
         Some(ColorTargetState {

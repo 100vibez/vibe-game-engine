@@ -348,6 +348,7 @@ fn the_shaders_of_what_is_beside_the_picture_are_valid() {
         shader_file!("glow_beside_wide.wgsl"),
         shader_file!("level_change.wgsl"),
         shader_file!("glow_beside.wgsl"),
+        shader_file!("clip_of_place.wgsl"),
     ];
     let sun = [
         shader_file!("fog.wgsl"),
@@ -355,10 +356,12 @@ fn the_shaders_of_what_is_beside_the_picture_are_valid() {
         shader_file!("glow_beside_seen.wgsl"),
         shader_file!("glow_beside_wide.wgsl"),
         shader_file!("glow_beside_sun.wgsl"),
+        shader_file!("clip_of_place.wgsl"),
     ];
     let sprites = [
         shader_file!("fog.wgsl"),
         shader_file!("sprite.wgsl"),
+        shader_file!("clip_of_place.wgsl"),
         shader_file!("lit_air_none.wgsl"),
         shader_file!("glow_beside_seen.wgsl"),
         shader_file!("glow_beside_wide.wgsl"),

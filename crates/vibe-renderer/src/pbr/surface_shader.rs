@@ -96,6 +96,19 @@ impl SurfaceEntry {
             Self::LevelWater => shader_file!("surface/level_water.wgsl"),
         }
     }
+
+    /// What counts places from the camera, and the files of water that do.
+    fn parts_of_places(self) -> Vec<Cow<'static, str>> {
+        let mut parts = vec![shader_file!("clip_of_place.wgsl")];
+        if matches!(self, Self::Deferred | Self::LevelWater) {
+            parts.push(shader_file!("place_of_depth.wgsl"));
+        }
+        if self == Self::LevelWater {
+            parts.push(shader_file!("surface/water_depth.wgsl"));
+            parts.push(shader_file!("surface/water_wind.wgsl"));
+        }
+        parts
+    }
 }
 
 impl SurfaceShader {
@@ -146,10 +159,7 @@ impl SurfaceShader {
             ]);
         }
         parts.push(entry.file());
-        if entry == SurfaceEntry::LevelWater {
-            parts.push(shader_file!("surface/water_depth.wgsl"));
-            parts.push(shader_file!("surface/water_wind.wgsl"));
-        }
+        parts.extend(entry.parts_of_places());
         parts.concat()
     }
 

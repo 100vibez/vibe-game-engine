@@ -6,7 +6,7 @@
 @group(0) @binding(8) var<uniform> lit_air: LitAir;
 
 fn light_in_air(place: vec3<f32>) -> vec3<f32> {
-    let far = skybox.inv_view_proj * vec4<f32>(place, 1.0);
-    let way = far.xyz / far.w - skybox.camera_position.xyz;
+    let far = skybox.way_from_picture * vec4<f32>(place, 1.0);
+    let way = far.xyz / far.w;
     return lit_air_before(place.xy * vec2<f32>(0.5, -0.5) + 0.5, way);
 }

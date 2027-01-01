@@ -16,7 +16,6 @@ struct WaterView {
     across: vec4f,
     down: vec4f,
     has_map: vec4f,
-    inverse_reflected: mat4x4f,
 }
 @group(0) @binding(0) var<uniform> water: WaterView;
 @group(0) @binding(1) var<storage, read_write> sums: array<f32>;
@@ -30,6 +29,7 @@ override tilts: i32 = 8;
 const WATER_F0: f32 = 0.02;
 fn ripple_normal(p: vec2f) -> vec3f { return vec3f(0., 1., 0.); }
 fn water_fresnel(incident: vec3f, normal: vec3f) -> f32 { return WATER_F0; }
+fn mirrored_place(uv: vec2f, depth: f32) -> vec3f { return vec3f(uv, depth); }
 fn picture_position(p: vec3f) -> vec2f { return p.xz; }
 
 // Each group of 64 has places of its own, some metres from the next.
@@ -75,7 +75,7 @@ fn slope_of(wind: &WaterWind, count: usize, pixel: f32) -> Option<f32> {
     let uniform = wind.uniform(count, 0.0, Vec3::ZERO);
     let mut view: Vec<f32> = vec![1.0, 0.0, 0.0, 0.0];
     view.extend_from_slice(bytemuck::cast_slice(bytemuck::bytes_of(&uniform)));
-    view.extend([0.0; 12 + 16]);
+    view.extend([0.0; 12]);
     let buffer = |contents: &[f32], usage| {
         device.make_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,

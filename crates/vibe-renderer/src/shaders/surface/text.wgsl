@@ -99,7 +99,7 @@ fn vs_text(@builtin(vertex_index) index: u32, glyph: Glyph) -> GlyphVertex {
     let world = place.to_world * flat_place;
 
     var out: GlyphVertex;
-    out.clip_position = camera.view_proj * world;
+    out.clip_position = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, world.xyz);
     if place.params.y > 0.0 {
         // In front of everything
         out.clip_position.z = 0.0;

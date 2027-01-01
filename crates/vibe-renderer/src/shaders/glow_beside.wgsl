@@ -152,13 +152,13 @@ fn glowing_vertex(in: VertexInput, instance: u32) -> VertexOutput {
     let across = off - ahead * dot(off, ahead) - narrow;
 
     var out: VertexOutput;
-    out.own = wide.drawn * vec4<f32>(world, 1.0);
+    out.own = clip_of_place(wide.projection, camera.view, camera.camera_position.xyz, world);
     out.before = wide.before * (objects[row].previous_model * vec4<f32>(in.position, 1.0));
     out.clip_position = out.own;
     if max(wider, wider_narrow) > 1.0 {
         // Nothing hides it where it is drawn, as `part_seen` finds that where it is.
         let drawn = world + across * (wider - 1.0) + narrow * (wider_narrow - 1.0);
-        out.clip_position = wide.drawn * vec4<f32>(drawn, 1.0);
+        out.clip_position = clip_of_place(wide.projection, camera.view, camera.camera_position.xyz, drawn);
         out.clip_position.z = 0.0;
     }
     out.uv = mapped_uv(in, row);
@@ -178,7 +178,7 @@ fn vs_glow(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
 fn vs_hide(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     let row = visible_rows[instance];
     var out: VertexOutput;
-    out.clip_position = wide.drawn * vec4<f32>(in_the_world(in.position, row), 1.0);
+    out.clip_position = clip_of_place(wide.projection, camera.view, camera.camera_position.xyz, in_the_world(in.position, row));
     out.uv = mapped_uv(in, row);
     out.glow_uv = mapped_glow_uv(in, row);
     out.row = row;
@@ -239,9 +239,9 @@ fn glow_of(in: VertexOutput, small_hide: bool) -> Glow {
 @vertex
 fn vs_front(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
     var out = glowing_vertex(in, instance);
-    let middle = wide.drawn * vec4<f32>(enlarged[out.row].middle, 1.0);
+    let middle = clip_of_place(wide.projection, camera.view, camera.camera_position.xyz, enlarged[out.row].middle);
     let place = out.clip_position.xy / out.clip_position.w;
-    let up = vec3<f32>(wide.drawn[0].y, wide.drawn[1].y, wide.drawn[2].y);
+    let up = vec3<f32>(wide.projection[0].y, wide.projection[1].y, wide.projection[2].y);
     let radius = length(up) * enlarged[out.row].radius / middle.w;
     // From its middle to its side, in pixels. It is drawn at least 6 wide.
     let pixels = max(radius * f32(textureDimensions(small).y) / 2.0, 3.0);

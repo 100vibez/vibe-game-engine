@@ -34,6 +34,7 @@ use wgpu::{
 };
 
 use crate::objects::{create_objects_layout, DrawObject};
+use crate::shader::create_shader_module;
 use crate::vertex::Vertex;
 
 use super::kept_bind_groups::KeptBindGroups;
@@ -76,7 +77,11 @@ impl DepthPrepassPipeline {
             immediate_size: 0,
         });
 
-        let shader_module = shader_module!(device, "depth_prepass.wgsl", "Depth Prepass Shader");
+        let source = [
+            shader_file!("depth_prepass.wgsl"),
+            shader_file!("clip_of_place.wgsl"),
+        ];
+        let shader_module = create_shader_module(device, &source.concat(), "Depth Prepass Shader");
 
         let create = |double_sided: bool| {
             device.make_render_pipeline(&wgpu::RenderPipelineDescriptor {

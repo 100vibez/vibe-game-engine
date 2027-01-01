@@ -64,7 +64,7 @@ struct VertexInput {
 }
 
 struct VertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
+    @builtin(position) @invariant clip_position: vec4<f32>,
     @location(0) world_normal: vec3<f32>,
     @location(1) world_tangent: vec3<f32>,
     @location(2) bitangent_sign: f32,
@@ -111,7 +111,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     var out: VertexOutput;
     let row = visible_rows[instance];
     let world_position = objects[row].model * vec4<f32>(in.position, 1.0);
-    out.clip_position = camera.view_proj * world_position;
+    out.clip_position = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, world_position.xyz);
     out.world_normal = normalize((objects[row].normal_matrix * vec4<f32>(in.normal, 0.0)).xyz);
     let model = objects[row].model;
     let mapped = map_vertex(in.position, in.normal, in.uv, in.tangent, model, objects[row].texture_mapping);

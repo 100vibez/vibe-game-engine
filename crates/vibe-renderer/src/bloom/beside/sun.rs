@@ -171,6 +171,7 @@ fn create(device: &Device) -> (wgpu::BindGroupLayout, RenderPipeline) {
         shader_file!("glow_beside_seen.wgsl"),
         shader_file!("glow_beside_wide.wgsl"),
         shader_file!("glow_beside_sun.wgsl"),
+        shader_file!("clip_of_place.wgsl"),
     ]
     .concat();
     let module = shader::create_shader_module(device, &source, "Sun Beside");

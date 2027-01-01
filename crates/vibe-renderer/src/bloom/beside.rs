@@ -312,7 +312,10 @@ impl Beside {
         (sprites, wide): (&SpriteFrame, &Wide),
         read: (&TextureView, &Buffer),
     ) -> Result<SpriteGroups, NodeError> {
-        let camera = (wide.sprite_views(), small_size(self.canvas));
+        let camera = (
+            wide.sprite_views(resources.camera_view),
+            small_size(self.canvas),
+        );
         let mut glow = self.over.sprites(ctx.device, self.is_smoothed);
         glow.write(ctx, resources, sprites, camera, read)
     }
@@ -355,7 +358,7 @@ impl Beside {
         let mut group = |read: &[_]| self.pipelines.bind_group(ctx.bind_groups, read);
         Ok(Groups {
             glow: group(&read(&pictures.depth)),
-            hide: group(&read(&pictures.depth)[..1]),
+            hide: group(&read(&pictures.depth)[..2]),
             front: group(&read(&pictures.small_depth)),
         })
     }

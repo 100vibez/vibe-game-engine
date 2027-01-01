@@ -75,6 +75,7 @@ mod mesh_shapes;
 mod object_depth;
 pub mod objects;
 pub mod pixel_layer;
+mod place_of_depth;
 pub mod shader;
 pub mod shadow;
 pub mod sky;

@@ -39,13 +39,11 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
         discard;
     }
     let uv = position.xy / vec2<f32>(textureDimensions(gbuffer_depth));
-    let clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    let world = camera.inverse_view_proj * clip;
     let normals = textureLoad(gbuffer_normals, pixel, 0);
     let base_color = textureLoad(gbuffer_base_color, pixel, 0);
 
     var surface: Surface;
-    surface.position = world.xyz / world.w;
+    surface.position = place_of_depth(vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0), depth);
     surface.viewer = toward_viewer(surface.position);
     surface.normal = to_world(oct_decode(normals.xy));
     surface.flat_normal = to_world(oct_decode(flat_part(normals.zw)));

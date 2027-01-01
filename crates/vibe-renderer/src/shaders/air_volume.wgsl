@@ -9,8 +9,8 @@
 
 struct AirParams {
     // The place of the picture that a column of the volume goes through is turned into a
-    // column with this matrix: the inverse of the camera's view and projection.
-    inverse_view_proj: mat4x4<f32>,
+    // column with this matrix. It gives the way from the camera, see `way_from_picture`.
+    way_from_picture: mat4x4<f32>,
     // The place of the camera in the world, in metres (xyz).
     camera: vec4<f32>,
     // Direction towards the sun (xyz), and the illuminance that it gives on the ground,
@@ -61,12 +61,12 @@ fn column_of(texel: vec2<u32>) -> Column {
     let size = vec2<f32>(params.size.xy);
     let uv = (vec2<f32>(texel) + 0.5) / size;
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    let near = params.inverse_view_proj * vec4<f32>(ndc, 0.0, 1.0);
-    let far = params.inverse_view_proj * vec4<f32>(ndc, 1.0, 1.0);
+    let near = params.way_from_picture * vec4<f32>(ndc, 0.0, 1.0);
+    let far = params.way_from_picture * vec4<f32>(ndc, 1.0, 1.0);
     let first = near.xyz / near.w;
     let direction = normalize(far.xyz / far.w - first);
-    let start = first - direction * dot(first - params.camera.xyz, direction);
-    return Column(start, direction);
+    let start = first - direction * dot(first, direction);
+    return Column(params.camera.xyz + start, direction);
 }
 
 /// The factor that turns the light of a sun of 1 at the top of the air into the light of the

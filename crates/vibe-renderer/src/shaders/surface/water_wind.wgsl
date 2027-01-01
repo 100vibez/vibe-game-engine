@@ -137,8 +137,7 @@ fn reach_at(p: vec3f, uv: vec2f) -> f32 {
     if depth >= 0.99999 {
         return 1500.;
     }
-    let hit = water.inverse_reflected * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), depth, 1.);
-    return clamp(distance(p, hit.xyz / hit.w), 0.01, 1500.);
+    return clamp(distance(p, mirrored_place(uv, depth)), 0.01, 1500.);
 }
 
 /// The mirrored picture over all small ripples. They stretch it down and up, and hardly aside,

@@ -24,7 +24,7 @@ const LIGHT: TextureFormat = TextureFormat::Rgba16Float;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub(super) struct Wide {
-    pub drawn: [[f32; 4]; 4],
+    projection: [[f32; 4]; 4],
     before: [[f32; 4]; 4],
     far_before: [[f32; 4]; 4],
     canvas: [f32; 4],
@@ -43,15 +43,15 @@ impl Wide {
         sides: u32,
     ) -> Self {
         let border = canvas.border as f32;
-        let now = resources.camera_projection_unjittered * resources.camera_view;
-        let now = canvas.widened(now, border);
+        let mut projection = canvas.widened(resources.camera_projection_unjittered, border);
+        let now = projection * resources.camera_view;
         let before = canvas.widened(resources.prev_view_proj, border);
-        let (mut drawn, mut shift) = (now, [0.0; 2]);
+        let mut shift = [0.0; 2];
         if is_smoothed {
             let (width, height) = small_size(canvas);
             let [x, y] = get_jitter_offset(resources.taa_frame_index, SHIFTS);
             let (x, y) = (x / width as f32, y / height as f32);
-            drawn = Mat4::from_translation(Vec3::new(2.0 * x, 2.0 * y, 0.0)) * now;
+            projection = Mat4::from_translation(Vec3::new(2.0 * x, 2.0 * y, 0.0)) * projection;
             // Down the picture is up in the clip space.
             shift = [x, -y];
         }
@@ -60,7 +60,7 @@ impl Wide {
         let fresh = if mixes { FRESH } else { 1.0 };
         let had_light = f32::from(u8::from(last == Last::Light));
         Self {
-            drawn: drawn.to_cols_array_2d(),
+            projection: projection.to_cols_array_2d(),
             before: before.to_cols_array_2d(),
             far_before: far_before.as_mat4().to_cols_array_2d(),
             canvas: [
@@ -74,13 +74,13 @@ impl Wide {
         }
     }
 
-    /// The cameras for the sprites.
-    pub fn sprite_views(&self) -> WideViews {
+    /// The cameras for the sprites, where the camera of the picture looks along `view`.
+    pub fn sprite_views(&self, view: Mat4) -> WideViews {
         let [_, x, y, _] = self.fresh;
         let back = Mat4::from_translation(Vec3::new(-2.0 * x, 2.0 * y, 0.0));
-        let now = back * Mat4::from_cols_array_2d(&self.drawn);
+        let now = back * Mat4::from_cols_array_2d(&self.projection) * view;
         WideViews {
-            drawn: self.drawn,
+            projection: self.projection,
             now: now.to_cols_array_2d(),
             before: self.before,
             border: [self.canvas[2], self.canvas[3]],

@@ -5,9 +5,10 @@
 
 // NOTE: This struct must match Views in pass/sprite_pass.rs exactly!
 struct SpriteViews {
-    // With the movement of the samples in this frame
-    drawn: mat4x4<f32>,
-    // Without it
+    // The lens with the movement of the samples in this frame, and the view
+    projection: mat4x4<f32>,
+    view: mat4x4<f32>,
+    // Both without that movement
     now: mat4x4<f32>,
     before: mat4x4<f32>,
     camera_position: vec4<f32>,
@@ -235,7 +236,7 @@ fn vertex_at(index: u32, sprite: Sprite, corner: vec2<f32>) -> SpriteVertex {
     let world = shift.now.xyz + sprite.place + sides[0] * local.x + sides[1] * local.y;
 
     var out: SpriteVertex;
-    out.clip_position = views.drawn * vec4<f32>(world, 1.0);
+    out.clip_position = clip_of_place(views.projection, views.view, views.camera_position.xyz, world);
     out.texel = vec2<f32>(first) + corner * size_of(sprite);
     out.world_position = world;
     out.color = sprite.color;
@@ -253,7 +254,8 @@ fn vs_sprite(@builtin(vertex_index) index: u32, sprite: Sprite) -> SpriteVertex 
 
 /// How many pixels a point on the screen moves when it is moved by `axis` in the world.
 fn pixels_along(clip: vec4<f32>, axis: vec3<f32>) -> f32 {
-    let moved = views.drawn * vec4<f32>(axis, 0.0);
+    let turned = views.view * vec4<f32>(axis, 0.0);
+    let moved = views.projection * vec4<f32>(turned.xyz, 0.0);
     let by = (moved.xy * clip.w - clip.xy * moved.w) / (clip.w * clip.w);
     return length(by * 0.5 * views.target_size.xy);
 }

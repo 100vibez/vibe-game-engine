@@ -37,7 +37,7 @@ struct VertexInput {
 }
 
 struct VertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
+    @builtin(position) @invariant clip_position: vec4<f32>,
 }
 
 @vertex
@@ -45,7 +45,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance: u32) -> VertexOut
     var out: VertexOutput;
     let row = visible_rows[instance];
     let world_position = objects[row].model * vec4<f32>(in.position, 1.0);
-    out.clip_position = camera.view_proj * world_position;
+    out.clip_position = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, world_position.xyz);
     return out;
 }
 

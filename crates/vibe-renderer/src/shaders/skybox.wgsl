@@ -2,7 +2,8 @@
 // `sky_table.wgsl`, `fog.wgsl` and `sun_disc.wgsl` are put before this file.
 
 struct SkyboxUniform {
-    inv_view_proj: mat4x4<f32>,
+    // From a place of the picture to the way from the camera
+    way_from_picture: mat4x4<f32>,
     camera_position: vec4<f32>,
     // x: 1 to show the sky, 0 for black
     params: vec4<f32>,
@@ -34,8 +35,8 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let far = skybox.inv_view_proj * vec4<f32>(in.place, 1.0, 1.0);
-    let direction = normalize(far.xyz / far.w - skybox.camera_position.xyz);
+    let far = skybox.way_from_picture * vec4<f32>(in.place, 1.0, 1.0);
+    let direction = normalize(far.xyz / far.w);
     let light = sky_light(direction);
     return vec4<f32>(min(light * skybox.params.x, vec3<f32>(MAX_LIGHT)), 1.0);
 }
@@ -45,9 +46,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 /// frame with fog draws with this entry point, one without with `fs_main`.
 @fragment
 fn fs_fogged(in: VertexOutput) -> @location(0) vec4<f32> {
-    let far = skybox.inv_view_proj * vec4<f32>(in.place, 1.0, 1.0);
-    let far_point = far.xyz / far.w;
-    let direction = normalize(far_point - skybox.camera_position.xyz);
+    let far = skybox.way_from_picture * vec4<f32>(in.place, 1.0, 1.0);
+    let way = far.xyz / far.w;
+    let far_point = skybox.camera_position.xyz + way;
+    let direction = normalize(way);
     var light = sky_light(direction);
     if skybox.params.x > 0.0 && fog_over_sky() {
         light = through_fog(light, fog_between(far_point, skybox.camera_position.xyz));

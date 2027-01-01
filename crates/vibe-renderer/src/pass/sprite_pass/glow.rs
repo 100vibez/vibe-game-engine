@@ -15,7 +15,7 @@ use crate::work::CountedDevice;
 /// The cameras of the small picture.
 pub(crate) struct WideViews {
     /// With the shift of the frame.
-    pub drawn: [[f32; 4]; 4],
+    pub projection: [[f32; 4]; 4],
     /// Without it, now and in the frame before.
     pub now: [[f32; 4]; 4],
     pub before: [[f32; 4]; 4],
@@ -59,6 +59,7 @@ impl SpriteGlow {
         let source = [
             shader_file!("fog.wgsl"),
             shader_file!("sprite.wgsl"),
+            shader_file!("clip_of_place.wgsl"),
             shader_file!("lit_air_none.wgsl"),
             shader_file!("glow_beside_seen.wgsl"),
             shader_file!("glow_beside_wide.wgsl"),
@@ -97,7 +98,7 @@ impl SpriteGlow {
         (hiding, exposure): (&wgpu::TextureView, &wgpu::Buffer),
     ) -> Result<SpriteGroups, NodeError> {
         let views = Views {
-            drawn: wide.drawn,
+            projection: wide.projection,
             now: wide.now,
             before: wide.before,
             lens: [wide.border[0], wide.border[1], wide.limit, 0.0],

@@ -4,6 +4,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::place_of_depth::way_from_picture;
+
 /// The sky of a scene. It is the background, and it lights all objects.
 ///
 /// Without a picture, the sky is a blue gradient.
@@ -91,7 +93,7 @@ impl Skybox {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SkyboxUniform {
-    inv_view_proj: [[f32; 4]; 4],
+    way_from_picture: [[f32; 4]; 4],
     camera_position: [f32; 4],
     params: [f32; 4],
     /// Direction towards the sun, and the illuminance that it gives; 0 without a sun disc.
@@ -103,7 +105,7 @@ impl SkyboxUniform {
     #[must_use]
     pub fn new(view: Mat4, projection: Mat4, camera: Vec3, visible: bool) -> Self {
         Self {
-            inv_view_proj: (projection * view).inverse().to_cols_array_2d(),
+            way_from_picture: way_from_picture(view, projection).to_cols_array_2d(),
             camera_position: camera.extend(1.0).to_array(),
             params: [f32::from(visible), 0.0, 0.0, 0.0],
             sun: [0.0; 4],

@@ -12,7 +12,7 @@ struct SunDisc {
 
 // NOTE: This struct must match SkyboxUniform in sky/skybox.rs exactly!
 struct SkyboxUniform {
-    inv_view_proj: mat4x4<f32>,
+    way_from_picture: mat4x4<f32>,
     camera_position: vec4<f32>,
     // x: 1 to show the sky, 0 for black
     params: vec4<f32>,
@@ -52,11 +52,11 @@ fn vs_sun(@builtin(vertex_index) index: u32) -> SunVertex {
     let place = select(vec2<f32>(cos(turn), sin(turn)) * 1.0032, vec2<f32>(0.0), index % 3u == 0u);
     let off = disc.right.xyz * place.x + disc.up.xyz * place.y;
     var out: SunVertex;
-    out.clip_position = wide.drawn * vec4<f32>(disc.middle.xyz + off * disc.middle.w, 1.0);
+    out.clip_position = clip_of_place(wide.projection, camera.view, camera.camera_position.xyz, disc.middle.xyz + off * disc.middle.w);
     // What hides it is found where it is.
     out.clip_position.z = 0.0;
     out.place = place;
-    out.own = wide.drawn * vec4<f32>(disc.middle.xyz + off, 1.0);
+    out.own = clip_of_place(wide.projection, camera.view, camera.camera_position.xyz, disc.middle.xyz + off);
     return out;
 }
 

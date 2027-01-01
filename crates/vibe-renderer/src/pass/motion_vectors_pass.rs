@@ -37,6 +37,10 @@ use super::node::{Node, NodeContext, NodeError, PassResources};
 use crate::timing::TimedEncoder;
 use crate::work::{CountedDevice, CountedQueue};
 
+use views::ObjectViews;
+
+mod views;
+
 /// Motion vectors texture format.
 pub const MOTION_VECTORS_FORMAT: TextureFormat = TextureFormat::Rg32Float;
 
@@ -352,7 +356,6 @@ fn create_motion_pipeline(
 struct ObjectMotion {
     solid: wgpu::RenderPipeline,
     masked: wgpu::RenderPipeline,
-    /// The matrices of this frame, with and without jitter, and of the frame before.
     views: Mutex<KeptUniform>,
     views_group: BindGroup,
     /// Textures for materials that have none.
@@ -374,8 +377,7 @@ impl ObjectMotion {
                 count: None,
             }],
         });
-        let size = std::mem::size_of::<[[[f32; 4]; 4]; 3]>();
-        let views = KeptUniform::new(device, "Object Motion Views", size);
+        let views = KeptUniform::new(device, "Object Motion Views", ObjectViews::SIZE);
         let views_group = device.make_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Object Motion Views"),
             layout: &views_layout,
@@ -404,6 +406,7 @@ impl ObjectMotion {
         });
         let source = shader_file!("object_motion.wgsl").to_owned();
         let source = source + shader_file!("level_change.wgsl");
+        let source = source + shader_file!("clip_of_place.wgsl");
         let module = shader::create_material_shader(device, &source, "Object Motion");
         let pipeline = |entry_point| create_motion_pipeline(device, &layout, &module, entry_point);
         Self {
@@ -436,8 +439,7 @@ impl ObjectMotion {
         if lists.iter().all(DrawList::is_empty) || !resources.settings.draws_solid() {
             return Ok(());
         }
-        let now = resources.camera_projection_unjittered * resources.camera_view;
-        let views = [drawn, now, resources.prev_view_proj].map(|view| view.to_cols_array_2d());
+        let views = ObjectViews::of(resources);
         self.views
             .lock()
             .expect("object motion views lock poisoned")

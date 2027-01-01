@@ -164,6 +164,7 @@ impl VolumeLightPass {
 fn source() -> String {
     [
         shader_file!("volume_light.wgsl"),
+        shader_file!("place_of_depth.wgsl"),
         shader_file!("rgb9e5.wgsl"),
         shader_file!("probes_volumes.wgsl"),
         shader_file!("probes_surfaces.wgsl"),

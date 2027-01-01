@@ -2,9 +2,9 @@
 
 // NOTE: This struct must match Wide in bloom/beside/smooth.rs exactly!
 struct Wide {
-    // From the world to the picture with what is beside it, with the shift of this frame.
-    drawn: mat4x4<f32>,
-    // The same in the frame before, without a shift.
+    // The lens of the picture with what is beside it, with the shift of this frame.
+    projection: mat4x4<f32>,
+    // From the world to that picture in the frame before, without a shift.
     before: mat4x4<f32>,
     // From a place in this frame to where the farthest is in the one before.
     far_before: mat4x4<f32>,

@@ -25,7 +25,7 @@ fn calculate_view_depth(world_pos: vec3<f32>) -> f32 {
 /// - xy: Screen UV coordinates [0, 1]
 /// - z: Distance from the camera plane in world units
 fn project_to_screen(world_pos: vec3<f32>) -> vec3<f32> {
-    let clip = camera.view_proj * vec4(world_pos, 1.0);
+    let clip = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, world_pos);
     let ndc = clip.xyz / clip.w;
     // Convert from NDC [-1, 1] to UV [0, 1] space
     // Note: Y is flipped for texture coordinate convention

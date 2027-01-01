@@ -56,6 +56,7 @@ impl BesidePipelines {
             shader_file!("glow_beside_wide.wgsl"),
             shader_file!("level_change.wgsl"),
             shader_file!("glow_beside.wgsl"),
+            shader_file!("clip_of_place.wgsl"),
         ]
         .join("\n");
         let module = shader::create_material_shader(device, &source, "Glow Beside Shader");
@@ -121,7 +122,7 @@ impl BesidePipelines {
     /// The group 0 of the bodies that glow, with what they read in the order of the bindings, or
     /// of those that hide, which read only the first.
     pub fn bind_group(&self, groups: &mut KeptBindGroups, read: &[BindingResource]) -> BindGroup {
-        let layout = if read.len() == 1 {
+        let layout = if read.len() == 2 {
             &self.hide_layout
         } else {
             &self.layout
@@ -172,7 +173,7 @@ fn create_layout(device: &Device, glows: bool) -> BindGroupLayout {
     ];
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Glow Beside Bind Group Layout"),
-        entries: if glows { &entries } else { &entries[..1] },
+        entries: if glows { &entries } else { &entries[..2] },
     })
 }
 

@@ -11,6 +11,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::{BindGroupLayout, ComputePipeline, Device, Sampler, Texture, TextureView};
 
 use crate::air_volume::AirVolumeSettings;
+use crate::place_of_depth::way_from_picture;
 use crate::shader;
 use crate::timing::TimedEncoder;
 use crate::work::CountedDevice;
@@ -27,7 +28,7 @@ const GROUP: u32 = 8;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct Params {
-    inverse_view_proj: [[f32; 4]; 4],
+    way_from_picture: [[f32; 4]; 4],
     camera: [f32; 4],
     sun: [f32; 4],
     size: [u32; 4],
@@ -95,7 +96,7 @@ impl AirVolumePass {
 
     /// The numbers of this frame.
     fn params(&self, resources: &PassResources) -> Params {
-        let view_proj = resources.camera_projection * resources.camera_view;
+        let way = way_from_picture(resources.camera_view, resources.camera_projection);
         let sun = resources.air.as_ref().and_then(|air| air.sun);
         let sun = sun.filter(|(towards, light)| towards.length_squared() > 0.0 && *light > 0.0);
         let sun = sun.map_or([0.0; 4], |(towards, light)| {
@@ -103,7 +104,7 @@ impl AirVolumePass {
         });
         let s = self.settings;
         Params {
-            inverse_view_proj: view_proj.inverse().to_cols_array_2d(),
+            way_from_picture: way.to_cols_array_2d(),
             camera: resources.camera_position.extend(1.0).to_array(),
             sun,
             size: [s.columns, s.rows, s.slices, s.steps],

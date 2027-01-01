@@ -1,5 +1,5 @@
 // Sprites in the small picture of what glows beside the picture (REQ-RND-111, ADR-0193). It follows
-// fog.wgsl, sprite.wgsl, glow_beside_seen.wgsl and glow_beside_wide.wgsl. `views.drawn` is the camera of the small picture,
+// fog.wgsl, sprite.wgsl, glow_beside_seen.wgsl and glow_beside_wide.wgsl. `views.projection` is the lens of the small picture,
 // `views.now` and `views.before` that without the shift of the frame and that of the frame before,
 // `views.target_size` the size of it, and `views.lens` the border and how far the hand-over goes
 // inside (xy), and the most light that bloom reads (z).

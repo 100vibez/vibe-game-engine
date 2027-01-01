@@ -96,9 +96,7 @@ fn toward_viewer(position: vec3<f32>) -> vec3<f32> {
 fn asked_at(pixel: vec2<u32>, depth: f32) -> Asked {
     let size = textureDimensions(gbuffer_depth);
     let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size);
-    let clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    let world = camera.inverse_view_proj * clip;
-    let position = world.xyz / world.w;
+    let position = place_of_depth(vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0), depth);
     let normals = textureLoad(gbuffer_normals, vec2<i32>(pixel), 0);
     let normal = to_world(oct_decode(normals.xy));
     let viewer = toward_viewer(position);
@@ -267,9 +265,9 @@ fn surface_at(pixel: vec2<u32>) -> Surface {
     let depth = textureLoad(gbuffer_depth, vec2<i32>(pixel), 0);
     let size = textureDimensions(gbuffer_depth);
     let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size);
-    let world = camera.inverse_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    let position = place_of_depth(vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0), depth);
     let normal = to_world(oct_decode(flat_part(textureLoad(gbuffer_normals, vec2<i32>(pixel), 0).zw)));
-    return Surface(world.xyz / world.w, normal, depth < 1.0);
+    return Surface(position, normal, depth < 1.0);
 }
 
 /// How much a sample counts for a pixel, apart from how close it is: little when it lies off

@@ -1,5 +1,6 @@
 // Finds how far each column of the light in the air can be seen (ADR-0190): to the farthest
-// surface in its part of the picture. Joined with lit_air_ray.wgsl.
+// surface in its part of the picture. Joined with lit_air_ray.wgsl and
+// place_of_depth.wgsl.
 
 // NOTE: must match CameraUniformPbr in uniforms.rs.
 struct CameraUniform {
@@ -36,8 +37,7 @@ fn farthest_depth(first: vec2<u32>, end: vec2<u32>, size: vec2<f32>) -> f32 {
 /// Metres along the ray through a place of the picture to a depth.
 fn way_to(uv: vec2<f32>, depth: f32) -> f32 {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    let place = camera.inverse_view_proj * vec4<f32>(ndc, depth, 1.0);
-    return length(place.xyz / place.w - air_ray(uv).start);
+    return length(place_of_depth(ndc, depth) - air_ray(uv).start);
 }
 
 @compute @workgroup_size(8, 8, 1)
