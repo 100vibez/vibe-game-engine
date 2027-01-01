@@ -19,7 +19,7 @@ pub enum ConfigError {
          choose `{without}`, or another surface"
     )]
     NeedsSurface {
-        /// The field of [`RenderConfig`].
+        /// The field of [`RenderConfig`](super::RenderConfig).
         setting: &'static str,
         /// The version of it that a frame without a surface can have.
         without: &'static str,
