@@ -183,6 +183,22 @@ jobs:
       # Our own crates are built without optimisation, which is faster, and these tests
       # calculate little. The dependencies are those of the cache. Set here and not for the
       # job, because the cache has the variables of the job in its key.
+      - name: Build the tests
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: "0"
+          CARGO_PROFILE_TEST_OPT_LEVEL: "0"
+        run: cargo nextest run --no-run --all-features --profile pr --workspace --tests
+
+      # The cache is saved when the job ends, by default only if everything passed. The build
+      # is whole here, so it is saved also when the tests fail or are stopped at the limit of
+      # the job. A build that failed is not: a saved cache is never replaced. When the cache
+      # does not fit exactly, the action deletes what is older than a week from it, by the
+      # dates of these folders, so they get the date of today (#1784).
+      - name: Keep the build, also if the tests fail
+        run: |
+          echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+          find target/debug/build -mindepth 1 -maxdepth 1 -exec touch {} +
+
       - name: cargo nextest run
         env:
           CARGO_PROFILE_DEV_OPT_LEVEL: "0"
