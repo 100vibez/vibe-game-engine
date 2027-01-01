@@ -20,6 +20,7 @@ mod object;
 mod pipelines;
 mod settling;
 mod trace;
+mod walk;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -99,6 +100,8 @@ pub struct ObjectTable {
     moving: HashMap<usize, u32>,
     /// The things that have levels of detail.
     levels: levels::Levels,
+    /// Its objects by the levels that they are in.
+    runs: walk::Runs,
     frame: u32,
 }
 
@@ -130,6 +133,7 @@ impl ObjectTable {
             moved: Vec::new(),
             moving: HashMap::new(),
             levels: Default::default(),
+            runs: Default::default(),
             frame: 0,
         }
     }
@@ -178,6 +182,7 @@ impl ObjectTable {
                 })
             })
             .collect();
+        self.runs = walk::Runs::of(objects.iter().map(|object| object.in_levels.as_ref()));
         self.objects = objects;
 
         self.rows = rows;
@@ -245,6 +250,7 @@ impl ObjectTable {
 
     /// Prepares for the lists of a new frame. `lists` is how many it may need.
     pub fn begin_frame(&mut self, device: &Device, lists: usize) {
+        self.runs.begin_frame();
         let needed = (self.objects.len() * lists) as u32;
         let visible = self.visible.get_mut().expect("no list is being made");
         visible.used = 0;
