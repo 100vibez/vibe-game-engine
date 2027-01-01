@@ -25,6 +25,18 @@ fn to_world(direction: vec3<f32>) -> vec3<f32> {
     return normalize((vec4<f32>(direction, 0.0) * camera.view).xyz);
 }
 
+/// The place in the world of a depth at a place of the picture, which goes from -1 to 1.
+///
+/// It is counted from the camera and not from the origin of the world. The inverse of the whole
+/// matrix loses centimetres in 32 bits where the camera is hundreds of metres from the origin.
+fn place_of_depth(ndc: vec2<f32>, depth: f32) -> vec3<f32> {
+    let lens = camera.projection;
+    let z = (lens[3].z - depth * lens[3].w) / (depth * lens[2].w - lens[2].z);
+    let clip = ndc * (lens[2].w * z + lens[3].w);
+    let across = (clip - lens[2].xy * z - lens[3].xy) / vec2<f32>(lens[0].x, lens[1].y);
+    return camera.camera_position.xyz + (vec4<f32>(across, z, 0.0) * camera.view).xyz;
+}
+
 @fragment
 fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let pixel = vec2<i32>(position.xy);
@@ -39,13 +51,11 @@ fn fs_deferred(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
         discard;
     }
     let uv = position.xy / vec2<f32>(textureDimensions(gbuffer_depth));
-    let clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    let world = camera.inverse_view_proj * clip;
     let normals = textureLoad(gbuffer_normals, pixel, 0);
     let base_color = textureLoad(gbuffer_base_color, pixel, 0);
 
     var surface: Surface;
-    surface.position = world.xyz / world.w;
+    surface.position = place_of_depth(vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0), depth);
     surface.viewer = toward_viewer(surface.position);
     surface.normal = to_world(oct_decode(normals.xy));
     surface.flat_normal = to_world(oct_decode(normals.zw));

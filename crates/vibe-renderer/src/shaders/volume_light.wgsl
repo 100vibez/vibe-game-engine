@@ -92,13 +92,23 @@ fn toward_viewer(position: vec3<f32>) -> vec3<f32> {
     return normalize(camera.camera_position.xyz - position);
 }
 
+/// The place in the world of a depth at a place of the picture, which goes from -1 to 1.
+///
+/// It is counted from the camera and not from the origin of the world. The inverse of the whole
+/// matrix loses centimetres in 32 bits where the camera is hundreds of metres from the origin.
+fn place_of_depth(ndc: vec2<f32>, depth: f32) -> vec3<f32> {
+    let lens = camera.projection;
+    let z = (lens[3].z - depth * lens[3].w) / (depth * lens[2].w - lens[2].z);
+    let clip = ndc * (lens[2].w * z + lens[3].w);
+    let across = (clip - lens[2].xy * z - lens[3].xy) / vec2<f32>(lens[0].x, lens[1].y);
+    return camera.camera_position.xyz + (vec4<f32>(across, z, 0.0) * camera.view).xyz;
+}
+
 /// What the deferred lighting asks the probes at `pixel`, of a depth that is not the sky's.
 fn asked_at(pixel: vec2<u32>, depth: f32) -> Asked {
     let size = textureDimensions(gbuffer_depth);
     let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size);
-    let clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    let world = camera.inverse_view_proj * clip;
-    let position = world.xyz / world.w;
+    let position = place_of_depth(vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0), depth);
     let normals = textureLoad(gbuffer_normals, vec2<i32>(pixel), 0);
     let normal = to_world(oct_decode(normals.xy));
     let viewer = toward_viewer(position);
@@ -267,9 +277,8 @@ fn surface_at(pixel: vec2<u32>) -> Surface {
     let depth = textureLoad(gbuffer_depth, vec2<i32>(pixel), 0);
     let size = textureDimensions(gbuffer_depth);
     let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size);
-    let world = camera.inverse_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
     let normal = to_world(oct_decode(textureLoad(gbuffer_normals, vec2<i32>(pixel), 0).zw));
-    return Surface(world.xyz / world.w, normal, depth < 1.0);
+    return Surface(place_of_depth(vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0), depth), normal, depth < 1.0);
 }
 
 /// How much a sample counts for a pixel, apart from how close it is: little when it lies off
