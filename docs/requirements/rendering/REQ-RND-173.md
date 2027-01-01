@@ -27,6 +27,7 @@ The width is not a setting. It follows from the size of the sun in the sky: 0.93
 4. The Low level keeps the edge of one width that it had, and its pictures stay the same to the byte. So do those of any settings with `edge_taps` 0.
 5. An open flat floor does not shadow itself (REQ-RND-072, criterion 5).
 6. Where frames are smoothed over time, the reads of eight frames that follow each other are turned by eight angles with no gap of a quarter of a turn or more between them, however many frames went before. Without that smoothing they are the same for every pixel.
+7. Level water with a wind (REQ-RND-164) shows the edge of criterion 1: what the sun adds to its own colour under the edge of a slab 40 m above it is, within 0.08, the part that the open part of the sun's disc gives.
 
 ## Verification
 
@@ -38,6 +39,7 @@ The width is not a setting. It follows from the size of the sun in the sky: 0.93
 | 4 | `req_rnd_173_low_has_the_edge_that_it_had`, in the same file, for the settings; the pictures with `scripts/same_pictures.sh` |
 | 5 | `req_rnd_072_the_open_floor_does_not_shadow_itself_far_away` in `crates/vibe-engine/tests/render_features/sun_shadow_reach.rs`, on the GPU |
 | 6 | `req_rnd_173_the_turns_of_following_frames_are_spread_evenly` and `req_rnd_173_without_smoothing_over_time_all_reads_lie_the_same` in `crates/vibe-renderer/src/pass/shadow_pass.rs` |
+| 7 | `req_rnd_173_level_water_with_a_wind_has_the_same_edge` in `crates/vibe-engine/tests/render_features/sun_shadow_edge.rs`, on the GPU |
 
 ## Limits
 

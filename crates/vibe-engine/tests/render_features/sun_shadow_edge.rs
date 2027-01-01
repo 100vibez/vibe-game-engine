@@ -4,8 +4,10 @@
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::csm::CsmConfig;
 use vibe_engine::renderer::{
-    DebugSettings, DirectionalLight, QualityTier, RenderConfig, SunShadows,
+    DebugSettings, DirectionalLight, LevelWater, Material, QualityTier, RenderConfig, SunShadows,
+    WaterWind,
 };
+use vibe_engine::scene::SceneBuilderExt;
 
 use crate::common::*;
 
@@ -27,11 +29,34 @@ fn config(cascades: CsmConfig) -> RenderConfig {
 /// `slabs`, by its height over the floor and the X of its edge in metres, covers what is on the
 /// side of X below its edge.
 fn scene(slabs: &[(f32, f32)], part: f32) -> TestScene {
+    let mut scene = lit(slabs, part);
+    let floor = Vec3::new(40.0, 0.1, 40.0);
+    scene.cube(Vec3::Y * -0.05, floor, matte(0.5, 0.5, 0.5));
+    scene
+}
+
+/// The same over level water with a wind, whose own colour is this grey.
+fn water(slabs: &[(f32, f32)], part: f32, grey: f32) -> TestScene {
+    let mut scene = lit(slabs, part);
+    let wind = WaterWind {
+        speed: 3.0,
+        ..WaterWind::default()
+    };
+    let sheet = scene.doc.spawn_plane().scale(40.0, 1.0, 40.0);
+    let sheet = sheet.material(Material {
+        roughness: 0.13,
+        ..matte(grey, grey, grey)
+    });
+    let sheet = sheet.component("LevelWater", &LevelWater::default());
+    sheet.component("WaterWind", &wind).build();
+    scene
+}
+
+/// The sun and the slabs, without a floor.
+fn lit(slabs: &[(f32, f32)], part: f32) -> TestScene {
     let mut scene = TestScene::new(Vec3::new(0.6, 0.8, 0.0), Vec3::ZERO);
     let sun = DirectionalLight::new(Vec3::NEG_Y, Vec3::ONE).with_intensity(2.0 * part);
     scene.sun(sun.with_shadows(!slabs.is_empty()));
-    let floor = Vec3::new(40.0, 0.1, 40.0);
-    scene.cube(Vec3::Y * -0.05, floor, matte(0.5, 0.5, 0.5));
     for (height, edge) in slabs {
         let slab = Vec3::new(10.0, 0.1, 20.0);
         let middle = Vec3::new(edge - 5.0, height + 0.05, 0.0);
@@ -113,4 +138,44 @@ fn req_rnd_173_a_thing_near_the_ground_keeps_its_shadow_under_a_far_one() {
 fn req_rnd_173_low_has_the_edge_that_it_had() {
     let low = QualityTier::Low.csm_config();
     assert_eq!((low.edge_taps, low.pcf_kernel_size), (0, 3));
+}
+
+/// The light of this water at places, before tone mapping.
+fn light_of(scene: &TestScene, places: &[Vec3]) -> Option<Vec<f32>> {
+    let mut renderer = scene.renderer(&config(QualityTier::High.csm_config()))?;
+    let picture = renderer.render_hdr(3).expect("a picture");
+    let at = |place: &Vec3| {
+        let (x, y) = scene.pixel(*place, WIDTH, HEIGHT);
+        picture.get_pixel(x, y).0[1]
+    };
+    Some(places.iter().map(at).collect())
+}
+
+// REQ-RND-173, criterion 7: what the sun adds to the colour of the water, without what the
+// water mirrors, is the part that the open part of its disc gives.
+#[test]
+fn req_rnd_173_level_water_with_a_wind_has_the_same_edge() {
+    let height = 40.0;
+    let radii = [-0.5_f32, 0.0, 0.5];
+    let places = radii.map(|x| Vec3::X * (x * height * SUN_RADIUS));
+    let own = |slabs: &[(f32, f32)], part: f32| -> Option<Vec<f32>> {
+        let all = light_of(&water(slabs, part, 0.5), &places)?;
+        let mirrored = light_of(&water(slabs, part, 0.0), &places)?;
+        Some(all.iter().zip(mirrored).map(|(a, b)| a - b).collect())
+    };
+    let slab = [(height, 0.0)];
+    let open = require_gpu!(own(&[], 1.0));
+    let shaded = own(&slab, 1.0).expect("same GPU");
+    // The light that is there without the sun is no part of its own.
+    let around = own(&slab, 0.0).expect("same GPU");
+    for (i, x) in radii.into_iter().enumerate() {
+        let sun = open[i] - around[i];
+        let (part, right) = ((shaded[i] - around[i]) / sun, open_part(x));
+        println!(
+            "{x} radii: {part:.3} of the sun, right is {right:.3}, {:.3} around",
+            around[i] / open[i]
+        );
+        assert!(sun > 0.01, "the sun does not light the water: {sun}");
+        assert!((part - right).abs() < 0.08, "{part} at {x} radii");
+    }
 }
