@@ -116,10 +116,11 @@ fn sample_wide_edge(clip: vec3<f32>, normal: vec3<f32>, turn: f32, cascade_idx: 
     let slope = shadow_depth_slope(normal, cascade_idx);
     let depth = clip.z - cascade.depth_bias - SLOPE_BIAS * (abs(slope.x) + abs(slope.y));
 
-    // Texels to the side for each step of depth.
+    // Texels to the side for each step of depth. Half the width of the map is 1 to the side.
     let matrix = cascade.light_view_proj;
+    let side_per_metre = length(vec3<f32>(matrix[0].x, matrix[1].x, matrix[2].x));
     let depth_per_metre = length(vec3<f32>(matrix[0].z, matrix[1].z, matrix[2].z));
-    let widening = SUN_RADIUS * 0.5 * size / (cascade.reach * depth_per_metre);
+    let widening = SUN_RADIUS * 0.5 * size * side_per_metre / depth_per_metre;
 
     let edge = find_sun_edge(place, depth, slope, widening, turn, cascade_idx);
     var lit = 0.0;
@@ -167,8 +168,7 @@ fn sun_reaches(world_pos: vec3<f32>, normal: vec3<f32>, pixel: vec2<i32>) -> f32
     var open = 1.0;
     for (var i = 0u; i < csm.cascade_count; i = i + 1u) {
         let clip = (csm.cascades[i].light_view_proj * vec4<f32>(world_pos, 1.0)).xyz;
-        // The filter reads a few texels around the place.
-        let end = 1.0 - 2.0 * csm.cascades[i].texel_size * f32(csm.pcf_kernel_size);
+        let end = csm.cascades[i].end;
         let edge = max(abs(clip.x), abs(clip.y));
         if edge >= end || clip.z >= 1.0 {
             continue;

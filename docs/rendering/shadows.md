@@ -27,9 +27,11 @@ Only the first directional light with shadows enabled casts them. Its shadows us
 | Tier | Cascades | Map size | Distance | Edge filter |
 |---|---|---|---|---|
 | `Low` | 1 | 1024 | 50 | 3 × 3 |
-| `Medium` | 2 | 2048 | 100 | 3 × 3 |
-| `High` | 4 | 2048 | 200 | 3 × 3 |
-| `Ultra` | 4 | 4096 | 500 | 5 × 5 |
+| `Medium` | 2 | 2048 | 100 | As wide as the sun makes it, 12 reads |
+| `High` | 4 | 2048 | 200 | As wide as the sun makes it, 24 reads |
+| `Ultra` | 4 | 4096 | 500 | As wide as the sun makes it, 32 reads |
+
+From `Medium` on, the edge of a shadow is as wide as the half degree of the sun makes it: sharp where a thing touches the ground, and about 1 cm wider for each metre between the two, but never finer than the map can show. `CsmConfig::edge_taps` is the number of reads in a picture with smoothing over time. Without that smoothing there are twice as many, and at most 64 in any case. With 0, the edge has the width of `pcf_kernel_size` everywhere (REQ-RND-173, ADR-0236). A place near the border of a map takes the next map earlier than with the old edge, since a wide edge needs what lies around it.
 
 Shadows end at the tier's distance or at the light's `shadow_distance`, whichever is shorter. The light's default is 50, so raise it with `with_shadow_distance` for larger scenes. `shadow_resolution` and `shadow_bias` on the light have no effect yet.
 

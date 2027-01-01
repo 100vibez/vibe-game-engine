@@ -78,20 +78,27 @@ sequence clears all kept cascades (`pass/shadow_pass.rs:252-268`).
 
 - **Filtering.** A comparison sampler with `LessEqual` and a linear filter, so each tap mixes 2×2
   texels (`pass/opaque_pass.rs:164-170`). The shader takes an N×N grid of taps one texel apart with
-  equal weights, N = `pcf_kernel_size` (`shaders/surface/sun_cascades.wgsl:67-78`). That
-  is the edge where `edge_taps` is 0. Otherwise a search finds how far away the casters are, and
-  the reads spread as far as the disc of the sun makes the edge at that distance ([ADR-0236](../decisions/ADR-0236-the-edge-of-a-sun-shadow-from-the-size-of-the-sun.md)).
+  equal weights, N = `pcf_kernel_size` (`sample_csm_cascade` in
+  `shaders/surface/sun_cascades.wgsl`). That is the edge of Low, and of any settings where
+  `edge_taps` is 0. Otherwise `find_sun_edge` looks with half as many reads for how far away the
+  casters are, and the reads of `sample_wide_edge` spread as far as the disc of the sun makes the
+  edge at that distance. Without smoothing over time both have twice as many reads, and neither
+  the setting nor the doubling gives more than 64 (`CsmConfig::edge_reads` in `csm/cascade.rs`) ([ADR-0236](../decisions/ADR-0236-the-edge-of-a-sun-shadow-from-the-size-of-the-sun.md)).
 - **Bias.** Receiver plane depth bias: the slope of the surface's depth per texel comes from its
   normal and the cascade matrix, and each tap compares with `depth + dot(slope, offset)`
-  (`shaders/surface/sun_cascades.wgsl:37-52`, `:54-76`; the comment cites "Isidoro 2006"). On top:
-  a constant `depth_bias` in metres, converted to each map's depth (`csm/uniforms.rs:53-60`), and
-  `SLOPE_BIAS = 1.0` texel of slope for the four texels of the linear filter
-  (`shaders/surface/sun_cascades.wgsl:4-8`, `:65`). The slope is clamped to
-  `max_slope × texel × depth_per_unit` (`csm/uniforms.rs:59`).
+  (`shadow_depth_slope` and the two filters in `shaders/surface/sun_cascades.wgsl`; a comment
+  cites "Isidoro 2006"). On top: a constant `depth_bias` in metres, converted to each map's depth
+  (`CsmUniform::new` in `csm/uniforms.rs`), and `SLOPE_BIAS = 1.0` texel of slope for the four
+  texels of the linear filter. The slope is clamped to `max_slope × texel × depth_per_unit`
+  (`CsmUniform::new`).
 - **Choosing a cascade.** The loop starts at the finest cascade. A place is inside where
-  `max(|x|,|y|) < 1 − 2 × texel × pcf_kernel_size` and `z < 1`. With `blend_enabled`, a band from
-  0.9 to 1.0 of that edge passes the rest of the weight to the next cascade. Beyond the last
-  cascade everything is lit (`shaders/surface/sun_cascades.wgsl:85-105`).
+  `max(|x|,|y|) < end` and `z < 1`. `end` is worked out once for each map (`end_of_map` in
+  `csm/uniforms.rs`), and the view of the cascades reads the same one: `1 − 2 × texel ×
+  pcf_kernel_size` with the square filter and for the last map. With wide edges, a map that has a
+  next one ends earlier by the widest edge that is asked of it, at most by a quarter of half its
+  width. With `blend_enabled`, a band from 0.9 to 1.0 of `end` passes the rest of the weight to
+  the next cascade. Beyond the last cascade everything is lit (`sun_reaches` in
+  `shaders/surface/sun_cascades.wgsl`).
 
 ### Defaults and settings
 
@@ -121,8 +128,9 @@ it). `DirectionalLight::shadow_resolution` and `shadow_bias` are stored and have
 - **Maps.** `Depth32Float` 2D array, `cascade_resolution²`, always 4 layers (`MAX_CASCADES`), one
   mip, two copies (`pass/shadow_pass.rs:184-213`). Memory for both copies (inference): 32 MiB at
   1024, 128 MiB at 2048, 512 MiB at 4096. Low allocates 4 layers for its one cascade.
-- **Uniform.** `CsmUniform`, 336 bytes: per cascade the matrix, reach, texel size, maximum slope
-  and depth bias (80 bytes); then count, kernel and blend (`csm/uniforms.rs:7-35`, test `:73-76`).
+- **Uniform.** `CsmUniform`, 352 bytes: per cascade the matrix, where its use ends, texel size,
+  maximum slope and depth bias (80 bytes); then count, kernel, blend, the reads for a wide edge
+  and their turn (`csm/uniforms.rs`, test `sizes_match_the_shaders`).
 - **Graph and bindings.** Node `shadows` writes `shadow_maps` and `cascades`
   (`pipeline_builder/scene.rs:35-48`), which the surface passes read (`:390-412`). Surface shader
   group 3: 6 `texture_depth_2d_array`, 7 `sampler_comparison`, 8 uniform

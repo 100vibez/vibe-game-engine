@@ -204,7 +204,7 @@ pub use depth_prepass::{
 };
 
 // Cascaded Shadow Maps exports
-pub use csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES};
+pub use csm::{Cascade, CsmConfig, CsmUniform, MAX_CASCADES, MAX_EDGE_TAPS};
 
 // SSAO exports
 pub use ssao::{
