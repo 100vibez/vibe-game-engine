@@ -11,6 +11,7 @@ mod outline;
 mod scene_picture;
 mod skipped_frames;
 mod viewport_target;
+mod waiting;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,6 +28,7 @@ use crate::session::EditorSession;
 use crate::shell::{install_theme, EditorShell};
 
 use gpu::Gpu;
+use waiting::{handle_redraw, BeforeWait, Waiting};
 
 pub use egui_painter::{EguiPainter, PainterOptions, Screen};
 pub use scene_picture::{viewport_config, GpuHandles};
@@ -47,6 +49,10 @@ pub struct RunOptions {
     /// Minimises the window once it has presented this many frames and the system has said
     /// that it is visible, as the user may: then it cannot draw. `None` leaves it as it is.
     pub minimise_after_frames: Option<u64>,
+    /// Leaves every request for a redraw unanswered once the window has presented this many
+    /// frames, as a system does that asks the window for no frame (#1693). A window trial
+    /// uses it. `None` answers them.
+    pub unanswered_after_frames: Option<u64>,
 }
 
 /// How long the editor waits before it tries again after the window gave no texture to
@@ -71,6 +77,9 @@ pub struct RunReport {
     /// not when the system never said that the window can be seen, for example while the
     /// screen is locked.
     pub minimised: bool,
+    /// How many times the window did the work that needs no picture without a frame, because
+    /// a request for a redraw was not answered in time.
+    pub redraws_unanswered: u64,
 }
 
 /// Why the editor window could not run.
@@ -142,6 +151,9 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
         exit_after_frames: options.exit_after_frames,
         deadline: options.exit_after.map(|limit| Instant::now() + limit),
         next_redraw: Some(Instant::now()),
+        asked: None,
+        redraws_unanswered: 0,
+        unanswered_after_frames: options.unanswered_after_frames,
         window_title: None,
         welcome_size: false,
         error: None,
@@ -155,6 +167,7 @@ pub fn run(options: RunOptions) -> Result<RunReport, WindowError> {
             frames_skipped: app.frames_skipped,
             window_title: app.window_title,
             minimised: app.minimised,
+            redraws_unanswered: app.redraws_unanswered,
         }),
     }
 }
@@ -183,6 +196,11 @@ struct App {
     /// When the next frame is due. `None` waits for input: nothing on the screen changes
     /// until then, so no frame is drawn.
     next_redraw: Option<Instant>,
+    /// When a redraw was asked for that has not come yet.
+    asked: Option<Instant>,
+    redraws_unanswered: u64,
+    /// From this many presented frames on, a redraw that comes is left out, for a trial.
+    unanswered_after_frames: Option<u64>,
     /// The title of the window when the run ended.
     window_title: Option<String>,
     /// Whether the window has the size of the welcome window, not the editor's own.
@@ -221,6 +239,8 @@ impl App {
             return;
         };
         let now = Instant::now();
+        // The redraw that was asked for has come.
+        self.asked = None;
         self.next_redraw = match gpu.frame(&self.ctx, &mut self.shell) {
             Some(wait) => {
                 self.frames_presented += 1;
@@ -260,6 +280,14 @@ impl App {
 }
 
 impl App {
+    fn waiting(&self) -> Waiting {
+        Waiting {
+            deadline: self.deadline,
+            next_redraw: self.next_redraw,
+            asked: self.asked,
+        }
+    }
+
     /// The logical size that the window takes now: the welcome window's while it is shown,
     /// and else the editor's from the preferences.
     fn wanted_size(&self) -> [u32; 2] {
@@ -291,41 +319,6 @@ impl App {
         }
         gpu.resize_centred(self.wanted_size());
     }
-}
-
-/// A queued redraw can still arrive after exit was requested and before the GPU is dropped.
-fn handle_redraw(exiting: bool, draw: impl FnOnce()) {
-    if !exiting {
-        draw();
-    }
-}
-
-/// The action to take before the event loop sleeps.
-#[derive(Debug, PartialEq, Eq)]
-enum BeforeWait {
-    Exiting,
-    Exit,
-    Redraw,
-    Wait,
-}
-
-/// An exit already in progress takes precedence over both the deadline and a due redraw.
-fn before_wait(
-    exiting: bool,
-    now: Instant,
-    deadline: Option<Instant>,
-    next_redraw: Option<Instant>,
-) -> BeforeWait {
-    if exiting {
-        return BeforeWait::Exiting;
-    }
-    if deadline.is_some_and(|at| now >= at) {
-        return BeforeWait::Exit;
-    }
-    if next_redraw.is_some_and(|at| now >= at) {
-        return BeforeWait::Redraw;
-    }
-    BeforeWait::Wait
 }
 
 impl ApplicationHandler<Wake> for App {
@@ -370,6 +363,10 @@ impl ApplicationHandler<Wake> for App {
             WindowEvent::CloseRequested => self.shell.request_exit(),
             WindowEvent::Resized(size) => gpu.resize(size.width, size.height),
             WindowEvent::RedrawRequested => {
+                let limit = self.unanswered_after_frames;
+                if limit.is_some_and(|frames| self.frames_presented >= frames) {
+                    return;
+                }
                 return handle_redraw(event_loop.exiting(), || self.redraw(event_loop));
             }
             WindowEvent::Occluded(occluded) => self.seen_visible |= !occluded,
@@ -397,56 +394,27 @@ impl ApplicationHandler<Wake> for App {
     /// Asks for the frame that is due, ends a run whose time is over, and otherwise lets the
     /// event loop sleep until the next frame is due or input arrives.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        match before_wait(
-            event_loop.exiting(),
-            Instant::now(),
-            self.deadline,
-            self.next_redraw,
-        ) {
+        let now = Instant::now();
+        match self.waiting().before_wait(event_loop.exiting(), now) {
             BeforeWait::Exiting => return,
             BeforeWait::Exit => return self.exit(event_loop),
+            BeforeWait::WithoutFrame => {
+                // No frame runs the shell, so its work that needs no picture runs here, and
+                // again when the answer is overdue once more. No frame is drawn for it.
+                self.redraws_unanswered += 1;
+                self.shell.run_without_frame(now);
+                self.asked = Some(now);
+            }
             BeforeWait::Redraw => {
                 self.next_redraw = None;
                 if let Some(gpu) = &self.gpu {
                     gpu.request_redraw();
+                    self.asked.get_or_insert(now);
                 }
             }
             BeforeWait::Wait => {}
         }
-        let wake = match (self.next_redraw, self.deadline) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        };
+        let wake = self.waiting().wake();
         event_loop.set_control_flow(wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{before_wait, handle_redraw, BeforeWait, Instant};
-
-    #[test]
-    fn req_editor_005_exit_stops_redraw_requests_and_repeated_exit() {
-        let now = Instant::now();
-        let due = Some(now);
-        let future = Some(now + std::time::Duration::from_secs(1));
-        assert_eq!(before_wait(false, now, future, future), BeforeWait::Wait);
-        assert_eq!(before_wait(false, now, future, due), BeforeWait::Redraw);
-        assert_eq!(before_wait(false, now, None, None), BeforeWait::Wait);
-        assert_eq!(before_wait(false, now, None, due), BeforeWait::Redraw);
-        assert_eq!(before_wait(false, now, due, due), BeforeWait::Exit);
-        assert_eq!(before_wait(true, now, None, due), BeforeWait::Exiting);
-        assert_eq!(before_wait(true, now, due, due), BeforeWait::Exiting);
-    }
-
-    #[test]
-    fn req_editor_005_queued_redraws_after_exit_do_not_draw() {
-        let mut presented = 0;
-        // Two more redraw callbacks arrive before the event loop finishes exiting.
-        for _ in 0..5 {
-            let exiting = presented >= 3;
-            handle_redraw(exiting, || presented += 1);
-        }
-        assert_eq!(presented, 3);
     }
 }
