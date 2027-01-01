@@ -19,15 +19,15 @@ The table of objects has every level of a thing all the time (REQ-RND-155), and 
 
 ## Acceptance criteria
 
-1. A list for the camera, for a shadow map, or for a view with a place of its own looks at the objects of the chosen level of each thing, and at no object of its other levels. While one level gives way to another, the camera looks at both. The table counts the objects that were looked at in a frame.
+1. A list for the camera, for a shadow map, or for a view with a place of its own looks at the objects of the chosen level of each thing, and at no object of its other levels. While one level gives way to another, the camera looks at both. The table counts the objects that the lists of a frame have looked at.
 2. The reference pictures and the counts of the benchmark are the same to the byte as before.
 
 ## Verification
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_178_a_list_looks_at_the_levels_that_its_view_has` in `crates/vibe-renderer/src/objects/walk.rs`; `req_rnd_178_each_view_looks_at_the_objects_of_its_own_level` and `req_rnd_178_the_lists_of_the_camera_look_at_the_objects_of_its_level` in `crates/vibe-engine/src/render/state/scene_objects/level_tests.rs` |
-| 2 | `scripts/same_pictures.sh`; `vibe-benchmark counts --check tools/benchmark/counts.json` |
+| 1 | `req_rnd_178_a_list_looks_at_the_levels_that_its_view_has`, `req_rnd_178_each_view_looks_at_the_level_that_it_has_chosen` and `req_rnd_178_the_camera_alone_looks_at_both_levels_of_a_change` in `crates/vibe-renderer/src/objects/walk/tests.rs` |
+| 2 | `req_rnd_178_each_view_has_the_objects_of_its_own_level` in `crates/vibe-engine/src/render/state/scene_objects/level_tests.rs`; `scripts/same_pictures.sh`; `vibe-benchmark counts --check tools/benchmark/counts.json` |
 
 ## Notes
 

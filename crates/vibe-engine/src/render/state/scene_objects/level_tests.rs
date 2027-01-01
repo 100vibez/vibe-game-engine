@@ -1,5 +1,6 @@
 //! The levels of detail of a model in the table of objects (REQ-RND-155).
 
+use std::cell::RefCell;
 use std::ops::Range;
 
 use glam::camera::rh::proj::directx;
@@ -146,9 +147,9 @@ fn state_with_five_objects() -> Option<RenderState> {
     state_with(model(&names.map(|name| (name, 1.0))), None)
 }
 
-// REQ-RND-178, criterion 1
+// REQ-RND-178, criterion 2: the nodes of a model are in the lists of the level that a view has
 #[test]
-fn req_rnd_178_each_view_looks_at_the_objects_of_its_own_level() {
+fn req_rnd_178_each_view_has_the_objects_of_its_own_level() {
     let Some(state) = state_with_five_objects() else {
         return;
     };
@@ -159,29 +160,33 @@ fn req_rnd_178_each_view_looks_at_the_objects_of_its_own_level() {
         for viewer in [Viewer::Camera, Viewer::Shown, place] {
             table.begin_frame(device, 8);
             let list = table.list_for(queue, None, viewer, |_| true);
-            let counts = (list.instances(), table.objects_walked());
-            assert_eq!(counts, (objects, u64::from(objects)), "{viewer:?} at {eye}");
+            assert_eq!(list.instances(), objects, "{viewer:?} at {eye}");
         }
-        table.begin_frame(device, 8);
         let list = table.list_casters(queue, Viewer::Shown, |_| true);
-        let counts = (list.instances(), table.objects_walked());
-        assert_eq!(counts, (objects, u64::from(objects)), "shadows at {eye}");
+        assert_eq!(list.instances(), objects, "shadows at {eye}");
+        let camera = (&Mat4::from_translation(-eye), &wide_projection());
+        let lists = table.camera_lists(queue, camera, eye, None, None);
+        assert_eq!(lists.opaque.instances(), objects, "the camera at {eye}");
     });
-}
-
-// REQ-RND-178, criterion 1
-#[test]
-fn req_rnd_178_the_lists_of_the_camera_look_at_the_objects_of_its_level() {
-    let Some(state) = state_with_five_objects() else {
-        return;
+    // The camera is far away now, and a lamp is near.
+    let table = state.objects.read().expect("the table of objects");
+    let levels = |viewer| {
+        let levels = RefCell::new(Vec::new());
+        let _ = table.list_for(queue, None, viewer, |object| {
+            let part = object.in_levels.as_ref().expect("levels");
+            levels
+                .borrow_mut()
+                .push((part.levels.start, part.levels.end));
+            true
+        });
+        let mut levels = levels.into_inner();
+        levels.sort_unstable();
+        levels
     };
-    let (device, queue) = (&state.context.device, &state.context.queue);
-    at_each_level(&state, |table, eye, objects| {
-        table.begin_frame(device, 8);
-        let view = Mat4::from_translation(-eye);
-        let lists = table.camera_lists(queue, (&view, &wide_projection()), eye, None, None);
-        assert_eq!(lists.opaque.instances(), objects, "at {eye}");
-        // Solid, with holes, and seen through.
-        assert_eq!(table.objects_walked(), 3 * u64::from(objects), "at {eye}");
-    });
+    let near = Viewer::Place {
+        eye: Vec3::Z,
+        focal: 1.0,
+    };
+    assert_eq!(levels(near), [(0, 1), (0, 3)]);
+    assert_eq!(levels(Viewer::Shown), [(0, 3), (1, 3), (2, 3)]);
 }

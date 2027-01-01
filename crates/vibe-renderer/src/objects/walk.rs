@@ -21,8 +21,8 @@ struct Run {
 #[derive(Default)]
 pub(super) struct Runs {
     runs: Vec<Run>,
-    /// How many objects have been looked at since the frame began.
-    walked: AtomicU64,
+    /// How many objects the lists have looked at since the frame began, for the tests.
+    visits: AtomicU64,
 }
 
 impl Runs {
@@ -40,7 +40,7 @@ impl Runs {
         }
         Self {
             runs,
-            walked: AtomicU64::new(0),
+            visits: AtomicU64::new(0),
         }
     }
 
@@ -52,13 +52,13 @@ impl Runs {
         let taken = move |run: &&Run| run.part.as_ref().is_none_or(&takes);
         self.runs.iter().filter(taken).flat_map(|run| {
             let count = run.objects.len() as u64;
-            self.walked.fetch_add(count, Ordering::Relaxed);
+            self.visits.fetch_add(count, Ordering::Relaxed);
             run.objects.clone()
         })
     }
 
     pub fn begin_frame(&mut self) {
-        *self.walked.get_mut() = 0;
+        *self.visits.get_mut() = 0;
     }
 }
 
@@ -93,48 +93,13 @@ impl ObjectTable {
         self.moving.keys().any(|index| is(&self.objects[*index]))
     }
 
-    /// How many objects were looked at in this frame to find what each view draws.
-    #[must_use]
-    pub fn objects_walked(&self) -> u64 {
-        self.runs.walked.load(Ordering::Relaxed)
+    /// How many objects the lists of this frame have looked at. What else reads an object of the
+    /// table is not counted.
+    #[cfg(test)]
+    pub(crate) fn list_visits(&self) -> u64 {
+        self.runs.visits.load(Ordering::Relaxed)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A thing with one object in no level, and two trees of 16 objects in five levels.
-    fn wood() -> Vec<Option<InLevels>> {
-        let tree = |thing| {
-            let levels = [8, 3, 2, 2, 1].into_iter().enumerate();
-            levels.flat_map(move |(level, objects)| {
-                let part = InLevels {
-                    thing,
-                    levels: level..level + 1,
-                    is_finest: level == 0,
-                };
-                std::iter::repeat_n(Some(part), objects)
-            })
-        };
-        std::iter::once(None)
-            .chain(tree(0))
-            .chain(tree(1))
-            .collect()
-    }
-
-    // REQ-RND-178, criterion 1
-    #[test]
-    fn req_rnd_178_a_list_looks_at_the_levels_that_its_view_has() {
-        let wood = wood();
-        let mut runs = Runs::of(wood.iter().map(Option::as_ref));
-        let chosen = [1, 3];
-        let walked = runs.walk(|part| part.levels.contains(&chosen[part.thing as usize]));
-        // The first has the objects 1 to 16, the second those from 17 on.
-        assert_eq!(walked.collect::<Vec<_>>(), [0, 9, 10, 11, 30, 31]);
-        assert_eq!(runs.walked.load(Ordering::Relaxed), 6);
-        runs.begin_frame();
-        assert_eq!(runs.walk(|_| true).count(), wood.len());
-        assert_eq!(runs.walked.load(Ordering::Relaxed), 33);
-    }
-}
+mod tests;

@@ -396,6 +396,14 @@ impl ObjectTable {
         }
     }
 
+    /// Whether the object is a part of the level of detail that the camera sees, or is in no
+    /// level. While one level gives way to another, that is the new one.
+    #[must_use]
+    pub fn is_shown(&self, object: &DrawObject) -> bool {
+        let part = object.in_levels.as_ref();
+        part.is_none_or(|part| self.levels.shows(part))
+    }
+
     /// Whether objects of this mesh may be cut in this frame. All objects of a batch are in the
     /// same levels, so one of them answers for all.
     pub(crate) fn may_be_cut(&self, object: &DrawObject) -> bool {
