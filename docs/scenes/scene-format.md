@@ -320,6 +320,7 @@ A primitive is only drawn when the entity also has a `Material`. A model file wi
 | `alpha_cutoff` | Number | None |
 | `hide_repeats` | `true` or `false` | `false` |
 | `curvature_widens_highlights` | `true` or `false` | `false` |
+| `skip_screen_reflections` | `true` or `false` | `false` |
 | `base_color_texture`, `metallic_roughness_texture`, `normal_texture`, `emissive_texture`, `ao_texture` | Path | None |
 
 Every field can be left out. [Materials](../rendering/materials.md) explains what they do.

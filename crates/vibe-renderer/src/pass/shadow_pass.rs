@@ -153,11 +153,7 @@ impl ShadowPass {
             self.draw(ctx, all, still, light, LoadOp::Clear(1.0), false);
         }
         copy_layer(ctx.encoder, &state.maps.still, &state.maps.shown, layer);
-        if table
-            .objects()
-            .iter()
-            .any(|o| o.moving && o.is_caster() && sees(o))
-        {
+        if table.any_moving(|o| o.is_caster() && sees(o)) {
             let shown = (&state.maps.shown, map);
             self.draw(ctx, (table, None), shown, light, LoadOp::Load, true);
         }
@@ -326,8 +322,10 @@ impl Node for ShadowPass {
 fn placement(resources: &PassResources, table: &ObjectTable, config: &CsmConfig) -> (Vec3, f32) {
     let projection = &resources.camera_projection_unjittered;
     let ground = ground::boxes(resources.terrain.as_ref());
-    let finest = || table.objects().iter().filter(|o| o.is_finest());
-    let bounds = || finest().map(|o| o.bounds).chain(ground.iter().copied());
+    let bounds = || {
+        let objects = table.finest().map(|o| o.bounds);
+        objects.chain(ground.iter().copied())
+    };
     let center = cascade_center(
         resources.camera_position,
         (&resources.camera_view, projection),

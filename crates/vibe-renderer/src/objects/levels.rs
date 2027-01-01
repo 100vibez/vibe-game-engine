@@ -49,9 +49,10 @@ pub struct Leveled {
     /// Its size as a part of the height of the picture at which each level gives way to the
     /// next, from large to small.
     pub sizes: Arc<[f32]>,
-    /// How many levels have objects. After the last there may be a size below which nothing is
-    /// drawn.
-    pub count: usize,
+    /// Of each level whether it has objects. One without them shows nothing to the camera, but
+    /// no other view may lose by it what the camera sees. After the last level there may be a
+    /// size below which nothing is drawn.
+    pub has_objects: Arc<[bool]>,
 }
 
 /// Who asks for a level.
@@ -62,6 +63,10 @@ pub enum Viewer {
     Camera,
     /// What the camera sees, with each thing whole in its new level.
     Shown,
+    /// The same, each thing `steps` levels coarser, but never past the last level that has
+    /// objects. What the camera does not draw for its size is not there either. For a view with
+    /// fewer pixels than the camera's, such as the mirror of level water.
+    Coarser { steps: usize },
     /// A lamp or a reflection probe at a place. The angle that it sees makes things larger by `focal`: 1
     /// for a side of a cube.
     Place { eye: Vec3, focal: f32 },
@@ -110,6 +115,8 @@ pub(super) struct Levels {
     things: Vec<Leveled>,
     /// Parallel to `things`.
     chosen: Vec<Chosen>,
+    /// Whether one level gives way to another somewhere. Each draw of the glow asks.
+    is_any_changing: bool,
     settings: MeshLevels,
 }
 
@@ -122,11 +129,52 @@ impl Levels {
             MeshLevels::BySize(_) => part.levels.contains(&level.unwrap_or(0)),
         }
     }
+
+    /// Whether the camera sees a part of a thing: the new level, while one gives way to another.
+    fn shows(&self, part: &InLevels) -> bool {
+        let chosen = self.chosen.get(part.thing as usize);
+        self.has(part, chosen.map(|chosen| chosen.level))
+    }
+
+    /// How far a part of a thing has come or gone, if one level gives way to another and only
+    /// one of them has it: the part of the pixels that the new level has, and whether the part
+    /// leaves.
+    fn change_of(&self, part: &InLevels) -> Option<(f32, bool)> {
+        let chosen = self.chosen.get(part.thing as usize)?;
+        let (before, gone) = chosen.leaving?;
+        let comes = part.levels.contains(&chosen.level);
+        (comes != part.levels.contains(&before)).then_some((gone, !comes))
+    }
+
+    /// Whether a viewer that chose `levels` has a part of a thing.
+    pub fn lists(&self, part: &InLevels, viewer: Viewer, levels: &[usize]) -> bool {
+        if matches!(viewer, Viewer::Camera) {
+            return self.shows(part) || self.change_of(part).is_some();
+        }
+        self.has(part, levels.get(part.thing as usize).copied())
+    }
 }
 
 /// The level of a thing of the size `size`.
 fn level_at(size: f32, sizes: &[f32], larger: f32) -> usize {
     sizes.iter().take_while(|at| size < **at * larger).count()
+}
+
+/// The coarsest level that is at most `steps` coarser than the one that the camera sees and has
+/// objects, for a thing with these [`Leveled::has_objects`].
+fn coarser(seen: usize, steps: usize, has_objects: &[bool]) -> usize {
+    // What the camera does not see stays away, also where the next level has objects again: after
+    // the last level, and at one without objects.
+    if !has_objects.get(seen).is_some_and(|has| *has) {
+        return seen;
+    }
+    last_with_objects(seen.saturating_add(steps), has_objects)
+}
+
+/// The last level up to `level` that has objects. Without one the thing has none there.
+fn last_with_objects(level: usize, has_objects: &[bool]) -> usize {
+    let mut up_to = has_objects.iter().take(level.saturating_add(1));
+    up_to.rposition(|has| *has).unwrap_or(level)
 }
 
 /// The size of a ball on a picture, as a part of its height.
@@ -150,8 +198,11 @@ fn level_on_sun_map(
         return usize::MAX;
     }
     // The map does not know how large the picture shows the thing, so what the camera may see
-    // keeps its shadow.
-    level_at(radius / reach * IN_SHADOWS, &thing.sizes, larger).min(thing.count - 1)
+    // keeps its shadow: at a level without objects that of a finer one, and before the first level
+    // with objects that of the first.
+    let level = level_at(radius / reach * IN_SHADOWS, &thing.sizes, larger);
+    let first = thing.has_objects.iter().position(|has| *has);
+    last_with_objects(level, &thing.has_objects).max(first.unwrap_or(level))
 }
 
 impl Chosen {
@@ -210,8 +261,10 @@ impl ObjectTable {
             let same = before.filter(|(sizes, _)| Arc::ptr_eq(sizes, &thing.sizes));
             same.map(|(_, chosen)| *chosen).unwrap_or_default()
         };
+        let chosen: Vec<Chosen> = things.iter().map(chosen).collect();
         self.levels = Levels {
-            chosen: things.iter().map(chosen).collect(),
+            is_any_changing: chosen.iter().any(|chosen| chosen.leaving.is_some()),
+            chosen,
             things,
             settings: old.settings,
         };
@@ -239,6 +292,7 @@ impl ObjectTable {
         let focal = projection.y_axis.y.abs();
         let step = (by_size.change_seconds > 0.0).then(|| seconds / by_size.change_seconds);
         let mut changing = Vec::new();
+        self.levels.is_any_changing = false;
         for index in 0..self.levels.things.len() {
             let ball = self.ball_of(index);
             let size = if is_flat {
@@ -254,6 +308,7 @@ impl ObjectTable {
             let old = self.levels.chosen[index];
             let new = old.next(level, back, is_seen, step);
             self.levels.chosen[index] = new;
+            self.levels.is_any_changing |= new.leaving.is_some();
             // A new table has rows that say nothing of a change.
             if old.leaving.is_some() || new.leaving.is_some() {
                 changing.push(index);
@@ -265,8 +320,7 @@ impl ObjectTable {
     /// Whether one level gives way to another somewhere, which takes more frames.
     #[must_use]
     pub fn changes_levels(&self) -> bool {
-        let mut chosen = self.levels.chosen.iter();
-        chosen.any(|chosen| chosen.leaving.is_some())
+        self.levels.is_any_changing
     }
 
     /// The ball around a thing, in the world.
@@ -291,6 +345,7 @@ impl ObjectTable {
 
     /// Ends the change-overs, and shows the finest level of everything.
     fn finish_changes(&mut self, queue: &Queue) {
+        self.levels.is_any_changing = false;
         let chosen = self.levels.chosen.iter_mut().enumerate();
         let changed = chosen.filter_map(|(index, chosen)| {
             let old = std::mem::take(chosen);
@@ -324,11 +379,7 @@ impl ObjectTable {
     /// them has it: the part of the pixels that the new level has, and whether the object
     /// leaves.
     fn change_of(&self, object: &DrawObject) -> Option<(f32, bool)> {
-        let part = object.in_levels.as_ref()?;
-        let chosen = self.levels.chosen.get(part.thing as usize)?;
-        let (before, gone) = chosen.leaving?;
-        let comes = part.levels.contains(&chosen.level);
-        (comes != part.levels.contains(&before)).then_some((gone, !comes))
+        self.levels.change_of(object.in_levels.as_ref()?)
     }
 
     /// Whether the camera sees the object cut into a pattern of pixels, because one level of
@@ -349,34 +400,14 @@ impl ObjectTable {
     /// level. While one level gives way to another, that is the new one.
     #[must_use]
     pub fn is_shown(&self, object: &DrawObject) -> bool {
-        object.in_levels.as_ref().is_none_or(|part| {
-            let chosen = self.levels.chosen.get(part.thing as usize);
-            self.levels.has(part, chosen.map(|chosen| chosen.level))
-        })
-    }
-
-    /// Whether the camera draws the object. While one level of detail gives way to another it
-    /// draws both, and the shader cuts them.
-    pub(crate) fn is_drawn(&self, object: &DrawObject) -> bool {
-        self.is_shown(object) || self.is_changing(object)
+        let part = object.in_levels.as_ref();
+        part.is_none_or(|part| self.levels.shows(part))
     }
 
     /// Whether objects of this mesh may be cut in this frame. All objects of a batch are in the
     /// same levels, so one of them answers for all.
     pub(crate) fn may_be_cut(&self, object: &DrawObject) -> bool {
         object.in_levels.is_some() && self.changes_levels()
-    }
-
-    /// Whether a viewer that chose `levels` has the object.
-    pub(super) fn is_listed(&self, object: &DrawObject, viewer: Viewer, levels: &[usize]) -> bool {
-        let Some(part) = object.in_levels.as_ref() else {
-            return true;
-        };
-        if matches!(viewer, Viewer::Camera) {
-            return self.is_drawn(object);
-        }
-        self.levels
-            .has(part, levels.get(part.thing as usize).copied())
     }
 
     /// The level of each thing for a viewer. Empty when no level is chosen.
@@ -388,6 +419,9 @@ impl ObjectTable {
             let level = |size| level_at(size, &thing.sizes, by_size.nearer);
             match viewer {
                 Viewer::Camera | Viewer::Shown => self.levels.chosen[index].level,
+                Viewer::Coarser { steps } => {
+                    coarser(self.levels.chosen[index].level, steps, &thing.has_objects)
+                }
                 Viewer::Place { eye, focal } => level(size_from(eye, focal, &self.ball_of(index))),
                 Viewer::SunMap { reach, texel } => {
                     let radius = self.ball_of(index).radius;

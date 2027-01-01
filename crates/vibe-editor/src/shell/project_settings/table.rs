@@ -4,7 +4,7 @@
 use egui::{Response, Ui};
 use vibe_engine::renderer::{
     Dithering, ExposureChoice, IndirectLight, Quality, RenderChoices, SmoothingChoice, Surface,
-    Tonemapping, Transparent, WaterBed, WaterReflection,
+    Tonemapping, Transparent, WaterBed, WaterReflection, WaterWaves,
 };
 
 use crate::shell::icons;
@@ -32,14 +32,22 @@ const INDIRECT: [(IndirectLight, &str); 2] = [
     (IndirectLight::Probes, "Probes (bounced light)"),
 ];
 
-const WATER_REFLECTIONS: [(WaterReflection, &str); 2] = [
+const WATER_REFLECTIONS: [(WaterReflection, &str); 3] = [
     (WaterReflection::MirroredView, "Mirrored view"),
+    (WaterReflection::CoarseMirroredView, "Coarse mirrored view"),
     (WaterReflection::SkyAndProbes, "Sky and probes"),
 ];
 
 const WATER_BEDS: [(WaterBed, &str); 2] = [
     (WaterBed::FromPicture, "From the picture"),
     (WaterBed::Blended, "Blended"),
+];
+
+const WATER_WAVES: [(WaterWaves, &str); 4] = [
+    (WaterWaves::Four, "4"),
+    (WaterWaves::Eight, "8"),
+    (WaterWaves::Twelve, "12"),
+    (WaterWaves::Sixteen, "16"),
 ];
 
 const SMOOTHING: [(SmoothingChoice, &str); 3] = [
@@ -129,6 +137,7 @@ pub(super) fn categories() -> Vec<Category> {
                 clear_coat(),
                 water_reflection(),
                 water_bed(),
+                water_waves(),
                 aerial_perspective(),
                 lit_air(),
             ],
@@ -320,7 +329,7 @@ fn clear_coat() -> Setting {
 fn water_reflection() -> Setting {
     Setting {
         name: "Water reflection",
-        hint: "What level water mirrors. Mirrored view is for level Ultra: it draws the scene a second time. Sky and probes does not: the bank and what stands in the water are not mirrored unless a reflection probe holds them.",
+        hint: "What level water mirrors. Mirrored view is for level Ultra: it draws the scene a second time. The coarse one draws less of it: simpler models, and no small things. Sky and probes draws it once: the bank and what stands in the water are not mirrored unless a reflection probe holds them.",
         draw: |ui, name, choices| {
             pick(ui, name, &mut choices.water_reflection, &WATER_REFLECTIONS)
         },
@@ -335,6 +344,16 @@ fn water_bed() -> Setting {
         hint: "How the bed is seen through level water with a depth. From the picture it moves with the ripples and loses its red first. Blended is for level Low: it stands still and fades evenly.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.water_bed, &WATER_BEDS),
         copy: |from, to| to.water_bed = from.water_bed,
+        shown: always,
+    }
+}
+
+fn water_waves() -> Setting {
+    Setting {
+        name: "Water waves",
+        hint: "How many waves are drawn on level water that has a wind. 4 is for level Low. The wind stays the same: what is not drawn makes the water rough.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.water_waves, &WATER_WAVES),
+        copy: |from, to| to.water_waves = from.water_waves,
         shown: always,
     }
 }

@@ -7,7 +7,7 @@ use wgpu::Queue;
 
 use super::{BlendOrder, DrawObject, ObjectTable, SurfaceKind, Viewer};
 use crate::culling::Frustum;
-use crate::water::{water_pieces, WaterBody};
+use crate::water::{water_pieces, MirroredPart, WaterBody};
 use crate::work::{count_camera, CountedQueue, ViewCounts};
 
 /// Instances that are drawn with one call.
@@ -55,6 +55,9 @@ pub struct CameraLists {
     /// The numbers of the objects that the pass of level water draws. They are in no list but
     /// [`Self::water`].
     pub(crate) water_objects: Vec<usize>,
+    /// The part of the mirrored view that this water can show, if the camera sees any and the
+    /// frame draws such a view.
+    pub mirrored: Option<MirroredPart>,
     /// From far to near.
     pub transparent: DrawList,
 }
@@ -83,8 +86,9 @@ impl ObjectTable {
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
         let levels = self.levels_for(viewer);
-        self.list_all(queue, eye, |object| {
-            self.is_seen(object) && self.is_listed(object, viewer, &levels) && sees(object)
+        let seen = self.walk(viewer, &levels);
+        self.list_all(queue, eye, seen, |object| {
+            self.is_seen(object) && sees(object)
         })
     }
 
@@ -96,8 +100,9 @@ impl ObjectTable {
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
         let levels = self.levels_for(viewer);
-        self.list_all(queue, None, |object| {
-            object.is_caster() && self.is_listed(object, viewer, &levels) && sees(object)
+        let cast = self.walk(viewer, &levels);
+        self.list_all(queue, None, cast, |object| {
+            object.is_caster() && sees(object)
         })
     }
 
@@ -116,17 +121,18 @@ impl ObjectTable {
         self.shows_shadow_only = shown;
     }
 
-    /// The same with every level of detail that `sees` lets through.
-    fn list_all(
+    /// The same of the objects that `walk` gives with their numbers, in the order of the table.
+    fn list_all<'a>(
         &self,
         queue: &Queue,
         eye: Option<Vec3>,
+        walk: impl Iterator<Item = (usize, &'a DrawObject)>,
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
         let mut counts = vec![0_u32; self.batch_objects.len()];
         let mut near = vec![f32::MAX; if eye.is_some() { counts.len() } else { 0 }];
         let mut seen = Vec::new();
-        for (index, object) in self.objects.iter().enumerate() {
+        for (index, object) in walk {
             if !sees(object) {
                 continue;
             }
@@ -176,6 +182,9 @@ impl ObjectTable {
     /// camera sees from above are in [`CameraLists::water`] alone, or in no list if it has a
     /// depth, for a pass that lights them. A caller without such a pass gives `None`. Everything
     /// else of the entity is in the list of its kind.
+    ///
+    /// `mirror` is the size of the frame in pixels, if its water draws a view of the scene to mirror.
+    /// Without one [`CameraLists::mirrored`] is `None`.
     #[must_use]
     pub fn camera_lists(
         &self,
@@ -183,26 +192,30 @@ impl ObjectTable {
         (view, projection): (&Mat4, &Mat4),
         eye: Vec3,
         water: Option<&WaterBody>,
+        mirror: Option<(u32, u32)>,
     ) -> CameraLists {
         let frustum = Frustum::from_view_proj(&(*projection * *view));
         let order = BlendOrder::of(view);
         let sees = |kind| {
             move |object: &DrawObject| {
                 self.is_seen(object)
-                    && self.is_listed(object, Viewer::Camera, &[])
                     && self.kind_now(object) == kind
                     && frustum.intersects_sphere(object.bounds.center, object.bounds.radius)
             }
         };
         // Water over a bed is in no depth and in no shadow, like everything that is seen through.
         let has_depth = water.is_some_and(|water| water.depth.is_some());
+        let walk = || self.walk(Viewer::Camera, &[]);
         let water_objects = water.map_or_else(Vec::new, |water| {
             let is_seen = sees(if has_depth {
                 SurfaceKind::Transparent
             } else {
                 SurfaceKind::Opaque
             });
-            water_pieces(&self.objects, water.entity, (&frustum, eye.y), is_seen)
+            water_pieces(walk(), water.entity, (&frustum, eye.y), is_seen)
+        });
+        let mirrored = water.zip(mirror).and_then(|(water, size)| {
+            self.mirrored_part((view, projection), water, (&water_objects, size))
         });
         // Each piece by itself: the pieces of a large mesh share a row, and one at another height
         // is no water.
@@ -213,21 +226,36 @@ impl ObjectTable {
         let water = if has_depth || water_objects.is_empty() {
             DrawList::default()
         } else {
-            self.list_all(queue, None, is_water)
+            self.list_all(queue, None, walk(), is_water)
         };
         let is_opaque = sees(SurfaceKind::Opaque);
         let is_transparent = sees(SurfaceKind::Transparent);
         CameraLists {
-            opaque: self.list_all(queue, Some(eye), |object| {
+            opaque: self.list_all(queue, Some(eye), walk(), |object| {
                 is_opaque(object) && !is_water(object)
             }),
             water,
-            masked: self.list_all(queue, Some(eye), sees(SurfaceKind::Masked)),
+            masked: self.list_all(queue, Some(eye), walk(), sees(SurfaceKind::Masked)),
             transparent: self.list_back_to_front(queue, order, |object| {
                 is_transparent(object) && !is_water(object)
             }),
             water_objects,
+            mirrored,
         }
+    }
+
+    /// What the water of these objects can mirror.
+    fn mirrored_part(
+        &self,
+        camera: (&Mat4, &Mat4),
+        water: &WaterBody,
+        (objects, size): (&[usize], (u32, u32)),
+    ) -> Option<MirroredPart> {
+        let pieces = objects.iter().map(|index| &self.objects[*index]);
+        let roughness = |object: &DrawObject| self.rows[object.row as usize].metallic_roughness[1];
+        let roughest = pieces.clone().map(roughness).fold(0., f32::max);
+        let bounds: Vec<_> = pieces.map(|object| object.bounds).collect();
+        MirroredPart::of(camera, (water.steepest(), roughest), &bounds, size)
     }
 
     /// Writes row numbers for the GPU, and returns the place of the first.

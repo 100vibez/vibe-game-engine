@@ -39,7 +39,7 @@ See the [rendering guide](../rendering/overview.md) for how to use them and for 
 | Mouse | Position, movement of the pointer, motion of the mouse itself, buttons, scroll wheel; the cursor held and hidden in the window |
 | Points of the world | The ray that is seen at a point of the window, the plane that it meets, and the place of a point of the world in the window, with both kinds of camera |
 | Touch | Multiple touches |
-| Gamepad | Not supported |
+| Gamepad | Buttons, sticks and triggers on Linux, macOS and Windows. Not in a browser, on phones, in named actions or in the menus of the engine |
 | Actions | Named actions that are pressed, or have a value from two or four keys or from the motion of the mouse; their bindings read from a file |
 | Recording | The input of a run recorded frame by frame to a file, and played again in place of the devices with a fixed time step |
 

@@ -1,17 +1,19 @@
 //! Draw the reflected sky and objects, then shade only the visible triangles of the water.
 use super::depth::{DepthOfWater, DepthUniform};
 use super::lookup::{Lookup, MARKS_FORMAT};
+use super::mirror::{flip, guarded, MirroredDetail, MirroredPart, Sizes};
 use super::pipeline::{target, Surface};
+use super::seen::Seen;
+use super::wind::WindUniform;
 use super::WaterParts;
-use crate::culling::Frustum;
-use crate::objects::{ObjectTable, SurfaceKind};
+use crate::objects::{ObjectTable, SurfaceKind, Viewer};
 use crate::pass::{Node, NodeContext, NodeError, PassResources};
 use crate::pbr::CameraUniformPbr;
 use crate::reflection_probes::{begin_capture, Capture};
 use crate::work::{CountedDevice, CountedPass, CountedQueue};
+use crate::WaterWaves;
 use crate::HDR_FORMAT;
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
 use std::sync::{Arc, Mutex, OnceLock};
 use vibe_core::ecs::Entity;
 use wgpu::{
@@ -21,9 +23,6 @@ use wgpu::{
     TextureView,
 };
 
-/// Guard band for lookups displaced by the ripple normal.
-pub(super) const GUARD: f32 = 1.06;
-
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct WaterView {
@@ -31,51 +30,59 @@ struct WaterView {
     inverse_reflected: [[f32; 4]; 4],
     wave: [f32; 4],
     depth: DepthUniform,
+    wind: WindUniform,
 }
 
 struct View {
     water: WaterView,
     surface: CameraUniformPbr,
-    frustum: Frustum,
-    height: f32,
+    sizes: Sizes,
 }
 
 impl View {
-    fn new(r: &PassResources, height: f32, body: &crate::WaterBody) -> Self {
+    /// For a frame with so many `columns` of pixels.
+    fn new(
+        r: &PassResources,
+        height: f32,
+        body: &crate::WaterBody,
+        (columns, waves): (u32, usize),
+    ) -> Self {
         let ripple = body.water.ripples.clamp(0., 2.);
         let time = body.time.unwrap_or_default();
         let depth = body.depth.as_ref().map(DepthOfWater::uniform);
-        let flip = Mat4::from_scale_rotation_translation(
-            Vec3::new(1., -1., 1.),
-            glam::Quat::IDENTITY,
-            Vec3::Y * (2. * height),
-        );
+        let wind = body
+            .wind
+            .as_ref()
+            .map(|wind| wind.uniform(waves, f64::from(time), r.camera_position));
+        let flip = flip(height);
         let view = r.camera_view * flip;
         let eye = flip.transform_point3(r.camera_position);
-        let projection =
-            Mat4::from_scale(Vec3::new(1. / GUARD, 1. / GUARD, 1.)) * r.camera_projection;
+        let projection = guarded(&r.camera_projection);
         let reflected = projection * view;
         let water = WaterView {
             reflected: reflected.to_cols_array_2d(),
             inverse_reflected: reflected.inverse().to_cols_array_2d(),
             wave: [ripple, time, height, 0.],
             depth: depth.unwrap_or_default(),
+            wind: wind.unwrap_or_default(),
         };
         let mut surface = CameraUniformPbr::from_matrices(view, projection, eye);
         surface.exposure[1] = height;
         Self {
             water,
             surface,
-            frustum: Frustum::from_view_proj(&reflected),
-            height,
+            sizes: Sizes::new(&view, &projection, columns.div_ceil(2)),
         }
     }
 }
 
 pub(crate) struct WaterPass {
-    /// What draws the mirrored view, if the water has one.
-    capture: Option<Mutex<Capture>>,
+    /// What draws the mirrored view, if the water has one, and what is in it.
+    capture: Option<(Mutex<Capture>, MirroredDetail)>,
+    /// Whether something hides the water, for which nothing need be mirrored.
+    seen: Option<Mutex<Seen>>,
     size: [u32; 2],
+    waves: usize,
     targets: OnceLock<[TextureView; 2]>,
     /// The copy of the picture that has the bed, if the water reads it from there.
     behind: Option<OnceLock<TextureView>>,
@@ -106,13 +113,21 @@ impl WaterPass {
     ) -> Self {
         let capture = || Mutex::new(Capture::for_water(d, q, parts.shader));
         Self {
-            capture: parts.mirrors_view.then(capture),
+            capture: parts.mirrored.map(|detail| (capture(), detail)),
+            seen: parts
+                .mirrored
+                .map(|_| Mutex::new(Seen::new(d, depth, &parts.pictures()))),
             // Without the view nothing reads its picture, but the layout has a place for it.
-            size: if parts.mirrors_view { [w, h] } else { [1; 2] },
+            size: if parts.mirrored.is_some() {
+                [w, h]
+            } else {
+                [1; 2]
+            },
+            waves: parts.waves.map_or(0, WaterWaves::count),
             targets: OnceLock::new(),
             behind: parts.copies_bed.then(OnceLock::new),
             marks: parts.hides_rays.then(|| Arc::new(marks_of(d, [w, h]))),
-            sky: Surface::sky(d),
+            sky: Surface::sky(d, parts.waves.is_none()),
             lookup: Lookup::new(d, depth, parts),
             view: d.make_buffer(&BufferDescriptor {
                 label: Some("Level water view"),
@@ -175,19 +190,21 @@ impl WaterPass {
         ctx: &mut NodeContext<'_>,
         r: &PassResources,
         table: &ObjectTable,
-        view: &View,
+        (view, part): (&View, &MirroredPart),
         water: Entity,
         targets: &[TextureView; 2],
     ) -> Result<(), NodeError> {
-        let Some(capture) = &self.capture else {
+        let Some((capture, detail)) = &self.capture else {
             return Ok(());
         };
-        let list = table.list(ctx.queue, None, |o| {
-            let b = o.bounds;
+        let viewer = Viewer::Coarser {
+            steps: detail.steps,
+        };
+        let list = table.list_for(ctx.queue, None, viewer, |o| {
             o.entity != water
                 && o.kind != SurfaceKind::Transparent
-                && b.center.y + b.half_size.y >= view.height
-                && view.frustum.intersects_sphere(b.center, b.radius)
+                && part.shows(&o.bounds)
+                && (view.sizes.of(&o.bounds) >= detail.least || table.glows(o))
         });
         let sky = self.sky_group(ctx, r);
         let mut pass = begin_capture(
@@ -261,10 +278,16 @@ impl Node for WaterPass {
         let table = r.object_table()?;
         let numbers = &r.camera_lists.water_objects;
         let pieces: Vec<_> = numbers.iter().map(|i| &table.objects()[*i]).collect();
+        let mut seen = self.seen.as_ref().map(|s| s.lock().expect("water seen"));
         let Some(first) = pieces.first() else {
+            if let Some(seen) = &mut seen {
+                seen.forget();
+            }
             return Ok(());
         };
-        let view = View::new(r, first.bounds.center.y, body);
+        let mut view = View::new(r, first.bounds.center.y, body, (self.size[0], self.waves));
+        let is_hidden = (seen.as_mut()).is_some_and(|seen| seen.is_hidden(ctx.device, r));
+        view.water.wave[3] = f32::from(u8::from(is_hidden));
         ctx.queue
             .upload_buffer(&self.view, 0, bytemuck::bytes_of(&view.water));
         let targets = self.targets.get_or_init(|| {
@@ -273,14 +296,25 @@ impl Node for WaterPass {
                 target(ctx.device, self.size, TextureFormat::Depth32Float),
             ]
         });
-        self.geometry(ctx, r, &table, &view, body.entity, targets)?;
+        let part = r.camera_lists.mirrored.as_ref();
+        if let Some(part) = part.filter(|_| !is_hidden) {
+            self.geometry(ctx, r, &table, (&view, part), body.entity, targets)?;
+        }
         self.copy_bed(ctx, r)?;
         let bound = (&self.view, &self.sampler);
         r.outputs.borrow_mut().water_marks = self.marks.clone();
         let behind = self.behind.as_ref().and_then(OnceLock::get);
         let pictures = (targets, behind);
         let marks = self.marks.as_deref();
-        self.lookup
-            .draw(ctx, r, (&table, &pieces), bound, pictures, marks)
+        let question = seen.as_mut().and_then(|seen| {
+            let bounds: Vec<_> = pieces.iter().map(|piece| piece.bounds).collect();
+            seen.question(ctx, r, &bounds)
+        });
+        let water: (&ObjectTable, &[_]) = (&table, &pieces);
+        (self.lookup).draw(ctx, r, water, bound, pictures, marks, question.as_ref())?;
+        if let Some(seen) = &mut seen {
+            seen.fetch(ctx.encoder);
+        }
+        Ok(())
     }
 }

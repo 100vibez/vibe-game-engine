@@ -192,6 +192,9 @@ pub enum WaterReflection {
     /// A view of the scene of its own, from below the surface.
     #[default]
     MirroredView,
+    /// The same with less in it: things in coarser levels of detail (REQ-RND-155), and no small
+    /// things that send out no light.
+    CoarseMirroredView,
     /// The sky and the reflection probes, as every other surface does, without drawing the scene
     /// again.
     SkyAndProbes,
@@ -230,6 +233,54 @@ impl WaterBed {
         match tier {
             QualityTier::Low => Self::Blended,
             QualityTier::Medium | QualityTier::High | QualityTier::Ultra => Self::FromPicture,
+        }
+    }
+}
+
+/// How many waves are drawn of those that a wind makes on level water
+/// ([`WaterWind`](crate::WaterWind)). The wind stays the same: what is not drawn makes the water
+/// rough.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum WaterWaves {
+    /// For the weakest hardware.
+    Four,
+    Eight,
+    #[default]
+    Twelve,
+    Sixteen,
+}
+
+impl WaterWaves {
+    /// The version of a quality tier.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        match tier {
+            QualityTier::Low => Self::Four,
+            QualityTier::Medium => Self::Eight,
+            QualityTier::High => Self::Twelve,
+            QualityTier::Ultra => Self::Sixteen,
+        }
+    }
+
+    /// How many there are.
+    #[must_use]
+    pub fn count(self) -> usize {
+        match self {
+            Self::Four => 4,
+            Self::Eight => 8,
+            Self::Twelve => 12,
+            Self::Sixteen => 16,
+        }
+    }
+
+    /// How many times a pixel looks into the mirrored picture. With few looks a thing on the
+    /// bank stands in the water more than once.
+    pub(crate) fn looks(self) -> usize {
+        match self {
+            Self::Four => 6,
+            Self::Eight => 8,
+            Self::Twelve => 10,
+            Self::Sixteen => 16,
         }
     }
 }

@@ -60,6 +60,12 @@ pub(crate) struct Live {
 vibe_core::resource!(Live);
 
 pub(crate) fn route(world: &mut World, report: WindowReport) -> bool {
+    // No input at all, neither for the game nor for the view of a load.
+    if crate::gamepad::wrong(&report).is_some() {
+        return true;
+    }
+    crate::gamepad_line::enter(world, report);
+    let is_gamepad = matches!(report, WindowReport::Gamepad { .. });
     let active =
         world.resource::<InputPlayer>().steps() || world.resource::<InputRecorder>().steps();
     let mut live = world.resource_mut::<Live>();
@@ -67,6 +73,10 @@ pub(crate) fn route(world: &mut World, report: WindowReport) -> bool {
         live.input.push(report);
     } else {
         live.physical.accept(report);
+    }
+    if is_gamepad {
+        // It has a line of its own. Only a loading view reads it here.
+        return true;
     }
     if !active && world.resource::<InputPlayer>().returning_to_window() {
         world.resource_mut::<InputPlayer>().returning.push(report);
@@ -88,10 +98,11 @@ impl Live {
             if !self.physical.accept(report) {
                 continue;
             }
+            let is_gamepad = matches!(report, WindowReport::Gamepad { .. });
             if loads.waiting() {
                 cursor.note(&report);
                 loading.push(report);
-            } else if !playback && self.game.accept(report) {
+            } else if !playback && !is_gamepad && self.game.accept(report) {
                 reports.send(report);
             }
         }

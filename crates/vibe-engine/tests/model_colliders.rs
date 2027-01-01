@@ -96,13 +96,13 @@ fn req_phys_025_a_ball_lands_on_a_floor_made_from_a_model() {
     let mut app = app(&files());
     let floor = Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::new(10.0, 1.0, 10.0));
     spawn_static(&mut app, FLOOR, Collider::model_trimesh(), floor);
+    // The floor is there before the ball: a body falls through a floor that still waits.
+    settle(&mut app);
     let ball = app.world_mut().spawn((
         Transform::from_xyz(0.3, 2.0, -0.7),
         RigidBodyType::Dynamic,
         Collider::sphere(0.5),
     ));
-
-    settle(&mut app);
     steps(&mut app, 180);
 
     let at = transform(&app, ball).position;

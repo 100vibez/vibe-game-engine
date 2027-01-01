@@ -260,6 +260,7 @@ impl<'a> Contents<'a> {
         let fog = fog_uniform(data.fog, data.lighting);
         let (air_version, left_out) = air_of(&fog, data.looks.as_ref(), data.looks_without_bands);
         camera_uniform.exposure[2] = left_out as f32;
+        camera_uniform.exposure[3] = f32::from(data.config.leaves_materials_out());
 
         Self {
             camera: camera_uniform,

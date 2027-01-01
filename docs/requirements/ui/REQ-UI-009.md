@@ -43,4 +43,4 @@ The tests of the examples run the game with the order checked.
 
 **As built (issue #947).** The logic is `react` in `crates/vibe-engine/src/ui/react.rs`, which gives the button before a move and what moved it; the system `take_menu_input` in `crates/vibe-engine/src/ui/input.rs` sends the events and reads the commands. `Game` orders `do_scene_and_world_requests` before `MenuControls`; `UiPlugin` orders `MenuInput` after it. A system of the group that is added to an app without `Game` states `.after(WindowInput)` itself.
 
-Not covered: gamepads, which the engine does not have. A game that has one sends `MenuCommand`s from it.
+Not covered: gamepads: the engine reads them (REQ-INPUT-021) but not for menus. A game sends `MenuCommand`s from one.

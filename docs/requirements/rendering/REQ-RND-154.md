@@ -35,7 +35,7 @@ The leaves of a plant are cut out of squares by the alpha of a picture. The smal
 
 ## Verification
 
-Every test makes its model or its picture itself. The tests of the reader are in `crates/vibe-assets/src/gltf_loader/tests/light_through.rs`, those of the picture in `crates/vibe-assets/src/gpu_texture/coverage.rs`, those of the row in `crates/vibe-renderer/src/pbr/through.rs`, those of a part of a model in `crates/vibe-engine/src/render/model/through.rs` and `model/tests.rs`, that of the choice in `crates/vibe-renderer/src/render_choices.rs`, and those that draw in `crates/vibe-engine/tests/render_features/models/thin.rs` and `cutout.rs`.
+Every test makes its model or its picture itself. The tests of the reader are in `crates/vibe-assets/src/gltf_loader/tests/light_through.rs`, those of the picture in `crates/vibe-assets/src/gpu_texture/coverage.rs`, those of the row in `crates/vibe-renderer/src/pbr/through.rs`, those of a part of a model in `crates/vibe-engine/src/render/model/through.rs` and `model/tests.rs`, that of the choice in `crates/vibe-renderer/src/render_choices/tests.rs`, and those that draw in `crates/vibe-engine/tests/render_features/models/thin.rs` and `cutout.rs`.
 
 | Criterion | Test |
 |---|---|

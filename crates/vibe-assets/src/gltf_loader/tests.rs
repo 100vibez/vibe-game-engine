@@ -6,6 +6,7 @@ use crate::model::{AlphaMode, ModelMaterial, ModelTexture};
 
 mod light_through;
 mod placement;
+mod screen_reflections;
 
 #[test]
 fn test_gltf_texture_creation() {

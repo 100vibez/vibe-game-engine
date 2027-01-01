@@ -48,10 +48,18 @@ fn req_core_010_the_systems_of_the_engine_are_in_their_phases() {
     // Resolve the load boundary before playback and recording set the frame length
     // for the clock (REQ-INPUT-020, REQ-INPUT-015, REQ-INPUT-013).
     let input = systems_of(&systems, Phase::Input);
-    assert!(input[0].contains("live::prepare"), "{input:?}");
-    assert!(input[1].contains("play_input"), "{input:?}");
-    assert!(input[2].contains("record_input"), "{input:?}");
-    assert!(input[3].contains("advance_time"), "{input:?}");
+    // What the gamepads did is sorted between the two, so that the recording that plays comes
+    // after it and the one that is made has it (REQ-INPUT-021).
+    let first = [
+        "live::prepare",
+        "gamepad_line::walk",
+        "play_input",
+        "record_input",
+        "advance_time",
+    ];
+    for (place, name) in first.into_iter().enumerate() {
+        assert!(input[place].contains(name), "{name} in {input:?}");
+    }
     // The window is told about its cursor (REQ-INPUT-011).
     let collect = systems_of(&systems, Phase::Collect);
     assert_eq!(collect.len(), 1, "{systems:?}");

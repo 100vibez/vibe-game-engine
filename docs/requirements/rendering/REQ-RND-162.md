@@ -29,7 +29,7 @@ The engine is not for strong cards alone: every part of the frame has levels tha
 
 | Criterion | How |
 |---|---|
-| 1 | `req_rnd_162_each_level_of_the_ground_has_its_cells_and_its_reach` in `crates/vibe-renderer/src/render_choices.rs` |
+| 1 | `req_rnd_162_each_level_of_the_ground_has_its_cells_and_its_reach` in `crates/vibe-renderer/src/render_choices/tests.rs` |
 | 2 | `req_rnd_162_every_level_covers_the_ground_once_and_its_pieces_have_one_border` in `crates/vibe-renderer/src/terrain/tests.rs`; that a frame draws fewer triangles at each level than at the one above it, with tiles of 128 cells and the level changed while the renderer runs: `req_rnd_162_each_level_draws_its_own_triangles_and_off_frees_the_maps` in `crates/vibe-engine/tests/render_features/terrain/levels.rs` |
 | 3 | `req_rnd_162_every_level_draws_the_ground_without_a_gap_and_off_draws_none` in `crates/vibe-engine/tests/render_features/terrain/levels.rs`. The tiles of that test have 16 cells, and a piece is never wider than half a tile, so every level draws pieces of 8 cells there: the picture proves that the setting reaches the frame, and criterion 2 proves the pieces of each level. `req_rnd_162_each_level_draws_its_own_triangles_and_off_frees_the_maps`, the same file, has tiles of 128 cells: no gap at any level over the end of the finest posts, and each level with its own count of triangles |
 | 4 | The same two tests, for what is drawn. The second also reads the memory that the renderer counts for the maps: none with `Off`, and the same as before when the level comes back. That the GPU has freed it is not tested |

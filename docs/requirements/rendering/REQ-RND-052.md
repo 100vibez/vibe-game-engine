@@ -30,7 +30,7 @@ The render settings of a game were code only (`Game::render_pipeline_config`). T
 
 | Criterion | Test |
 |---|---|
-| 1 | `req_rnd_052_the_choices_are_written_and_read_by_their_names`, `req_rnd_052_a_field_or_a_word_that_is_not_known_is_refused` in `crates/vibe-renderer/src/render_choices.rs` |
+| 1 | `req_rnd_052_the_choices_are_written_and_read_by_their_names`, `req_rnd_052_a_field_or_a_word_that_is_not_known_is_refused` in `crates/vibe-renderer/src/render_choices/tests.rs` |
 | 2 | `req_rnd_052_the_default_choices_are_the_default_frame`, `req_rnd_052_a_choice_gives_the_ready_set_of_its_tier` in the same file |
 | 3 | `req_rnd_052_what_the_choices_do_not_describe_stays` in the same file, and `req_rnd_052_the_settings_of_the_project_go_over_those_of_the_code` in `crates/vibe-engine/tests/project.rs` |
 | 4 | `req_rnd_052_the_settings_of_the_project_go_over_those_of_the_code` |
