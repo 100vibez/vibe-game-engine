@@ -153,34 +153,39 @@ fn req_rnd_172_the_colour_of_a_lit_text_ends_at_white() {
     assert!((above / white - 1.0).abs() < 0.01, "{above}, {white}");
 }
 
+/// A text with this green and alpha.
+fn with_green(green: f32, alpha: f32) -> TextInWorld {
+    let mut look = TextLook::new(2.0);
+    look.color = [0.3, green, 0.2, alpha];
+    TextInWorld::new("H").with_look(look)
+}
+
 // REQ-RND-172, criterion 6: also in the views that show the colours without the light
 #[test]
 fn req_rnd_172_the_colour_of_a_lit_text_ends_at_white_without_light() {
-    for view in [DebugVisualization::Unlit, DebugVisualization::Wireframe] {
+    use DebugVisualization::{Unlit, Wireframe};
+    for (view, alpha) in [
+        (Unlit, 0.5),
+        (Unlit, 1.0),
+        (Wireframe, 0.5),
+        (Wireframe, 1.0),
+    ] {
         let mut config = RenderConfig::default();
         config.debug.mode = Some(view);
         let mut stage = require_gpu!(Stage::new(&config));
-        for alpha in [0.5, 1.0] {
-            let mut light = |green: f32, shines: bool| {
-                let mut look = TextLook::new(2.0);
-                look.color = [0.3, green, 0.2, alpha];
-                let text = TextInWorld::new("H").with_look(look);
-                let text = if shines { text.shining(1.0) } else { text };
-                stage.alone(text, Transform::default())
-            };
-            let [half, white, above] = [0.5, 1.0, 2.0].map(|green| light(green, false));
-            // Also at the edges, which are as bright as white only in part.
-            let brighter = above.green().zip(white.green());
-            let brighter = brighter.filter(|(above, white)| (above - white).abs() > 0.001);
-            assert_eq!(brighter.count(), 0, "{view:?}, alpha {alpha}");
+        let mut light = |text| stage.alone(text, Transform::default());
+        let [half, white, above] = [0.5, 1.0, 2.0].map(|green| light(with_green(green, alpha)));
+        // Also at the edges, which are as bright as white only in part.
+        let pairs = above.green().zip(white.green());
+        let brighter = pairs.filter(|(above, white)| (above - white).abs() > 0.001);
+        assert_eq!(brighter.count(), 0, "{view:?}, alpha {alpha}");
 
-            let (half, white) = (brightest(&half), brightest(&white));
-            let what = format!("{view:?}, alpha {alpha}: {half}, {white}");
-            assert!(white - half > 0.45 * alpha, "{what}");
-            // What shines has no end: its colour is its light.
-            let shining = brightest(&light(2.0, true));
-            assert!(shining - white > 0.9 * alpha, "{what}, {shining}");
-        }
+        let (half, white) = (brightest(&half), brightest(&white));
+        let what = format!("{view:?}, alpha {alpha}: {half}, {white}");
+        assert!(white - half > 0.45 * alpha, "{what}");
+        // What shines has no end: its colour is its light.
+        let shining = brightest(&light(with_green(2.0, alpha).shining(1.0)));
+        assert!(shining - white > 0.9 * alpha, "{what}, {shining}");
     }
 }
 
