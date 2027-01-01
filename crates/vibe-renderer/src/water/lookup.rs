@@ -1,6 +1,7 @@
 //! Draws the visible water: the mirrored picture over its own colour, which the scene lights.
 use super::pass::{entry, missing};
 use super::seen::BoxOfWater;
+use super::wind::{STEEPEST_WAVES, WIDEST_TILT};
 use super::WaterParts;
 use crate::objects::{DrawObject, ObjectTable};
 use crate::pass::{surface_groups, NodeContext, NodeError, PassResources};
@@ -9,6 +10,7 @@ use crate::pbr::{PbrPipeline, SurfaceEntry};
 use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
 use crate::work::{CountedDevice, CountedPass};
+use crate::WaterWaves;
 use crate::HDR_FORMAT;
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor,
@@ -157,6 +159,19 @@ fn map_of(r: &PassResources) -> Option<&TextureView> {
     r.water.as_ref()?.depth.as_ref()?.map.as_ref()
 }
 
+/// What the shader is made with: whether there is a mirrored view, and the waves of a wind.
+fn constants_of(mirrors: bool, waves: Option<WaterWaves>) -> [(&'static str, f64); 5] {
+    let mirrors = f64::from(u8::from(mirrors));
+    let (waves, looks) = waves.map_or((0, 1), |w| (w.count(), w.looks()));
+    [
+        ("mirrors_view", mirrors),
+        ("wave_count", waves as f64),
+        ("tilts", looks as f64),
+        ("steepest_waves", f64::from(STEEPEST_WAVES)),
+        ("widest_tilt", f64::from(WIDEST_TILT)),
+    ]
+}
+
 /// A picture that the water is drawn into.
 fn drawn_over(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
     RenderPassColorAttachment {
@@ -270,7 +285,6 @@ fn pipeline(
     });
     let source = surfaces.shader().source(SurfaceEntry::LevelWater);
     let module = crate::shader::create_shader_module(device, &source, "Level water");
-    let mirrors = f64::from(u8::from(parts.mirrored.is_some()));
     let entry_point = match (parts.has_depth, parts.copies_bed, parts.hides_rays) {
         (false, _, false) => "water_pixel",
         (false, _, true) => "water_pixel_marked",
@@ -294,7 +308,7 @@ fn pipeline(
             entry_point: Some(entry_point),
             targets: &targets,
             compilation_options: PipelineCompilationOptions {
-                constants: &[("mirrors_view", mirrors)],
+                constants: &constants_of(parts.mirrored.is_some(), parts.waves),
                 ..Default::default()
             },
         }),
@@ -304,4 +318,27 @@ fn pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pipeline_config::QualityTier;
+
+    // REQ-RND-164, criterion 9 and the table of the levels
+    #[test]
+    fn req_rnd_164_the_shader_has_the_waves_and_looks_of_each_level() {
+        for (tier, waves, looks) in [
+            (QualityTier::Low, 4., 6.),
+            (QualityTier::Medium, 8., 8.),
+            (QualityTier::High, 12., 10.),
+            (QualityTier::Ultra, 16., 16.),
+        ] {
+            let constants = constants_of(true, Some(WaterWaves::of(tier)));
+            assert_eq!(constants[0], ("mirrors_view", 1.), "{tier:?}");
+            assert_eq!(constants[1], ("wave_count", waves), "{tier:?}");
+            assert_eq!(constants[2], ("tilts", looks), "{tier:?}");
+        }
+        assert_eq!(constants_of(false, None)[1], ("wave_count", 0.));
+    }
 }

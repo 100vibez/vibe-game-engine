@@ -57,6 +57,7 @@ fn fs_fogged(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 
 /// The light of the sky in a direction, with the disc of the sun.
+override shows_sun: bool = true;
 fn sky_light(direction: vec3<f32>) -> vec3<f32> {
     var light: vec3<f32>;
     if skybox.sun.w > 0.0 {
@@ -65,7 +66,7 @@ fn sky_light(direction: vec3<f32>) -> vec3<f32> {
     } else {
         light = textureSampleLevel(sky, sky_sampler, direction, 0.0).rgb;
     }
-    return light + sun_disc(direction);
+    return light + select(vec3<f32>(0.0), sun_disc(direction), shows_sun);
 }
 
 /// The light of the disc of the sun in a direction.

@@ -33,6 +33,8 @@ mod activation;
 mod cast;
 mod changes;
 mod character;
+#[cfg(dim3)]
+mod closed;
 mod components;
 mod config;
 mod events;

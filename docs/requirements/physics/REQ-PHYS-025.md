@@ -34,7 +34,7 @@ Tests in `crates/vibe-engine/tests/model_colliders.rs`, with glTF models made in
 
 ## Notes
 
-The triangles are cooked with these options of the library: vertices at the same place are joined, triangles without area and triangles that are there twice are dropped, and a contact at an edge between two triangles of the surface pushes along the surface, from either side. So a body slides over a floor of many triangles without bumping at their edges, and a wall stops a body from either side.
+The triangles are cooked with these options of the library: vertices at the same place are joined, triangles without area and triangles that are there twice are dropped, and a contact at an edge between two triangles of the surface pushes along the surface, from either side. So a body slides over a floor of many triangles without bumping at their edges, and a wall of one layer stops a body from either side. A closed mesh pushes only outward ([REQ-PHYS-049](REQ-PHYS-049.md)).
 
 Triangles made in code got these options with issue #1709. Until then they were built as they were given, and a body that slid over them hopped at their edges and stopped: the box of criterion 7 rose by 169 mm along the rows and lost all its speed. They are cooked in the frame in which the collider is made, not on a thread as those of a model are ([REQ-PHYS-028](REQ-PHYS-028.md)), and the options cost time there: 450 triangles take 0.4 ms where they took 0.1 ms, 20 000 take 31 ms for 7 ms, and 320 000 take 960 ms for 134 ms (Intel i7-9700K, `cargo test` profile, the best of five). A ground of that size belongs in many meshes of some hundred triangles each, or in a model.
 

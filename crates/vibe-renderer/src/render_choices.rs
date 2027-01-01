@@ -13,6 +13,7 @@ use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, GroundLayers, IndirectLight,
     LampShadows, LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections,
     SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
+    WaterWaves,
 };
 
 /// How much of an effect is drawn: not at all, or with the ready set of a quality tier.
@@ -127,6 +128,8 @@ pub struct RenderChoices {
     /// The layers of scanned ground of materials near the camera, for those that have some. `Off`
     /// and `Low` have the baked maps alone, and `Medium` two layers on a pixel, up to 40 m.
     pub ground_layers: Quality,
+    /// How many waves are drawn on level water that has a wind: `Four` for the weakest hardware.
+    pub water_waves: WaterWaves,
     /// Light that passes through thin surfaces, such as leaves. `Low` has the sun and the
     /// other directional lights, and every quality above also the lamps and the light of the
     /// surroundings.
@@ -181,6 +184,7 @@ impl Default for RenderChoices {
             water_reflection: WaterReflection::MirroredView,
             water_bed: WaterBed::FromPicture,
             ground_layers: Quality::High,
+            water_waves: WaterWaves::Twelve,
             light_through: Quality::High,
             mesh_levels: Quality::High,
             transparent: Transparent::SortedBlended,
@@ -290,6 +294,7 @@ impl RenderChoices {
         config.water_bed = self.water_bed;
         let ground = self.ground_layers.tier();
         config.ground_layers = ground.map_or(GroundLayers::None, GroundLayers::of);
+        config.water_waves = self.water_waves;
     }
 
     /// Puts the choices from smoothing to the noise before the rounding into `config`.
@@ -411,6 +416,18 @@ mod tests {
         assert_eq!(of(QualityTier::Medium), (WaterBed::FromPicture, sky));
         assert_eq!(of(QualityTier::High), (WaterBed::FromPicture, sky));
         assert_eq!(of(QualityTier::Ultra), (WaterBed::FromPicture, mirror));
+    }
+
+    #[test]
+    fn req_rnd_164_a_project_chooses_how_many_waves_its_water_has() {
+        let read = |file: &str| -> WaterWaves {
+            let choices: RenderChoices = serde_json::from_str(file).expect("a file is read");
+            choices.config().water_waves
+        };
+        assert_eq!(read("{}"), WaterWaves::Twelve);
+        assert_eq!(read(r#"{ "water_waves": "Four" }"#), WaterWaves::Four);
+        let count = |tier| WaterWaves::of(tier).count();
+        assert_eq!((count(QualityTier::Low), count(QualityTier::High)), (4, 12));
     }
 
     #[test]

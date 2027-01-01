@@ -5,7 +5,6 @@
 
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
-use super::LevelWater;
 use crate::culling::Frustum;
 use crate::objects::Bounds;
 use crate::slots::WaterReflection;
@@ -15,7 +14,7 @@ pub(super) const GUARD: f32 = 1.06;
 
 /// The steepest slope of the ripples of strength 1: each wave of `ripple_normal` in
 /// `level_water.wgsl` at its steepest, all in one direction.
-const STEEPEST: f32 = 0.008 * 0.858 + 0.003 * 1.410 + 0.001 * 2.885;
+pub(super) const STEEPEST: f32 = 0.008 * 0.858 + 0.003 * 1.410 + 0.001 * 2.885;
 
 /// How far the blur of `mirrored_view` reaches at roughness 1, in heights of the picture.
 const BLUR: f32 = 0.008 * 14.0;
@@ -101,12 +100,11 @@ impl MirroredPart {
             && self.frustum.intersects_sphere(bounds.center, bounds.radius)
     }
 
-    /// For flat `pieces` of water at one height, the greatest roughness of which is `roughness`,
-    /// in a frame of `size` pixels.
+    /// For flat `pieces` of water at one height, with the steepest slope of their ripples and their
+    /// greatest roughness, in a frame of `size` pixels.
     pub(crate) fn of(
         (view, projection): (&Mat4, &Mat4),
-        water: LevelWater,
-        roughness: f32,
+        (steepest, roughness): (f32, f32),
         pieces: &[Bounds],
         size: (u32, u32),
     ) -> Option<Self> {
@@ -122,7 +120,7 @@ impl MirroredPart {
             });
         }
         let (low, high) = covered(&reflected, pieces)?;
-        let margin = margin(&projection, water, roughness) + beside(size);
+        let margin = margin(&projection, steepest, roughness) + beside(size);
         let low = (low - margin).max(Vec2::NEG_ONE);
         let high = (high + margin).min(Vec2::ONE);
         Some(Self {
@@ -204,11 +202,11 @@ fn beside(size: (u32, u32)) -> Vec2 {
 }
 
 /// How far beside its own place a pixel of the water looks into the mirrored picture, at most.
-fn margin(projection: &Mat4, water: LevelWater, roughness: f32) -> Vec2 {
+fn margin(projection: &Mat4, steepest: f32, roughness: f32) -> Vec2 {
     let focal = Vec2::new(projection.x_axis.x, projection.y_axis.y).abs();
     // A tilted normal turns the mirrored ray by twice its angle. Seen from the mirrored eye the
     // place that it meets is turned by less. The turn counts most in the corner of the picture.
-    let turn = 2. * (STEEPEST * water.ripples.clamp(0., 2.)).atan();
+    let turn = 2. * steepest.atan();
     let corner = focal.recip().length();
     let angle = corner.atan() + turn;
     if angle >= WIDEST {
@@ -246,8 +244,12 @@ mod tests {
 
     fn part(ripples: f32, pieces: &[Bounds]) -> Option<MirroredPart> {
         let (view, projection) = camera();
-        let water = LevelWater { ripples };
-        MirroredPart::of((&view, &projection), water, 0.1, pieces, SIZE)
+        MirroredPart::of(
+            (&view, &projection),
+            (STEEPEST * ripples, 0.1),
+            pieces,
+            SIZE,
+        )
     }
 
     /// The whole mirrored view, as it was drawn before.
@@ -297,18 +299,71 @@ mod tests {
         assert!(looks > 20_000, "{looks} looks");
     }
 
+    // The lookup of `water_wind.wgsl` at its steepest: the waves and the small ripples on them.
+    #[test]
+    fn req_rnd_164_the_strongest_wind_never_looks_past_the_part_that_is_drawn() {
+        use crate::water::wind::{mean_square_slope, STEEPEST_WAVES, WIDEST_TILT};
+        let pond = sheet(Vec3::new(-20., 0., -60.), 4.);
+        let mut beside = 0;
+        for (speed, gusts) in [(1.5, 0.), (3., 0.6), (25., 1.)] {
+            let wind = crate::WaterWind {
+                speed,
+                gusts,
+                open_water: 1e5,
+                ..Default::default()
+            };
+            let (view, projection) = camera();
+            let steepest = (wind.steepest(1.), 0.1);
+            let part =
+                MirroredPart::of((&view, &projection), steepest, &[pond], SIZE).expect("seen");
+            let along = (0.5 * mean_square_slope(speed * (1. + gusts))).sqrt();
+            for i in 0..4 * 64 * 32 * 3 {
+                let step = |n: i32| f32::from(i16::try_from(n).expect("small"));
+                let corner = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)][i as usize % 4];
+                let p = pond.center + pond.half_size * Vec3::new(corner.0, 0., corner.1);
+                let turn = step(i / 4 % 64) * std::f32::consts::TAU / 64.;
+                let slope = STEEPEST_WAVES * along;
+                let normal = Vec3::new(turn.cos() * slope, 1., turn.sin() * slope).normalize();
+                let incident = (p - EYE).normalize();
+                let tilt = (step(i / 256 % 32) / 15.5 - 1.) * WIDEST_TILT * along;
+                let toward = Vec3::new(-incident.x, 0., -incident.z).normalize();
+                let mut ray = incident.reflect((normal + toward * tilt).normalize());
+                ray.y = ray.y.abs();
+                let seen = p + ray * [2., 30., 900.][usize::try_from(i / 8192).expect("small")];
+                let was_drawn = whole().contains_point(seen);
+                assert!(
+                    part.frustum.contains_point(seen) || !was_drawn,
+                    "{speed}: {seen}"
+                );
+                let of_old = (2. * STEEPEST, 0.1);
+                let of_old = MirroredPart::of((&view, &projection), of_old, &[pond], SIZE);
+                let of_old = of_old.expect("seen").frustum.contains_point(seen);
+                beside += i32::from(was_drawn && !of_old);
+            }
+        }
+        assert!(
+            beside > 1000,
+            "{beside} looks past the cut of water without a wind"
+        );
+    }
+
     // The same turn moves a slanting ray by more. As the slope of the ray, and not as a part of the
-    // picture, the room grows with the angle up to the right angle.
+    // picture, the room grows with the angle until it is the whole view.
     #[test]
     fn req_rnd_093_the_room_for_ripples_never_gets_smaller_in_a_wider_lens() {
-        for ripples in [0.1, 1., 2.] {
+        // Ripples of strength 0.1, 1 and 2, and the waves of a strong wind.
+        for steepest in [0.1 * STEEPEST, STEEPEST, 2. * STEEPEST, 0.3] {
             let mut before = Vec2::ZERO;
             for degrees in 10_u8..179 {
                 let angle = f32::from(degrees).to_radians();
                 let projection = guarded(&directx::perspective(angle, 16. / 9., 0.1, 2000.));
-                let room = margin(&projection, LevelWater { ripples }, 0.);
+                let room = margin(&projection, steepest, 0.);
                 let slope = room / Vec2::new(projection.x_axis.x, projection.y_axis.y);
-                assert!(slope.cmpgt(before).all(), "{degrees} degrees: {slope}");
+                let is_whole = room.min_element() >= 2.;
+                assert!(
+                    is_whole || slope.cmpgt(before).all(),
+                    "{degrees} degrees: {slope}"
+                );
                 before = slope;
             }
         }
@@ -320,8 +375,7 @@ mod tests {
         let (view, projection) = camera();
         let pond = sheet(Vec3::new(0., 0., -40.), 5.);
         for size in [(480, 270), (1920, 1080), (101, 57)] {
-            let still = LevelWater { ripples: 0. };
-            let part = MirroredPart::of((&view, &projection), still, 0., &[pond], size);
+            let part = MirroredPart::of((&view, &projection), (0., 0.), &[pond], size);
             let part = part.expect("in the view");
             let reflected = guarded(&projection) * view * flip(0.);
             let (low, high) = covered(&reflected, &[pond]).expect("in the view");
@@ -340,8 +394,7 @@ mod tests {
         let (view, _) = camera();
         let projection = directx::orthographic(-20., 20., -11., 11., 0.1, 200.);
         let pond = sheet(Vec3::new(0., 0., -4.), 0.5);
-        let still = LevelWater { ripples: 0. };
-        let part = MirroredPart::of((&view, &projection), still, 0., &[pond], SIZE);
+        let part = MirroredPart::of((&view, &projection), (0., 0.), &[pond], SIZE);
         let part = part.expect("in the view").frustum;
         let whole = Frustum::from_view_proj(&(guarded(&projection) * view * flip(0.)));
         let aside = Vec3::new(18., 1., -20.);

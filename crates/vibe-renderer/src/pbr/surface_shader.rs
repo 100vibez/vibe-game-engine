@@ -149,6 +149,7 @@ impl SurfaceShader {
         parts.push(entry.file());
         if entry == SurfaceEntry::LevelWater {
             parts.push(shader_file!("surface/water_depth.wgsl"));
+            parts.push(shader_file!("surface/water_wind.wgsl"));
         }
         parts.concat()
     }

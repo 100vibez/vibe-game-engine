@@ -5,6 +5,12 @@
 /// reflection probes, as every other surface does.
 override mirrors_view: bool = true;
 
+/// How many waves of a wind the water has, or 0 for the three that need none (REQ-RND-164).
+override wave_count: i32 = 0;
+
+/// How many parts of the small ripples each look into the mirrored picture.
+override tilts: i32 = 8;
+
 // NOTE: This struct must match WaterView in water/pass.rs exactly!
 struct WaterView {
     // Of the mirrored camera
@@ -20,6 +26,14 @@ struct WaterView {
     down: vec4f,
     // 1 if the map is there (x), and the greatest height of dry ground on it in metres (y)
     has_map: vec4f,
+    // The last three are WindUniform in water/wind.rs. Of each wave the turns in 2π metres (xy),
+    // where it is at the origin (z), and its height in a wind that makes a mean square slope of 1
+    waves: array<vec4f, 16>,
+    // The place that the waves are counted from (xy), and where the gusts are (zw)
+    origin: vec4f,
+    // The mean speed (x), the gusts (y), the mean square slope of what is too short to be drawn,
+    // in the same wind (z), and the size of the gusts in metres (w)
+    air: vec4f,
 }
 
 // Matches ModelUniformPbr in pbr/uniforms.rs.
@@ -73,24 +87,29 @@ fn ripple_normal(p: vec2f) -> vec3f {
 /// What the water itself sends back of the light that enters it: that of the sun and of lamps
 /// with their shadows, of the sky and what bounces. The mirrored picture has the glare, so
 /// there is none here, and the caller takes off what is reflected.
-fn own_light(water: Surface) -> vec3f {
+///
+/// The mirrored picture has no glare for water in a wind (`water_wind.wgsl`): it is here, and
+/// `entered` is the part of the light that enters.
+fn own_light(water: Surface, entered: vec3f) -> vec3f {
     var surface = water;
     let p = surface.position;
     let at = surface.pixel;
     let normal = surface.normal;
     let viewer = surface.viewer;
     // What a metal swallows is no colour.
-    let base = surface.albedo * (1. - surface.metallic);
+    let base = surface.albedo * (1. - surface.metallic) * entered;
+    let glares = wave_count > 0;
+    let roughness = select(1., clamp(water.roughness, MIN_ROUGHNESS, 1.), glares);
+    let F0 = vec3f(select(0., WATER_F0, glares));
     surface.roughness = 1.;
     flat_normal = surface.flat_normal;
-    energy = SurfaceEnergy(vec3f(0.), vec3f(0.), 1.);
+    energy = SurfaceEnergy(vec3f(0.), F0 / WATER_F0, 1.);
     look_begins(surface);
     coat_begins(surface);
 
-    let none = vec3f(0.);
     let sun = sun_reaches(p, flat_normal, at);
-    var light = calculate_directional_lights(p, normal, viewer, base, 0., 1., none, sun);
-    light += calculate_lamps(p, normal, viewer, base, 0., 1., none, at);
+    var light = calculate_directional_lights(p, normal, viewer, base, 0., roughness, F0, sun);
+    light += calculate_lamps(p, normal, viewer, base, 0., roughness, F0, at);
     let around = light_around(p, normal, viewer, reflect(-viewer, normal), 1.);
     let matt = lighting.ambient_color.xyz + around.matt;
     return light + shaded(base * matt * screen_occlusion_at(at));
@@ -105,7 +124,7 @@ fn surface_of_water(pixel: WaterPixel, normal: vec3f, viewer: vec3f) -> Surface 
     surface.flat_normal = vec3f(0., 1., 0.);
     surface.albedo = pixel.base;
     surface.metallic = pixel.material.x;
-    surface.roughness = pixel.material.y;
+    surface.roughness = with_spread(pixel.material.y);
     surface.occlusion = 1.;
     surface.pixel = vec2i(pixel.clip.xy);
     surface.look = pixel.look;
@@ -121,6 +140,9 @@ fn mirrored_view(p: vec3f, incident: vec3f, normal: vec3f, roughness: f32) -> ve
     if !mirrors_view || water.wave.w > 0. {
         return vec4f(0.);
     }
+    if wave_count > 0 {
+        return mirrored_in_wind(p, incident, normal);
+    }
     let base = picture_position(p);
     let dims = vec2i(textureDimensions(capture));
     let ij = clamp(vec2i(base * vec2f(dims)), vec2i(0), dims - 1);
@@ -131,9 +153,9 @@ fn mirrored_view(p: vec3f, incident: vec3f, normal: vec3f, roughness: f32) -> ve
     if any(uv < vec2f(0.)) || any(uv > vec2f(1.)) {
         return vec4f(0.);
     }
-    let spread = roughness * roughness * 0.008 * min(reach, 14.);
-    let dx = vec2f(spread * f32(dims.y)/f32(dims.x), 0.);
-    let dy = vec2f(0., spread);
+    let blur = roughness * roughness * 0.008 * min(reach, 14.);
+    let dx = vec2f(blur * f32(dims.y)/f32(dims.x), 0.);
+    let dy = vec2f(0., blur);
     let light = 0.5 * textureSampleLevel(capture, linear_sampler, uv, 0).rgb
         + 0.125 * (textureSampleLevel(capture, linear_sampler, uv + dx, 0).rgb
         + textureSampleLevel(capture, linear_sampler, uv - dx, 0).rgb
@@ -164,7 +186,7 @@ fn from_water(light: vec3f, p: vec3f) -> vec3f {
 fn on_the_ground(pixel: WaterPixel) -> vec4f {
     let p = pixel.position;
     let incident = -toward_viewer(p);
-    let normal = ripple_normal(p.xz);
+    let normal = ripples_at(p);
     let surface = surface_of_water(pixel, normal, -incident);
     let mirrored = mirrored_view(p, incident, normal, surface.roughness);
     if mirrored.a == 0. {
@@ -172,7 +194,13 @@ fn on_the_ground(pixel: WaterPixel) -> vec4f {
         // surface, which mirrors the sky and the probes.
         return vec4f(light_of(surface), 1.);
     }
-    let seen = mix(own_light(surface), mirrored.rgb, water_fresnel(incident, normal));
+    let share = mirrored_share(incident, normal);
+    var seen: vec3f;
+    if wave_count > 0 {
+        seen = own_light(surface, vec3f(1. - share)) + mirrored.rgb * share;
+    } else {
+        seen = mix(own_light(surface, vec3f(1.)), mirrored.rgb, share);
+    }
     return vec4f(from_water(seen, p), 1.);
 }
 
@@ -210,7 +238,7 @@ struct InWater {
 
 fn in_the_water(pixel: WaterPixel, normal: vec3f, incident: vec3f, depth: f32) -> InWater {
     let surface = surface_of_water(pixel, normal, -incident);
-    let fresnel = water_fresnel(incident, normal);
+    let fresnel = mirrored_share(incident, normal);
     // The light comes straight down, and goes to the eye as the surface bends it.
     let cosine = saturate(dot(-incident, normal));
     let bent = sqrt(1. - (1. - cosine * cosine) / (1.333 * 1.333));
@@ -222,7 +250,13 @@ fn in_the_water(pixel: WaterPixel, normal: vec3f, incident: vec3f, depth: f32) -
         let colour = surface.albedo * (1. - surface.metallic) * (1. - kept);
         light = begun * light_without_a_view(surface, colour);
     } else {
-        let own = own_light(surface) * (1. - kept) * (1. - fresnel);
+        let entered = (1. - kept) * (1. - fresnel);
+        var own: vec3f;
+        if wave_count > 0 {
+            own = own_light(surface, entered);
+        } else {
+            own = own_light(surface, vec3f(1.)) * (1. - kept) * (1. - fresnel);
+        }
         light = begun * (own + mirrored.rgb * fresnel);
     }
     return InWater(mix(vec3f(1.), kept * (1. - fresnel), begun), light);
@@ -237,7 +271,7 @@ fn over_the_bed(pixel: WaterPixel) -> vec4f {
     if depth <= 0. {
         discard;
     }
-    let seen = in_the_water(pixel, ripple_normal(p.xz), -toward_viewer(p), depth);
+    let seen = in_the_water(pixel, ripples_at(p), -toward_viewer(p), depth);
     let covered = max(1. - dot(seen.bed, vec3f(1. / 3.)), 1e-4);
     // The bed has the fog of its own way in its picture. The water has the fog of a surface, in
     // the share of the picture that it covers.
@@ -291,7 +325,7 @@ fn with_the_bed(pixel: WaterPixel) -> vec4f {
         discard;
     }
     let incident = -toward_viewer(p);
-    let normal = ripple_normal(p.xz);
+    let normal = ripples_at(p);
     let size = vec2f(textureDimensions(behind));
     var at = pixel.clip.xy;
     var depth = max(depth_behind(vec2i(at), p.y, mapped), 0.);

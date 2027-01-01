@@ -4,7 +4,7 @@
 use egui::{Response, Ui};
 use vibe_engine::renderer::{
     Dithering, ExposureChoice, IndirectLight, Quality, RenderChoices, SmoothingChoice, Surface,
-    Tonemapping, Transparent, WaterBed, WaterReflection,
+    Tonemapping, Transparent, WaterBed, WaterReflection, WaterWaves,
 };
 
 use crate::shell::icons;
@@ -41,6 +41,13 @@ const WATER_REFLECTIONS: [(WaterReflection, &str); 3] = [
 const WATER_BEDS: [(WaterBed, &str); 2] = [
     (WaterBed::FromPicture, "From the picture"),
     (WaterBed::Blended, "Blended"),
+];
+
+const WATER_WAVES: [(WaterWaves, &str); 4] = [
+    (WaterWaves::Four, "4"),
+    (WaterWaves::Eight, "8"),
+    (WaterWaves::Twelve, "12"),
+    (WaterWaves::Sixteen, "16"),
 ];
 
 const SMOOTHING: [(SmoothingChoice, &str); 3] = [
@@ -125,6 +132,7 @@ pub(super) fn categories() -> Vec<Category> {
                 water_reflection(),
                 water_bed(),
                 ground_layers(),
+                water_waves(),
                 aerial_perspective(),
                 lit_air(),
             ],
@@ -331,6 +339,16 @@ fn ground_layers() -> Setting {
         hint: "Scanned ground near the camera, for materials that name layers of it. Medium mixes two layers on a pixel, up to 40 m. Low and Off show the baked maps alone.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.ground_layers, &QUALITIES),
         copy: |from, to| to.ground_layers = from.ground_layers,
+        shown: always,
+    }
+}
+
+fn water_waves() -> Setting {
+    Setting {
+        name: "Water waves",
+        hint: "How many waves are drawn on level water that has a wind. 4 is for level Low. The wind stays the same: what is not drawn makes the water rough.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.water_waves, &WATER_WAVES),
+        copy: |from, to| to.water_waves = from.water_waves,
         shown: always,
     }
 }

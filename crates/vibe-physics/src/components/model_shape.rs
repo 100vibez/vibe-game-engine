@@ -7,21 +7,43 @@
 use std::fmt;
 
 use glam::Vec3;
+use rapier3d::parry::shape::{TriMesh, TriMeshBuilderError};
 use rapier3d::prelude::{SharedShape, TriMeshFlags};
 use serde::{Deserialize, Serialize};
 
 use super::{Collider, ColliderShape};
+use crate::closed::is_closed;
 
 /// How triangles are cooked, those of a model and those that a game makes in code
 /// ([`ColliderShape::TriMesh`], issue #1709): vertices at the same place are joined,
 /// triangles without area and triangles that are there twice are dropped, and a contact at
 /// an edge between two triangles pushes along the surface, on both sides of it. So a body
 /// slides over a floor of many triangles without bumping at their edges, and a wall stops a
-/// body from either side.
+/// body from either side. A mesh of a model that is closed pushes to its outer side alone
+/// ([`cook`]).
 pub(crate) const TRIANGLE_COOKING: TriMeshFlags = TriMeshFlags::MERGE_DUPLICATE_VERTICES
     .union(TriMeshFlags::DELETE_DEGENERATE_TRIANGLES)
     .union(TriMeshFlags::DELETE_DUPLICATE_TRIANGLES)
     .union(TriMeshFlags::FIX_INTERNAL_EDGES_TWO_SIDED);
+
+/// Cooks triangles for the library. Those of a mesh that closes round a volume and looks out
+/// of it push only to its outer side (REQ-PHYS-049): the face at the end of a wall does not
+/// throw back a body that has come along the wall. The triangles of any other mesh push to
+/// both sides.
+fn cook(vertices: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Result<SharedShape, TriMeshBuilderError> {
+    // The library joins vertices whose numbers have the same bits, and zero also comes with a
+    // sign: the sum with zero takes the sign away, and changes nothing else.
+    let vertices = vertices.into_iter().map(|vertex| vertex + Vec3::ZERO);
+    let mut mesh = TriMesh::with_flags(vertices.collect(), triangles, TRIANGLE_COOKING)?;
+    // After the cooking, which joined the vertices at the same place.
+    if is_closed(mesh.vertices(), mesh.indices()) {
+        let two_sided = TriMeshFlags::FIX_INTERNAL_EDGES_TWO_SIDED;
+        let one_sided = TRIANGLE_COOKING.difference(two_sided) | TriMeshFlags::FIX_INTERNAL_EDGES;
+        // Fails only where the topology is asked for, which no flag here does.
+        let _ = mesh.set_flags(one_sided);
+    }
+    Ok(SharedShape::new(mesh))
+}
 
 /// Which mesh of a model a collider is made from.
 ///
@@ -249,7 +271,7 @@ impl CookedShape {
         if !triangles.iter().flatten().all(in_range) {
             return Err(CookError::IndexOutOfRange);
         }
-        let shape = SharedShape::trimesh_with_flags(vertices, triangles, TRIANGLE_COOKING);
+        let shape = cook(vertices, triangles);
         let shape = shape.map_err(|error| CookError::Triangles(error.to_string()))?;
         Ok(Self {
             shape,

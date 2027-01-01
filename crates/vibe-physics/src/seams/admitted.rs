@@ -47,14 +47,21 @@ pub(super) struct Folds {
     /// How far the surface folds at each edge, as the sine of the angle: above zero outward
     /// as seen from the front, below zero inward.
     fold: [Real; 3],
+    /// Whether the back of the triangle pushes too, as in a mesh that is not closed.
+    is_two_sided: bool,
 }
 
 impl Folds {
     /// Those of a triangle with these corners and this normal. `between` has for each edge
     /// the middle between the normals of the two faces that meet there, of any length:
     /// the face across the edge is the mirror of this one about it. An edge without one
-    /// counts as flat.
-    pub fn of(corners: [Vector; 3], face: Vector, between: [Vector; 3]) -> Self {
+    /// counts as flat. The back of the triangle pushes when it `is_two_sided`.
+    pub fn of(
+        corners: [Vector; 3],
+        face: Vector,
+        between: [Vector; 3],
+        is_two_sided: bool,
+    ) -> Self {
         let (mut across, mut fold) = ([face; 3], [0.0; 3]);
         for edge in 0..3 {
             let along = corners[(edge + 1) % 3] - corners[edge];
@@ -67,6 +74,7 @@ impl Folds {
             face,
             across,
             fold,
+            is_two_sided,
         }
     }
 
@@ -141,6 +149,12 @@ impl Rule {
             }
         }
         admitted
+    }
+
+    /// Whether a contact may lie on the side of the triangle that `direction` points to: the
+    /// back of a triangle of a closed mesh pushes nothing (REQ-PHYS-049).
+    pub fn has_the_side(&self, direction: Vector) -> bool {
+        self.folds.is_two_sided || direction.dot(self.folds.face) >= 0.0
     }
 
     /// `direction`, of length one, turned to the nearest that the touched part admits.
@@ -299,7 +313,7 @@ mod tests {
         ];
         let face = Vector::NEG_X;
         let between = [face + Vector::Y, face + face, face + INWARD];
-        Folds::of(corners, face, between)
+        Folds::of(corners, face, between, true)
     }
 
     #[test]
@@ -385,7 +399,7 @@ mod tests {
                 Vector::new(0.0, 1.0, 0.0),
                 Vector::new(0.0, low, 1.0),
             ];
-            let folds = Folds::of(corners, Vector::NEG_X, between);
+            let folds = Folds::of(corners, Vector::NEG_X, between, true);
             let rule = folds.at(Vector::new(0.0, 1.0, far));
             assert_eq!(rule.corner(), None, "{far} m from the corner");
             assert!(rule.admits(middle) && !rule.admits(along), "{far}");

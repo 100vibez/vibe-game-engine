@@ -12,6 +12,7 @@ const CANDELA: &str = "cd";
 const NITS: &str = "cd/m²";
 const EV100: &str = "EV100";
 const METRES: &str = "m";
+const METRES_PER_SECOND: &str = "m/s";
 /// The unit of a part of a whole, as the strength of bloom.
 const PERCENT: &str = "%";
 /// The unit of the temperature of light.
@@ -131,6 +132,7 @@ impl ComponentRegistry {
         self.describe(sky(ComponentType::of::<Skybox>("Skybox")));
         self.describe(sprite(ComponentType::of::<Sprite>("Sprite")));
         self.describe(water_depth());
+        self.describe(water_wind());
         let on_screen = text(ComponentType::of::<TextOnScreen>("TextOnScreen"));
         self.describe(
             on_screen
@@ -249,6 +251,13 @@ fn water_depth() -> ComponentType {
         .unit("deepest", METRES)
         .unit("highest", METRES)
         .field("map", FieldKind::asset(&PICTURES))
+}
+
+/// The wind over water: how strong it is, and how far it has gone over the water.
+fn water_wind() -> ComponentType {
+    ComponentType::of::<vibe_renderer::WaterWind>("WaterWind")
+        .unit("speed", METRES_PER_SECOND)
+        .unit("open_water", METRES)
 }
 
 /// A sky: its picture, how it is turned and how bright it is.
