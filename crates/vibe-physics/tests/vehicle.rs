@@ -22,7 +22,8 @@ fn req_phys_042_a_vehicle_gets_the_components_that_it_lacks() {
     assert_eq!(state(&app, entity).wheels.len(), 4);
     let asked = app.world().get::<VehicleDrive>(entity);
     assert_eq!(asked, Some(&VehicleDrive::default()));
-    assert_eq!(state(&app, no_body), &VehicleState::default());
+    let without_body = app.world().get::<VehicleState>(no_body);
+    assert_eq!(without_body, Some(&VehicleState::default()));
 }
 
 #[test]
