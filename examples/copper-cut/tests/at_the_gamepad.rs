@@ -139,6 +139,35 @@ fn a_pause_with_a_wheel_in_the_air_ends_when_it_is_asked_to() {
 }
 
 #[test]
+fn a_trigger_or_the_stick_takes_the_car_back_from_the_program() {
+    let mut game = driving(120);
+    let axes = [
+        (GamepadAxis::LeftTrigger, 1.0),
+        (GamepadAxis::RightTrigger, 0.5),
+        (GamepadAxis::LeftStickX, -0.5),
+    ];
+    for (axis, value) in axes {
+        // What is held already when the program is asked to drive takes nothing back.
+        hold(&mut game, axis, value);
+        game.frame();
+        for pressed in [true, false] {
+            game.press(KeyCode::P, pressed);
+            game.frame();
+        }
+        wait(&mut game, 10);
+        assert!(game.keys().autopilot, "{axis:?} was held before");
+        hold(&mut game, axis, 0.0);
+        wait(&mut game, 2);
+        assert!(game.keys().autopilot, "{axis:?} is let go");
+        hold(&mut game, axis, value);
+        game.frame();
+        assert!(!game.keys().autopilot, "{axis:?} is moved");
+        hold(&mut game, axis, 0.0);
+        game.frame();
+    }
+}
+
+#[test]
 fn the_start_button_starts_at_the_title() {
     let mut game = Keyed::at_the_title().expect("the car stands on the road");
     tap(&mut game, GamepadButton::Start);

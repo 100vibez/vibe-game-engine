@@ -102,6 +102,16 @@ impl Asked {
         (self.look != (0.0, 0.0)).then_some((self.look.0 * far, -self.look.1 * far))
     }
 
+    /// Whether a pedal or the steering is moved from rest in this frame: who was driven by the
+    /// program until now drives from here on.
+    #[must_use]
+    pub(crate) fn takes_over(&self, before: &Self) -> bool {
+        let moves = |now: f32, before: f32| now != 0.0 && before == 0.0;
+        moves(self.stick, before.stick)
+            || moves(self.pedals.0, before.pedals.0)
+            || moves(self.pedals.1, before.pedals.1)
+    }
+
     /// Whether somebody drives with it in this frame.
     #[must_use]
     pub fn drives(&self) -> bool {

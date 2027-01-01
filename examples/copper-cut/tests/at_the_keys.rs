@@ -132,6 +132,52 @@ fn enter_drives_again_with_a_wheel_in_the_air_at_the_finish() {
     assert_eq!(game.flow().stage, Stage::Countdown);
 }
 
+/// The program drives after P, until somebody presses a pedal or steers.
+#[test]
+fn a_fresh_key_of_the_driver_takes_the_car_back_from_the_program() {
+    let mut game = counted_down();
+    wait(&mut game, 400);
+    for key in [
+        KeyCode::S,
+        KeyCode::W,
+        KeyCode::A,
+        KeyCode::D,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowUp,
+        KeyCode::ArrowLeft,
+        KeyCode::ArrowRight,
+    ] {
+        // A key that is held already when the program is asked to drive takes nothing back.
+        game.press(key, true);
+        game.frame();
+        tap(&mut game, KeyCode::P);
+        wait(&mut game, 10);
+        assert!(game.keys().autopilot, "{key:?} was held before");
+        game.press(key, false);
+        wait(&mut game, 2);
+        assert!(game.keys().autopilot, "{key:?} is let go");
+        game.press(key, true);
+        game.frame();
+        assert!(!game.keys().autopilot, "{key:?} is pressed");
+        game.press(key, false);
+        game.frame();
+    }
+}
+
+#[test]
+fn a_full_brake_stops_the_car_that_the_program_drives() {
+    let mut game = counted_down();
+    wait(&mut game, 300);
+    game.press(KeyCode::W, false);
+    tap(&mut game, KeyCode::P);
+    wait(&mut game, 85);
+    let fast = game.driven().speed;
+    game.press(KeyCode::S, true);
+    wait(&mut game, 25);
+    let slow = game.driven().speed;
+    assert!(slow < fast - 2.0, "{fast} m/s, then {slow}");
+}
+
 /// How far the widest text in the middle reaches to each side of it, by the width of a letter
 /// of the engine's font, in a window of this height.
 fn reach_at(game: &mut Keyed, height: u32) -> f32 {

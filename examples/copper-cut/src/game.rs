@@ -107,6 +107,8 @@ pub struct Keys {
     pub steering: KeySteering,
     /// Whether the driver that follows the right lane drives.
     pub autopilot: bool,
+    /// What the gamepad asked for in the frame before.
+    pub(crate) pad: Asked,
     /// Whether the car is put back on the road in this frame, a little before where it is.
     pub back_on_road: bool,
     /// Whether the car goes back to the start in this frame.
@@ -306,6 +308,18 @@ fn place_car(
     }
 }
 
+/// The keys that drive the car. A fresh press of one takes it back from the program.
+const DRIVES: [KeyCode; 8] = [
+    KeyCode::W,
+    KeyCode::S,
+    KeyCode::A,
+    KeyCode::D,
+    KeyCode::ArrowUp,
+    KeyCode::ArrowDown,
+    KeyCode::ArrowLeft,
+    KeyCode::ArrowRight,
+];
+
 /// Reads the keys and the gamepad.
 pub(crate) fn read_keys(
     (keyboard, pads): (Res<Keyboard>, Res<Gamepads>),
@@ -326,8 +340,11 @@ pub(crate) fn read_keys(
         brake: axis(held(KeyCode::ArrowDown, KeyCode::S), false),
     };
     keys.controls = pad.with(by_keys, driven.speed);
+    let before = std::mem::replace(&mut keys.pad, pad);
     if keyboard.just_pressed(KeyCode::P) {
         keys.autopilot = !keys.autopilot;
+    } else if DRIVES.iter().any(|key| keyboard.just_pressed(*key)) || pad.takes_over(&before) {
+        keys.autopilot = false;
     }
     if let Some(view) = views::by_key(&keyboard, chase.view()) {
         chase.choose(view);
