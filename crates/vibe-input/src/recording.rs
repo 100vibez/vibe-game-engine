@@ -9,7 +9,7 @@ use std::{fmt, fs, io};
 
 use crate::loads::Wait;
 use serde::{Deserialize, Serialize};
-use vibe_core::{KeyCode, MouseButton, ScrollUnit, TouchPhase, WindowReport};
+use vibe_core::{GamepadChange, KeyCode, MouseButton, ScrollUnit, TouchPhase, WindowReport};
 
 /// The input of a run: the reports of input of each frame, and the length of the fixed step
 /// that each frame had.
@@ -219,6 +219,11 @@ impl RecordingFile {
             }
             last = Some(frame.frame);
             let reports: Vec<WindowReport> = frame.input.into_iter().map(Report::into).collect();
+            // JSON has no infinity, but a number past the largest one is read as it, and would
+            // be written as `null`.
+            if let Some(wrong) = reports.iter().find_map(crate::gamepad::wrong) {
+                return Err(format!("frame {}: {wrong}", frame.frame));
+            }
             if !reports.is_empty() {
                 frames.push((frame.frame, reports));
             }
@@ -279,6 +284,10 @@ enum Report {
         y: f32,
         phase: TouchPhase,
     },
+    Gamepad {
+        pad: u32,
+        change: GamepadChange,
+    },
     Focused(bool),
 }
 
@@ -294,6 +303,7 @@ impl Report {
             WindowReport::RawMotion { x, y } => Self::RawMotion { x, y },
             WindowReport::Scrolled { x, y, unit, phase } => Self::Scrolled { x, y, unit, phase },
             WindowReport::Touch { id, x, y, phase } => Self::Touch { id, x, y, phase },
+            WindowReport::Gamepad { pad, change } => Self::Gamepad { pad, change },
             WindowReport::Focused(focused) => Self::Focused(focused),
             WindowReport::Resized { .. } => return None,
         })
@@ -311,6 +321,7 @@ impl From<Report> for WindowReport {
             Report::RawMotion { x, y } => Self::RawMotion { x, y },
             Report::Scrolled { x, y, unit, phase } => Self::Scrolled { x, y, unit, phase },
             Report::Touch { id, x, y, phase } => Self::Touch { id, x, y, phase },
+            Report::Gamepad { pad, change } => Self::Gamepad { pad, change },
             Report::Focused(focused) => Self::Focused(focused),
         }
     }

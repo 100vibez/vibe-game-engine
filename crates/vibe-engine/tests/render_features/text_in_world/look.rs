@@ -8,7 +8,9 @@ use crate::common::*;
 use crate::text_on_screen::screen::{have_color, linear, near, pixels_of, Ink};
 use vibe_engine::math::Vec3;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{OutputSettings, RenderConfig, ScreenPlace, Tonemapping};
+use vibe_engine::renderer::{
+    DebugVisualization, OutputSettings, RenderConfig, ScreenPlace, Tonemapping,
+};
 
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
@@ -134,6 +136,57 @@ fn req_text_006_5_a_lit_text_is_as_bright_as_a_wall() {
         (of_text / of_wall - 1.0).abs() < 0.03,
         "{of_text} {of_wall}"
     );
+}
+
+// REQ-RND-172, criterion 6: a colour above white ends at white, as that of a wall does
+#[test]
+fn req_rnd_172_the_colour_of_a_lit_text_ends_at_white() {
+    let mut stage = require_gpu!(in_the_sun(2.0));
+    let mut light = |green: f32| {
+        let mut look = TextLook::new(2.0);
+        look.color = [0.3, green, 0.2, 1.0];
+        let text = TextInWorld::new("H").with_look(look);
+        brightest(&stage.alone(text, Transform::default()))
+    };
+    let [half, white, above] = [0.5, 1.0, 2.0].map(&mut light);
+    assert!(white > 1.9 * half, "{half}, {white}");
+    assert!((above / white - 1.0).abs() < 0.01, "{above}, {white}");
+}
+
+/// A text with this green and alpha.
+fn with_green(green: f32, alpha: f32) -> TextInWorld {
+    let mut look = TextLook::new(2.0);
+    look.color = [0.3, green, 0.2, alpha];
+    TextInWorld::new("H").with_look(look)
+}
+
+// REQ-RND-172, criterion 6: also in the views that show the colours without the light
+#[test]
+fn req_rnd_172_the_colour_of_a_lit_text_ends_at_white_without_light() {
+    use DebugVisualization::{Unlit, Wireframe};
+    for (view, alpha) in [
+        (Unlit, 0.5),
+        (Unlit, 1.0),
+        (Wireframe, 0.5),
+        (Wireframe, 1.0),
+    ] {
+        let mut config = RenderConfig::default();
+        config.debug.mode = Some(view);
+        let mut stage = require_gpu!(Stage::new(&config));
+        let mut light = |text| stage.alone(text, Transform::default());
+        let [half, white, above] = [0.5, 1.0, 2.0].map(|green| light(with_green(green, alpha)));
+        // Also at the edges, which are as bright as white only in part.
+        let pairs = above.green().zip(white.green());
+        let brighter = pairs.filter(|(above, white)| (above - white).abs() > 0.001);
+        assert_eq!(brighter.count(), 0, "{view:?}, alpha {alpha}");
+
+        let (half, white) = (brightest(&half), brightest(&white));
+        let what = format!("{view:?}, alpha {alpha}: {half}, {white}");
+        assert!(white - half > 0.45 * alpha, "{what}");
+        // What shines has no end: its colour is its light.
+        let shining = brightest(&light(with_green(2.0, alpha).shining(1.0)));
+        assert!(shining - white > 0.9 * alpha, "{what}, {shining}");
+    }
 }
 
 #[test]
