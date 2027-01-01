@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use glam::camera::rh::proj::directx;
 use glam::{Mat4, Vec3};
-use vibe_core::ecs::World;
+use vibe_core::ecs::{Entity, World};
 
 use super::*;
 use crate::objects::{Bounds, DrawList, Leveled, SurfaceKind};
@@ -59,6 +59,13 @@ const FAR: [f32; 3] = [3.0, 5.0, 20.0];
 /// The time between two frames, a fifth of a change-over.
 const SECONDS: f32 = 0.05;
 
+/// The ball around everything in the table of [`tree`].
+const BALL: Bounds = Bounds {
+    center: Vec3::ZERO,
+    radius: 1.0,
+    half_size: Vec3::splat(0.5),
+};
+
 /// A table with a tree of 1 m around the origin that has three levels, and with a stone.
 fn tree(context: &RenderContext) -> ObjectTable {
     let device = &context.device;
@@ -68,19 +75,45 @@ fn tree(context: &RenderContext) -> ObjectTable {
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX,
         mapped_at_creation: false,
     }));
-    let bounds = Bounds {
-        center: Vec3::ZERO,
-        radius: 1.0,
-        half_size: Vec3::splat(0.5),
-    };
     let mut world = World::new();
     let [tree, stone] = [(); 2].map(|()| world.spawn(()));
-    let object = |(number, levels): (u32, Option<Range<usize>>)| DrawObject {
-        entity: if levels.is_some() { tree } else { stone },
-        vertex_buffer: Arc::clone(&buffer),
+    let parts = [0..1, 0..1, 0..1, 0..1, 1..2, 1..2, 2..3, 0..3];
+    let parts = parts.map(|levels| (tree, 0, Some(levels)));
+    let parts = parts.into_iter().chain([(stone, 1, None)]);
+    let objects = (0..).zip(parts).map(|(number, (entity, row, levels))| {
+        let in_levels = levels.map(|levels| InLevels {
+            thing: 0,
+            is_finest: levels.start == 0,
+            levels,
+        });
+        object(number, &buffer, (entity, row), in_levels)
+    });
+    let mut table = ObjectTable::new(device);
+    let rows = vec![ModelUniformPbr::default(); 2];
+    table.replace(device, rows, objects.collect(), Vec::new());
+    table.set_leveled(vec![Leveled {
+        entity: tree,
+        rows: 0..1,
+        objects: 0..8,
+        local: BALL,
+        sizes: [0.5, 0.25].into(),
+        has_objects: [true; 3].into(),
+    }]);
+    table
+}
+
+/// A solid object. Each is a mesh of its own, and [`listed`] knows it by that.
+fn object(
+    number: u32,
+    buffer: &Arc<wgpu::Buffer>,
+    (entity, row): (Entity, u32),
+    in_levels: Option<InLevels>,
+) -> DrawObject {
+    DrawObject {
+        entity,
+        vertex_buffer: Arc::clone(buffer),
         second_coordinates: None,
-        index_buffer: Arc::clone(&buffer),
-        // Each is a mesh of its own, and [`listed`] knows it by that.
+        index_buffer: Arc::clone(buffer),
         indices: 3 * number..3 * number + 3,
         material: None,
         kind: SurfaceKind::Opaque,
@@ -89,30 +122,12 @@ fn tree(context: &RenderContext) -> ObjectTable {
         cast_shadows: true,
         hides_repeats: false,
         is_water: false,
-        row: u32::from(levels.is_none()),
-        local: bounds,
-        bounds,
+        row,
+        local: BALL,
+        bounds: BALL,
         moving: false,
-        in_levels: levels.map(|levels| InLevels {
-            thing: 0,
-            is_finest: levels.start == 0,
-            levels,
-        }),
-    };
-    let parts = [0..1, 0..1, 0..1, 0..1, 1..2, 1..2, 2..3, 0..3];
-    let parts = (0..).zip(parts.into_iter().map(Some).chain([None]));
-    let mut table = ObjectTable::new(device);
-    let rows = vec![ModelUniformPbr::default(); 2];
-    table.replace(device, rows, parts.map(object).collect(), Vec::new());
-    table.set_leveled(vec![Leveled {
-        entity: tree,
-        rows: 0..1,
-        objects: 0..8,
-        local: bounds,
-        sizes: [0.5, 0.25].into(),
-        has_objects: [true; 3].into(),
-    }]);
-    table
+        in_levels,
+    }
 }
 
 fn projection() -> Mat4 {
