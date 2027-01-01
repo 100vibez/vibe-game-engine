@@ -43,7 +43,7 @@ const GO: Duration = Duration::from_millis(900);
 const KEYS: (&str, &str) = (
     "W  throttle      S  brake      A D  steering      C V  views      Enter  start",
     "R  back on the road      Backspace  to the start      Esc  pause      1 to 6  each view      \
-     Q E or mouse held  look around",
+     Q E or mouse held  look in views 1 and 2",
 );
 /// The line of the pause, and the one at the finish.
 const PAUSED: &str = "Enter  go on      Backspace  to the start";

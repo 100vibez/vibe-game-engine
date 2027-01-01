@@ -3,6 +3,7 @@
 
 use copper_cut::flow::Stage;
 use copper_cut::keyed::Keyed;
+use vibe_engine::input::GamepadChange;
 use vibe_engine::prelude::*;
 use vibe_engine::render::ScreenSize;
 
@@ -196,8 +197,14 @@ fn reach_at(game: &mut Keyed, height: u32) -> f32 {
 #[test]
 fn the_keys_of_the_title_fit_into_a_small_window_as_into_a_large_one() {
     let mut game = Keyed::at_the_title().expect("the car stands on the road");
-    for height in [540, 720, 1080, 2160] {
-        let reach = reach_at(&mut game, height);
-        assert!((0.3..0.48).contains(&reach), "{reach} at {height}");
+    for has_pad in [false, true] {
+        if has_pad {
+            game.pad(GamepadChange::Connected);
+        }
+        for height in [540, 720, 1080, 2160] {
+            let reach = reach_at(&mut game, height);
+            let what = format!("{reach} at {height}, with a gamepad: {has_pad}");
+            assert!((0.3..0.48).contains(&reach), "{what}");
+        }
     }
 }

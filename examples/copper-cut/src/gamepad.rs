@@ -24,7 +24,7 @@ pub const TITLE: (&str, &str) = (
     "Right trigger  throttle      Left trigger  brake      Left stick  steering      \
      A or cross  start",
     "B or circle  back on the road      Select  to the start      Start  pause      \
-     Y or triangle  views      Right stick  look around",
+     Y or triangle  views      Right stick  look in views 1 and 2",
 );
 /// The line under the word of the pause.
 pub const PAUSED: &str = "A or cross  go on      Select  to the start";
