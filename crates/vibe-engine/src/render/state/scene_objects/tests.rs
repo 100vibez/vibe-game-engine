@@ -4,7 +4,7 @@
 use std::io::Cursor;
 use std::time::Duration;
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use vibe_assets::{AssetNames, Assets, EncodedImage, HdrImage, Model};
 use vibe_assets::{MeshInModel, MeshPart, ModelNode};
 use vibe_core::ecs::World;
@@ -220,7 +220,6 @@ fn req_asset_005_a_sky_picture_that_is_loaded_later_is_shown_from_then_on() {
 
 #[test]
 fn req_core_028_a_returning_mesh_is_still_and_available_to_indirect_light() {
-    use glam::Vec3;
     use vibe_core::Parent;
     use vibe_renderer::{ProbeVolume, ReflectionProbe};
 
@@ -262,4 +261,28 @@ fn req_core_028_a_returning_mesh_is_still_and_available_to_indirect_light() {
             assert!(transforms.is_empty());
         }
     }
+}
+
+// REQ-RND-172, criterion 3
+#[test]
+fn req_rnd_172_bounced_light_meets_the_tinted_colour() {
+    let Some(mut state) = state() else { return };
+    let mut world = World::new();
+    let grey = Material {
+        base_color: glam::Vec4::new(0.5, 0.5, 0.5, 1.0),
+        ..Default::default()
+    };
+    let cube = world.spawn((Transform::default(), Mesh::cube(), grey));
+    let mut albedo = |world: &mut World| {
+        update(&mut state, world);
+        let table = state.objects.read().expect("the table of objects");
+        let colours: Vec<_> = table
+            .trace_objects()
+            .map(|(object, _)| object.albedo)
+            .collect();
+        colours
+    };
+    assert_eq!(albedo(&mut world), [Vec3::splat(0.5)]);
+    world.insert(cube, vibe_renderer::Tint::new(Vec3::new(1.0, 0.5, 0.25)));
+    assert_eq!(albedo(&mut world), [Vec3::new(0.5, 0.25, 0.125)]);
 }

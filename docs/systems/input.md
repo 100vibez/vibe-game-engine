@@ -1,6 +1,6 @@
 # Input
 
-The engine reads the keyboard, the mouse and touch. `InputPlugin`, in `vibe-input`, keeps the state of each in a resource, and writes it at the start of every frame from what the window reported. `DefaultPlugins` adds the plugin, and so does `Game`. There is no support for gamepads.
+The engine reads the keyboard, the mouse, touch and gamepads. `InputPlugin`, in `vibe-input`, keeps the state of each in a resource, and writes it at the start of every frame from what the window reported. `DefaultPlugins` adds the plugin, and so does `Game`.
 
 ## Where the state comes from
 
@@ -114,6 +114,45 @@ The menu system takes input in the phase `Input`, in the group `MenuInput` ([Use
 | `is_touching()` | Whether any finger touches the screen |
 | `just_started()` | The fingers that touched the screen in this frame |
 | `just_ended()` | The fingers that left the screen in this frame, or whose touch was cancelled by the system or by the window losing the focus. The `phase` of the last two is `Cancelled` |
+
+## Gamepads
+
+`Gamepads` holds every gamepad that is connected ([REQ-INPUT-021](../requirements/input/REQ-INPUT-021.md)). A gamepad can be plugged in and removed while the game runs. `in_hand()` gives the one that was used last, which is what a game with one player wants.
+
+```rust,no_run
+use vibe_engine::input::{GamepadButton, Gamepads, Stick};
+use vibe_engine::prelude::*;
+
+fn drive(pads: Res<Gamepads>) {
+    let Some(pad) = pads.in_hand() else {
+        return;
+    };
+    let (steer, _) = pad.stick(Stick::Left);
+    let (brake, throttle) = (pad.left_trigger(), pad.right_trigger());
+    if pad.just_pressed(GamepadButton::Start) {
+        println!("pause at {steer} {throttle} {brake}");
+    }
+}
+```
+
+| Method of `Gamepad` | Returns |
+|---|---|
+| `stick(Stick::Left)`, `stick(Stick::Right)` | Where the stick stands, x to the right and y up, never longer than 1 |
+| `left_trigger()`, `right_trigger()` | How far the trigger is pulled, from 0 to 1 |
+| `pressed(button)`, `just_pressed(button)`, `just_released(button)` | The state of a button, as for keys |
+| `down()` | The buttons that are down |
+| `raw(axis)` | A stick or a trigger as the device gave it |
+| `id()` | Its number, the same for as long as it is connected |
+
+A button is named by its place, not by what is printed on it: `South` is the lowest of the four under the right thumb, `Start` the small one right of the middle.
+
+A stick that nobody touches does not stand exactly in its middle, so a part of its way does not count: 0.15 for a stick and 0.05 for a trigger, and the value grows from 0 after that ([REQ-INPUT-022](../requirements/input/REQ-INPUT-022.md)). `Gamepads::set_dead_zone` changes both, each between 0 and 1.
+
+**A stick that is held when its gamepad is found reads 0 until it moves**, and so does a trigger: the system gives no value before. So 0 does not say that the stick stands in its middle. A game should not act on it as on a wish to go straight on: let the keys count while the stick reads 0, as a stick that nobody touches does, and before a start that depends on the steering, let the player move the stick once. After a load, after a recording and with the focus again, a stick or a trigger that is held through counts by the next step, and a button when it is pressed anew.
+
+A gamepad that the engine does not know can have its buttons in other places or a stick turned round. `Gamepads::set_layout` puts that right with a `GamepadLayout`, which a game can keep with the settings of the player ([REQ-INPUT-023](../requirements/input/REQ-INPUT-023.md)). The log names every gamepad that is connected, and says once when none was found. On a gamepad that the engine does not know the triggers can be missing altogether, which a layout does not put right. A player can then name them in the environment variable `SDL_GAMECONTROLLERCONFIG`.
+
+As the keys, a gamepad counts only while the window has the focus, and is in a [recording](#recording-and-playing-input). When a recording starts, every gamepad is let go, so a button that is held through it counts when it is pressed anew. Its end lets go of nothing. A program without a window reads no gamepad of the machine by itself; a test sends `WindowReport::Gamepad`, and the focus through an `InputGate`: a `WindowReport::Focused` that it sends as an event lets go of the keys, and not of a gamepad. A system reads `Gamepads`, not the reports: those of a gamepad do not come as events. `cargo run -p vibe-input --example gamepads` writes what the gamepads of the machine do. Gamepads are read on Linux, macOS and Windows. There are none yet in a browser, on phones and tablets, in named actions, in the menus of the engine, and in a game that the editor plays in its Viewport ([ADR-0238](../decisions/ADR-0238-gamepads-read-beside-the-window.md)).
 
 ## Named actions
 
@@ -332,4 +371,4 @@ The camera turns left and right about the world's up axis, and up and down to 89
 
 ## Known limitations
 
-Whether a recorded frame waits for its time with a real window is checked by hand. There are no gamepads, no text input in the characters that the keyboard layout gives, no binding of an action to the wheel or to a combination of keys, and no processor of a value beyond the sensitivity and the inverted y of the mouse, such as a dead zone. Whether a real window holds the cursor is checked by hand, not by a test.
+Whether a recorded frame waits for its time with a real window is checked by hand. What a real gamepad gives is checked by hand, not by a test in the checks. There is no text input in the characters that the keyboard layout gives, no binding of an action to the wheel or to a combination of keys, and no processor of a value of a named action beyond the sensitivity and the inverted y of the mouse. The dead zone of a gamepad is one of `Gamepads`, not of an action. Whether a real window holds the cursor is checked by hand, not by a test.

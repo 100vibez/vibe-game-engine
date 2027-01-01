@@ -68,7 +68,8 @@ struct WaterPixel {
     // The row of the look is in the flags above those of the textures (ADR-0218).
     let look = (u32(model.textures.x) >> 8u) & 15u;
     let clip = clip_of_place(camera.projection, camera.view, camera.camera_position.xyz, position.xyz);
-    return WaterPixel(clip, position.xyz, model.base.rgb, model.material.xy, look);
+    let base = at_most_white(model.base.rgb);
+    return WaterPixel(clip, position.xyz, base, model.material.xy, look);
 }
 
 fn picture_position(p: vec3f) -> vec2f {

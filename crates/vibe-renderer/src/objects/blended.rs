@@ -6,7 +6,7 @@ use glam::{Mat4, Vec3};
 use vibe_core::ecs::Entity;
 use wgpu::Queue;
 
-use super::{Batch, DrawList, DrawObject, ObjectTable};
+use super::{Batch, DrawList, DrawObject, ObjectTable, Viewer};
 
 /// A part of a direction below this is rounding. A camera that is turned by 90° has such
 /// parts where it should have 0, and things at the same depth would then differ a little.
@@ -60,9 +60,15 @@ impl ObjectTable {
         order: BlendOrder,
         sees: impl Fn(&DrawObject) -> bool,
     ) -> DrawList {
-        let seen = (0..).zip(&self.objects).filter(|(_, object)| sees(object));
+        let seen = self.walk(Viewer::Camera, &[]);
+        let seen = seen.filter(|(_, object)| sees(object));
         let mut seen: Vec<(u32, (f32, Entity))> = seen
-            .map(|(index, object)| (index, (order.depth(object.bounds.center), object.entity)))
+            .map(|(index, object)| {
+                (
+                    index as u32,
+                    (order.depth(object.bounds.center), object.entity),
+                )
+            })
             .collect();
         // The sort is stable.
         seen.sort_by(|(_, a), (_, b)| BlendOrder::compare(*a, *b));

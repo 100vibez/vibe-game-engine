@@ -93,7 +93,9 @@ fn ground_colour(base: vec4<f32>, uv: vec2<f32>, mode: f32, weight: f32) -> vec4
     let t = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), fract(at));
     let a = mix(grain(cell), grain(cell + vec2<i32>(1, 0)), t.x);
     let b = mix(grain(cell + vec2<i32>(0, 1)), grain(cell + vec2<i32>(1, 1)), t.x);
-    return vec4<f32>(base.rgb * (1.0 + 0.05 * weight * mix(a, b, t.y)), base.a);
+    // The brightest grain of the largest number would be infinite, and that times black is no number.
+    let colour = min(base.rgb, vec3<f32>(3.2e38));
+    return vec4<f32>(colour * (1.0 + 0.05 * weight * mix(a, b, t.y)), base.a);
 }
 
 // The normal map that is bound holds X and Y with a sign, from -1 to 1, and not from 0 to 1:
@@ -126,5 +128,13 @@ fn light_through(row: vec3<f32>, picture: vec4<f32>, flags: u32) -> vec3<f32> {
     }
     let colour = select(vec3<f32>(1.0), picture.rgb, (flags & THROUGH_HAS_COLOUR) != 0u);
     let share = select(1.0, picture.a, (flags & THROUGH_HAS_SHARE) != 0u);
-    return row * colour * share;
+    // Above 1 is only the share of a row with a tint. A surface passes no more than all light.
+    return min(row * colour * share, vec3<f32>(1.0));
+}
+
+/// The colour of a surface with its picture (rgb) and its alpha: at most white, however it is lit
+/// (REQ-RND-172). A surface sends back no more light than arrives, and the surface data of deferred
+/// lighting holds no more.
+fn up_to_white(colour: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(min(colour.rgb, vec3<f32>(1.0)), colour.a);
 }

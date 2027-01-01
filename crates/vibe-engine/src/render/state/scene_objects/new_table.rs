@@ -9,8 +9,8 @@ use vibe_renderer::objects::{
     CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
 };
 use vibe_renderer::{
-    DebugVisualization, GpuMesh, Material, MeshShadow, ModelUniformPbr, Surface, Transparent,
-    WaterBody, WaterReflection,
+    DebugVisualization, GpuMesh, Material, ModelUniformPbr, Surface, Transparent, WaterBody,
+    WaterReflection,
 };
 
 use super::super::{
@@ -18,7 +18,7 @@ use super::super::{
     RenderState,
 };
 use super::level_water::{Sheet, WaterInMesh};
-use crate::render::extraction::CameraData;
+use crate::render::extraction::{CameraData, RenderableEntity};
 use crate::render::model::{ModelLevels, Thin};
 use crate::render::textures::MaterialTextures;
 
@@ -35,7 +35,10 @@ pub(super) fn surface_kind(material: &Material) -> SurfaceKind {
 
 /// A mesh with one material, as part of an entity.
 pub(super) struct Piece<'a> {
-    pub entity: Entity,
+    /// The entity that it is a part of: also whether the scene lets it be seen and cast a
+    /// shadow (the mesh says the same for its part of a model, REQ-RND-157), and what its
+    /// colours are multiplied by (REQ-RND-172).
+    pub of: &'a RenderableEntity,
     pub piece: u32,
     pub mesh: GpuMesh,
     pub material: &'a Material,
@@ -46,20 +49,17 @@ pub(super) struct Piece<'a> {
     pub glass: [f32; 2],
     pub thin: Thin,
     pub double_sided: bool,
-    /// Whether the scene lets the entity be seen and cast a shadow. The mesh says the same
-    /// for its part of a model (REQ-RND-157).
-    pub shadow: MeshShadow,
 }
 
 impl Piece<'_> {
     /// Whether the scene and the model let it cast a shadow.
     pub fn casts_shadows(&self) -> bool {
-        self.shadow.casts() && self.mesh.cast_shadows
+        self.of.shadow.casts() && self.mesh.cast_shadows
     }
 
     /// Whether the scene and the model let the views show it.
     pub fn is_seen(&self) -> bool {
-        self.shadow.is_seen() && self.mesh.seen
+        self.of.shadow.is_seen() && self.mesh.seen
     }
 }
 
@@ -138,7 +138,7 @@ impl RenderState {
                 mesh,
                 row,
                 size: piece.mesh.radius(),
-                albedo: self.average_albedo(piece.material, piece.textures[0]),
+                albedo: self.average_albedo(piece.material, piece.textures[0]) * piece.of.tint,
                 emissive: self.average_emission(piece.material, piece.textures[3]),
                 cover: self.cover(piece),
             });
@@ -153,7 +153,7 @@ impl RenderState {
             .filter(|_| piece.material.base_color_texture.is_some())
             .and_then(|id| self.textures.raster_coverage(id));
         new.rays.push(RasterPiece {
-            entity: piece.entity,
+            entity: piece.of.entity,
             piece: piece.piece,
             row,
             mesh,

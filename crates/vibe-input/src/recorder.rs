@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut};
 use vibe_core::{Clock, FixedTime, TouchPhase, WindowHandle, WindowReport};
 
+use crate::gamepad_line::GamepadLine;
 use crate::{InputLoads, InputRecording};
 
 /// Records the input of a run, frame by frame, for [`InputPlayer`](crate::InputPlayer) to
@@ -78,6 +79,21 @@ impl InputRecorder {
     /// Requests, live loading controls and the reason for an interrupted run.
     pub fn loads(&mut self) -> &mut InputLoads {
         &mut self.loads
+    }
+
+    /// Whether the next frame is the first one of a recording.
+    pub(crate) fn is_starting(&self) -> bool {
+        matches!(self.state, State::Starting) && self.is_recording()
+    }
+
+    /// Whether a load begins in this frame.
+    pub(crate) fn enters_load(&self) -> bool {
+        self.steps() && self.loads.enters()
+    }
+
+    /// Whether this frame is one of a load.
+    pub(crate) fn waits(&self) -> bool {
+        self.steps() && self.loads.waiting()
     }
 
     pub(crate) fn steps(&self) -> bool {
@@ -164,10 +180,15 @@ pub(crate) fn record_input(
     fixed: Res<FixedTime>,
     window: OptionalRes<WindowHandle>,
     wait: OptionalRes<StepsWait>,
+    line: Res<GamepadLine>,
     mut reports: EventReader<WindowReport>,
 ) {
-    // Read in every frame, so that a recording starts with the reports of its own frame.
-    let input: Vec<WindowReport> = reports.read().filter(|r| r.is_input()).copied().collect();
+    // Read in every frame, so that a recording starts with the reports of its own frame. What
+    // the gamepads did has a line of its own.
+    let is_input = |report: &&WindowReport| {
+        report.is_input() && !matches!(report, WindowReport::Gamepad { .. })
+    };
+    let input: Vec<WindowReport> = reports.read().filter(is_input).copied().collect();
     let recorder = &mut *recorder;
     if let Some(frames) = recorder.put_back.take() {
         frames.put_back(&mut clock);
@@ -207,6 +228,7 @@ pub(crate) fn record_input(
     clock.set_frame(step);
     let mut reports = std::mem::take(&mut recorder.waited);
     reports.extend(input);
+    reports.extend(line.step());
     recording.push_frame(reports);
     if window.get().is_some() {
         recorder.pace(step);

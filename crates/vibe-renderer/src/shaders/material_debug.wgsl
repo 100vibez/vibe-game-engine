@@ -4,7 +4,7 @@ fn fs_color(in: VertexOutput) -> @location(0) vec4<f32> {
     let model = objects[in.row];
     let texel = textureSampleBias(base_color_texture, base_color_sampler, in.uv, camera.camera_position.w);
     let textured = (u32(model.texture_params.x) & HAS_BASE_COLOR_TEXTURE) != 0u;
-    let color = model.base_color * select(vec4<f32>(1.0), texel, textured);
+    let color = up_to_white(model.base_color * select(vec4<f32>(1.0), texel, textured));
     if color.a < model.texture_params.z {
         discard;
     }

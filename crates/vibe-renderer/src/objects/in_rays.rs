@@ -128,11 +128,6 @@ impl RayObjects {
         self.covers_changed = false;
     }
 
-    /// All copies, also of objects that move.
-    pub fn all(&self) -> impl Iterator<Item = &TraceObject> {
-        self.all.iter().map(|known| &known.object)
-    }
-
     /// The copies that are part of the scene of the rays, and their places in it.
     pub fn placed(&self) -> impl Iterator<Item = (&TraceObject, Mat4)> + '_ {
         let all = self.all.iter();

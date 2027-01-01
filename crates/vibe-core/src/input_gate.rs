@@ -3,7 +3,7 @@
 //! (REQ-INPUT-018). A game that the editor plays in its Viewport gets its input through the
 //! same gate (REQ-INPUT-019).
 
-use crate::{CursorGrab, World};
+use crate::{CursorGrab, GamepadChange, World};
 use crate::{InputSource, WindowReport};
 
 /// Follows the focus of the window, and lets through the input that the game may read.
@@ -12,8 +12,8 @@ use crate::{InputSource, WindowReport};
 /// whatever window the cursor is over and whichever window has the focus. Handed over as it
 /// came, a mouse moved over another window turned the camera of a game. So the motion counts
 /// only while the window has the focus and holds the cursor ([`CursorGrab`]), which a game
-/// asks for when the player clicks into the window. The keys count only while the window has
-/// the focus.
+/// asks for when the player clicks into the window. The keys, and the buttons, sticks and
+/// triggers of a gamepad, count only while the window has the focus.
 ///
 /// The window loop of [`App::run`](crate::App::run) has one. A program that runs an app
 /// without a window, and gets the reports from elsewhere, hands them over through one too: the
@@ -37,6 +37,11 @@ impl InputGate {
         match report {
             WindowReport::RawMotion { .. } => self.focused && grabbed,
             WindowReport::Key { .. } => self.focused,
+            // Which gamepads there are is known without the focus. What a player does with
+            // one in another program is not for this game.
+            WindowReport::Gamepad { change, .. } => {
+                self.focused || matches!(change, GamepadChange::Connected | GamepadChange::Removed)
+            }
             _ => true,
         }
     }
@@ -68,6 +73,15 @@ impl InputGate {
 pub struct InputRoute(pub fn(&mut World, WindowReport) -> bool);
 crate::resource!(InputRoute);
 
+/// Gives what devices that the window does not know did since the last call. The window loop
+/// calls it before each frame, and before the window gets or loses the focus, and hands the
+/// reports over through its [`InputGate`]. A program
+/// without a window does not call it, so a test never reads a device of the machine. The
+/// input plugin sets it, for gamepads (REQ-INPUT-021).
+#[doc(hidden)]
+pub struct InputPoll(pub fn(&mut World) -> Vec<WindowReport>);
+crate::resource!(InputPoll);
+
 /// Hands a report over to the world, unless it is input and a recording plays in place of the
 /// devices (REQ-INPUT-015).
 pub(crate) fn hand_over(world: &mut World, report: WindowReport) {
@@ -86,6 +100,7 @@ pub(crate) fn hand_over(world: &mut World, report: WindowReport) {
 mod tests {
     use super::*;
     use crate::{App, KeyCode, MouseButton};
+    use crate::{GamepadAxis, GamepadButton};
 
     const MOTION: WindowReport = WindowReport::RawMotion { x: 4.0, y: -2.0 };
     const KEY: WindowReport = WindowReport::Key {
@@ -152,6 +167,29 @@ mod tests {
         let back = [WindowReport::Focused(true), MOTION, KEY];
         let again = admitted(&mut gate, &mut app, &back);
         assert_eq!(again, [true, true, true], "with the focus again");
+    }
+
+    #[test]
+    fn req_input_021_a_gamepad_counts_only_with_the_focus_but_is_known_without_it() {
+        let mut app = App::new();
+        let mut gate = InputGate::default();
+        let of = |change| WindowReport::Gamepad { pad: 0, change };
+        let reports = [
+            of(GamepadChange::Connected),
+            of(GamepadChange::Button {
+                button: GamepadButton::South,
+                pressed: true,
+            }),
+            of(GamepadChange::Axis {
+                axis: GamepadAxis::RightTrigger,
+                value: 1.0,
+            }),
+            of(GamepadChange::Removed),
+        ];
+        assert_eq!(admitted(&mut gate, &mut app, &reports), [true; 4]);
+        admitted(&mut gate, &mut app, &[WindowReport::Focused(false)]);
+        let without = admitted(&mut gate, &mut app, &reports);
+        assert_eq!(without, [true, false, false, true]);
     }
 
     #[test]

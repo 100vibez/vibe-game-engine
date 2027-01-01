@@ -84,6 +84,7 @@ pub mod sprite;
 pub mod text;
 pub mod texture_utils;
 pub mod timing;
+mod tint;
 pub mod vertex;
 pub mod work;
 
@@ -191,6 +192,8 @@ pub use sprite::{
 };
 
 // Temporal anti-aliasing
+pub use tint::Tint;
+
 pub use taa::{
     apply_jitter_to_projection, get_jitter_offset, halton, sample_place, SceneSmoothing,
     SAMPLE_PLACES,

@@ -245,3 +245,49 @@ fn req_input_014_a_text_that_is_not_a_recording_is_refused() {
         .to_string();
     assert!(message.contains("column"), "{message}");
 }
+
+/// A recording with every kind of report, in the format with waits and in the one without.
+fn with_every_report() -> [String; 2] {
+    let change = |change: &str| format!(r#"{{"gamepad":{{"pad":9,"change":{change}}}}}"#);
+    let reports = [
+        r#"{"key":{"key":"W","pressed":true}}"#.to_string(),
+        r#"{"mouse_button":{"button":"Left","pressed":true}}"#.to_string(),
+        r#"{"mouse_button":{"button":{"Other":7},"pressed":true}}"#.to_string(),
+        r#"{"pointer_moved":{"x":1.0,"y":2.0}}"#.to_string(),
+        r#""pointer_entered""#.to_string(),
+        r#""pointer_left""#.to_string(),
+        r#"{"raw_motion":{"x":1.0,"y":2.0}}"#.to_string(),
+        r#"{"scrolled":{"x":0.0,"y":1.0,"unit":"Lines","phase":"Moved"}}"#.to_string(),
+        r#"{"touch":{"id":1,"x":1.0,"y":2.0,"phase":"Started"}}"#.to_string(),
+        r#"{"focused":true}"#.to_string(),
+        change(r#""Connected""#),
+        change(r#"{"Button":{"button":"South","pressed":true}}"#),
+        change(r#"{"Axis":{"axis":"LeftStickX","value":0.5}}"#),
+        change(r#"{"Stands":{"axis":"LeftStickX","value":0.5}}"#),
+        change(r#""LetGo""#),
+        change(r#""Removed""#),
+    ]
+    .join(",");
+    ["", r#""version":2,"waits":[{"step":1,"destination":"town","occurrence":0}],"#].map(|version| {
+        format!(
+            r#"{{{version}"step_nanos":10,"frame_count":5,"frames":[{{"frame":3,"input":[{reports}]}}]}}"#
+        )
+    })
+}
+
+/// A field that no reader knows would be gone when the recording is written again. The types of
+/// a report lie in each other, and each of them has to refuse it by itself.
+#[test]
+fn req_input_014_an_unknown_field_is_refused_wherever_it_stands() {
+    for text in with_every_report() {
+        InputRecording::from_json(&text).expect("a recording without the field");
+        for (at, _) in text.match_indices('{') {
+            let (before, after) = text.split_at(at + 1);
+            let with = format!(r#"{before}"other":7,{after}"#);
+            let Err(RecordingError::Invalid(reason)) = InputRecording::from_json(&with) else {
+                panic!("the field is taken: {with}");
+            };
+            assert!(reason.contains("`other`"), "{with}: {reason}");
+        }
+    }
+}
