@@ -23,7 +23,7 @@ struct Steps(u32);
 vibe_core::resource!(Steps);
 
 /// A game with a renderer that keeps pictures, on the level "One".
-fn game() -> App {
+pub(super) fn game() -> App {
     let mut app = Game::new().into_app();
     app.insert_resource(Clock::with_frames_of(FRAME));
     app.insert_resource(Steps::default());
@@ -67,7 +67,7 @@ fn state(app: &App, request: SceneRequest) -> SceneState {
     app.world().resource::<Scenes>().state(request)
 }
 
-fn say(app: &mut App, copies: &[&str], rounds: Option<u32>) {
+pub(super) fn say(app: &mut App, copies: &[&str], rounds: Option<u32>) {
     let copies = copies.iter().map(|name| (*name).to_owned()).collect();
     let mut held = app.world_mut().resource_mut::<HeldScene>();
     let shaders = Vec::new();
@@ -304,7 +304,7 @@ fn look(
     seen.pressed.extend(pressed);
 }
 
-const SOUTH: GamepadChange = GamepadChange::Button {
+pub(super) const SOUTH: GamepadChange = GamepadChange::Button {
     button: GamepadButton::South,
     pressed: true,
 };
@@ -313,7 +313,7 @@ const THROTTLE: GamepadChange = GamepadChange::Axis {
     value: 1.0,
 };
 
-fn pad(app: &mut App, change: GamepadChange) {
+pub(super) fn pad(app: &mut App, change: GamepadChange) {
     let report = WindowReport::Gamepad { pad: 0, change };
     app.world_mut().send_event(report);
 }

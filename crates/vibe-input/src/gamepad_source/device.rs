@@ -72,8 +72,9 @@ trait Device: Send {
 /// Whether the reader has to say everything in the next frame, and not only what changed.
 fn has_to_say_all(world: &mut World) -> bool {
     let player = world.resource::<InputPlayer>();
-    // While a recording plays, the devices are not heard, and the question stays open.
-    if player.is_playing() {
+    // While a recording plays, the devices are not heard, and the question stays open. One that
+    // did not begin yet can still end before its first frame.
+    if player.is_playing() && !player.is_starting() {
         return false;
     }
     let starts = world.resource::<InputRecorder>().is_starting();
@@ -284,5 +285,7 @@ fn button_of(button: Button) -> Option<GamepadButton> {
     })
 }
 
+#[cfg(test)]
+mod sequence_tests;
 #[cfg(test)]
 mod tests;

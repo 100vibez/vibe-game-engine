@@ -1,7 +1,7 @@
 //! The state of the gamepads in an app without a window (REQ-INPUT-021, REQ-INPUT-022), from
 //! the reports that a window would hand over.
 
-use vibe_core::{App, GamepadAxis, GamepadButton, GamepadChange, WindowReport};
+use vibe_core::{App, GamepadAxis, GamepadButton, GamepadChange, InputGate, WindowReport};
 use vibe_input::{DeadZone, Gamepad, GamepadLayout, Gamepads, InputPlugin, Stick};
 
 fn app() -> App {
@@ -146,11 +146,37 @@ fn req_input_021_the_focus_said_again_releases_nothing() {
         axis(GamepadAxis::RightTrigger, 1.0),
     ];
     frame(&mut app, 0, &held);
-    app.world_mut().send_event(WindowReport::Focused(true));
+    InputGate::default().admit(app.world_mut(), WindowReport::Focused(true));
     app.update();
     let pad = pad(&app, 0);
     assert!(pad.pressed(GamepadButton::South) && !pad.just_released(GamepadButton::South));
     assert_eq!(pad.right_trigger(), 1.0);
+}
+
+/// While none was used, one that is held is taken before one that nobody touches.
+#[test]
+fn req_input_021_a_gamepad_that_is_held_is_taken_while_none_was_used() {
+    let mut app = app();
+    let stands = |value| GamepadChange::Stands {
+        axis: GamepadAxis::RightTrigger,
+        value,
+    };
+    let in_hand = |app: &App| {
+        let pads = app.world().resource::<Gamepads>();
+        pads.in_hand().map(Gamepad::id)
+    };
+    frame(&mut app, 0, &[GamepadChange::Connected]);
+    frame(&mut app, 1, &[stands(0.75)]);
+    frame(&mut app, 2, &[stands(0.75)]);
+    assert_eq!(in_hand(&app), Some(1));
+    frame(&mut app, 1, &[GamepadChange::Removed]);
+    assert_eq!(in_hand(&app), Some(2));
+    frame(&mut app, 2, &[stands(0.0)]);
+    assert_eq!(in_hand(&app), Some(0), "nobody holds one");
+
+    frame(&mut app, 0, &[button(GamepadButton::South, true)]);
+    frame(&mut app, 2, &[stands(0.75)]);
+    assert_eq!(in_hand(&app), Some(0), "it was used");
 }
 
 #[test]
@@ -285,7 +311,7 @@ fn req_input_021_the_window_without_the_focus_lets_go_of_everything() {
         axis(GamepadAxis::RightTrigger, 1.0),
     ];
     frame(&mut app, 0, &held);
-    app.world_mut().send_event(WindowReport::Focused(false));
+    InputGate::default().admit(app.world_mut(), WindowReport::Focused(false));
     app.update();
 
     let pad = pad(&app, 0);

@@ -245,7 +245,7 @@ fn go_on_at(world: &mut World, now: Instant) {
 }
 
 /// Lets go of what the player pressed before the first picture. Only a new press counts, in the
-/// game and in a recording of it.
+/// game and in a recording of it. The gamepads let go by themselves while the steps wait.
 fn release_all(world: &mut World) {
     if let Some(mut keyboard) = world.get_resource_mut::<Keyboard>() {
         keyboard.release_all();
@@ -255,9 +255,6 @@ fn release_all(world: &mut World) {
     }
     if let Some(mut touches) = world.get_resource_mut::<Touches>() {
         touches.release_all();
-    }
-    if let Some(mut pads) = world.get_resource_mut::<Gamepads>() {
-        pads.let_go();
     }
 }
 
@@ -278,5 +275,7 @@ fn unmark(world: &mut World, request: SceneRequest) {
     }
 }
 
+#[cfg(test)]
+mod gamepad_tests;
 #[cfg(test)]
 mod tests;

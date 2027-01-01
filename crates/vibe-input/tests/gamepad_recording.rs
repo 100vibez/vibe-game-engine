@@ -3,7 +3,8 @@
 
 use vibe_core::{App, GamepadAxis, GamepadButton, GamepadChange, InputGate, WindowReport};
 use vibe_input::{
-    Gamepad, Gamepads, InputPlayer, InputPlugin, InputRecorder, InputRecording, StepsWait,
+    Gamepad, GamepadLayout, Gamepads, InputPlayer, InputPlugin, InputRecorder, InputRecording,
+    StepsWait,
 };
 
 const SOUTH: GamepadChange = GamepadChange::Button {
@@ -217,7 +218,6 @@ fn req_input_021_what_was_done_before_the_first_picture_is_in_neither() {
     let held = axis(GamepadAxis::RightTrigger, 0.75);
     frame(&mut app, 1, &[GamepadChange::Connected, SOUTH, held]);
     app.world_mut().remove_resource::<StepsWait>();
-    app.world_mut().resource_mut::<Gamepads>().let_go();
     let mut live = Vec::new();
     for changes in [&[][..], &[held], &[SOUTH]] {
         frame(&mut app, 1, changes);
@@ -284,7 +284,13 @@ fn req_input_021_a_gamepad_that_is_unplugged_during_a_load_is_gone_after_it() {
     let visit = recorder.loads().request("town");
     frame(&mut app, 4, &[GamepadChange::Removed]);
     frame(&mut app, 9, &[GamepadChange::Connected, SOUTH]);
+    let press = WindowReport::Gamepad {
+        pad: 9,
+        change: SOUTH,
+    };
     let mut recorder = app.world_mut().resource_mut::<InputRecorder>();
+    let seen = recorder.loads().loading_input();
+    assert!(seen.is_some_and(|reports| reports.contains(&press)));
     recorder.loads().ready(&visit);
     for _ in 0..2 {
         app.update();
@@ -313,4 +319,64 @@ fn req_input_021_a_gamepad_that_is_unplugged_during_a_load_is_gone_after_it() {
         again.push(read(&app));
     }
     assert_eq!(again, live);
+}
+
+/// A recording is made of a game while another one plays there, which holds a button and a stick
+/// that the layout of the game turns round.
+#[test]
+fn req_input_021_a_recording_that_starts_while_another_plays_gives_the_same_again() {
+    let up = GamepadAxis::LeftStickY;
+    let with_layout = || {
+        let mut app = app();
+        let turned = vec![up];
+        let layout = GamepadLayout {
+            turned,
+            ..GamepadLayout::default()
+        };
+        let mut pads = app.world_mut().resource_mut::<Gamepads>();
+        pads.set_layout(layout);
+        app
+    };
+    let mut first = app();
+    record(&mut first);
+    frame(&mut first, 2, &[SOUTH, axis(up, 0.8)]);
+    (0..3).for_each(|_| first.update());
+
+    let mut app = with_layout();
+    play(&mut app, stop(&mut first));
+    app.update();
+    assert!(read(&app).1[0].2, "the button is down");
+    record(&mut app);
+    let live: Vec<Read> = (0..2)
+        .map(|_| {
+            app.update();
+            read(&app)
+        })
+        .collect();
+    let pad = app.world().resource::<Gamepads>().get(2).expect("one");
+    assert_eq!(
+        (pad.raw(up), pad.pressed(GamepadButton::South)),
+        (-0.8, false)
+    );
+    assert_eq!(played(&mut with_layout(), stop(&mut app)), live);
+}
+
+/// Without a reader, as in a test that sends what a gamepad does: nobody says again which ones
+/// there are, and one can be heard of first by its button.
+#[test]
+fn req_input_021_a_gamepad_stays_known_at_a_start_and_in_a_wait() {
+    let mut app = app();
+    frame(&mut app, 4, &[GamepadChange::Connected]);
+    record(&mut app);
+    app.update();
+    assert_eq!(ids(&app), [4], "at the start of a recording");
+    app.insert_resource(StepsWait);
+    frame(&mut app, 9, &[SOUTH]);
+    assert_eq!(ids(&app), [4, 9], "in a wait");
+    app.world_mut().remove_resource::<StepsWait>();
+    app.update();
+    let now = read(&app);
+    assert!(now.1.iter().all(|pad| !pad.2), "its press is not told");
+    let again = played(&mut self::app(), stop(&mut app));
+    assert_eq!(again.last(), Some(&now));
 }

@@ -16,6 +16,7 @@ mod action_value;
 mod bindings_file;
 pub mod gamepad;
 mod gamepad_layout;
+mod gamepad_line;
 mod gamepad_source;
 pub mod keyboard;
 mod live;

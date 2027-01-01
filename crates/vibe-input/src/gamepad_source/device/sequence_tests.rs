@@ -1,0 +1,189 @@
+//! Every short sequence of what two gamepads, the window and the runs of a recording do, checked
+//! in each frame against a model of the machine (REQ-INPUT-021, criteria 1, 4, 5 and 6), and
+//! each recording that it makes played again.
+
+mod game;
+mod machine;
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use game::Game;
+
+/// What happens in a sequence. Any number of them can come between two frames.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Op {
+    /// What the first gamepad of the machine does, or the second: the button South and the
+    /// right trigger.
+    Connect(usize),
+    Remove(usize),
+    Press(usize),
+    Release(usize),
+    Pull(usize),
+    Rest(usize),
+    Focus(bool),
+    /// The borders of a recording that is made.
+    Start,
+    StartWithLoads,
+    Stop,
+    Load,
+    Ready,
+    Fail,
+    /// The borders of a recording that plays.
+    Play,
+    PlayWithLoads,
+    StopPlaying,
+    /// The first picture of a game is prepared, and is there.
+    Wait,
+    GoOn,
+    Frame,
+}
+use Op::*;
+
+#[rustfmt::skip]
+const OPS: [Op; 26] = [
+    Connect(0), Remove(0), Press(0), Release(0), Pull(0), Rest(0),
+    Connect(1), Remove(1), Press(1), Release(1), Pull(1), Rest(1),
+    Focus(false), Focus(true),
+    Start, StartWithLoads, Stop, Load, Ready, Fail,
+    Play, PlayWithLoads, StopPlaying, Wait, GoOn, Frame,
+];
+
+/// What was before a sequence. The first gamepad is connected and the second is not.
+#[rustfmt::skip]
+const BEFORE: [&[Op]; 12] = [
+    &[Frame],
+    &[Press(0), Pull(0), Frame],
+    &[Connect(1), Pull(1), Frame],
+    &[Press(0), Pull(0), Frame, Focus(false), Frame],
+    &[Press(0), Pull(0), Frame, Start, Frame, Press(1)],
+    &[StartWithLoads, Press(0), Pull(0), Frame],
+    &[StartWithLoads, Press(0), Pull(0), Frame, Load, Frame],
+    &[Start, Press(0), Pull(0), Frame, Wait, Frame],
+    &[Press(0), Pull(0), Frame, Wait, Frame],
+    &[Play, Frame, Press(0), Pull(0)],
+    &[PlayWithLoads, Frame, Pull(0)],
+    &[Play, Frame, Frame, Frame],
+];
+
+/// Longer ones, each of which was wrong once: what comes before the first frame of a run, what is
+/// done between a run that ended and the next one, and the first picture during a recording.
+#[rustfmt::skip]
+const LONGER: [&[Op]; 17] = [
+    &[Press(0), Pull(0), Frame, StartWithLoads, Load, Focus(false), Fail, Frame, Frame],
+    &[Press(0), Pull(0), Frame, StartWithLoads, Load, Focus(false), Stop, Frame, Frame],
+    &[Press(0), Pull(0), Frame, StartWithLoads, Load, Remove(0), Fail, Frame, Frame],
+    &[Press(0), Pull(0), Frame, StartWithLoads, Load, Release(0), Rest(0), Stop, Frame],
+    &[Press(0), Pull(0), Frame, Play, Remove(0), StopPlaying, Frame, Frame],
+    &[Press(0), Pull(0), Frame, PlayWithLoads, Load, Remove(0), StopPlaying, Frame, Frame],
+    &[StartWithLoads, Frame, Load, Frame, Stop, Remove(0), Connect(1), Press(1), Pull(1), Play],
+    &[StartWithLoads, Frame, Load, Frame, Fail, Remove(0), Connect(1), Press(1), Pull(1), Play],
+    &[StartWithLoads, Frame, Load, Frame, Stop, Pull(0), PlayWithLoads],
+    &[Remove(0), Frame, StartWithLoads, Load, Frame, Connect(0), Stop, Remove(0), Play],
+    &[Start, Frame, Press(0), Frame, Wait, Frame, Press(1), Frame, GoOn, Frame],
+    &[Start, Frame, Press(0), Frame, Wait, Frame, Release(0), Frame, GoOn, Frame],
+    &[StartWithLoads, Frame, Press(0), Pull(0), Frame, Wait, Frame, Frame, GoOn, Frame],
+    &[StartWithLoads, Press(0), Frame, Load, Frame, Release(0), Ready, Frame, Press(0)],
+    &[Play, Frame, Frame, Frame, Wait, StartWithLoads, Frame, GoOn, Frame, Frame, Pull(0)],
+    &[PlayWithLoads, Frame, Frame, Start, Frame, Frame, Stop, Frame],
+    &[StartWithLoads, Press(0), Frame, PlayWithLoads, Frame, Frame, StopPlaying, Load, Frame],
+];
+
+#[derive(Default)]
+struct Outcome {
+    sequences: usize,
+    replays: usize,
+    wrong: Vec<String>,
+}
+
+/// Runs what comes after `word` too, up to `more` further operations.
+fn follow(before: &[Op], word: &mut Vec<Op>, more: usize, outcome: &mut Outcome) {
+    let mut game = Game::new();
+    for &op in before.iter().chain(word.iter()) {
+        if game.can(op) {
+            game.run(op);
+        }
+    }
+    let next: Vec<Op> = OPS.into_iter().filter(|&op| game.can(op)).collect();
+    // Two frames in a row are at the end of every sequence.
+    let is_frame = word.last() == Some(&Frame);
+    let next = next.into_iter().filter(|&op| !is_frame || op != Frame);
+    outcome.replays += game.finish();
+    outcome.sequences += 1;
+    if let Some(wrong) = game.wrong {
+        outcome.wrong.push(format!("{before:?} {word:?}: {wrong}"));
+    }
+    if more == 0 {
+        return;
+    }
+    for op in next {
+        word.push(op);
+        follow(before, word, more - 1, outcome);
+        word.pop();
+    }
+}
+
+/// Every sequence of up to `length` operations after each start, on up to four threads.
+fn check(length: usize) {
+    let mut tasks = Vec::new();
+    for before in BEFORE {
+        tasks.push((before, Vec::new(), 0));
+        let firsts = OPS.map(|op| (before, vec![op], length - 1));
+        tasks.extend(firsts.into_iter().filter(|(_, word, _)| {
+            let mut game = Game::new();
+            for &op in before {
+                game.run(op);
+            }
+            game.can(word[0])
+        }));
+    }
+    let (next, all) = (AtomicUsize::new(0), Mutex::new(Outcome::default()));
+    let work = || {
+        let mut own = Outcome::default();
+        while let Some((before, word, more)) = tasks.get(next.fetch_add(1, Ordering::Relaxed)) {
+            follow(before, &mut word.clone(), *more, &mut own);
+        }
+        let mut all = all.lock().expect("no thread failed");
+        all.sequences += own.sequences;
+        all.replays += own.replays;
+        all.wrong.append(&mut own.wrong);
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
+    std::thread::scope(|scope| (0..threads).for_each(|_| drop(scope.spawn(work))));
+    let mut all = all.into_inner().expect("no thread failed");
+    println!("{} sequences, {} replays", all.sequences, all.replays);
+    all.wrong.sort_by_key(|wrong| (wrong.len(), wrong.clone()));
+    assert!(
+        all.wrong.is_empty(),
+        "{} of {} wrong:\n{}",
+        all.wrong.len(),
+        all.sequences,
+        all.wrong[..all.wrong.len().min(40)].join("\n")
+    );
+}
+
+#[test]
+fn req_input_021_nothing_is_lost_or_left_at_the_borders_of_a_run() {
+    let mut outcome = Outcome::default();
+    for sequence in LONGER {
+        follow(sequence, &mut Vec::new(), 0, &mut outcome);
+    }
+    let wrong = outcome.wrong;
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn req_input_021_every_short_sequence_is_as_the_machine_and_as_its_replay() {
+    check(3);
+}
+
+#[test]
+#[ignore = "a long check: the same with one operation more, 66 seconds"]
+fn req_input_021_every_longer_sequence_is_as_the_machine_and_as_its_replay() {
+    check(4);
+}

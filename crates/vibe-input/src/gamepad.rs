@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use vibe_core::{GamepadAxis, GamepadButton, GamepadChange, InputSource};
+use vibe_core::{GamepadAxis, GamepadButton, GamepadChange};
 
 use crate::{GamepadLayout, KeyState};
 
@@ -207,6 +207,11 @@ impl Gamepad {
         value != before && self.is_moved(axis)
     }
 
+    /// Whether a stick or a trigger stands outside its dead zone.
+    fn is_held(&self) -> bool {
+        GamepadAxis::ALL.into_iter().any(|axis| self.is_moved(axis))
+    }
+
     /// Whether the stick or the trigger of the axis stands outside its dead zone.
     fn is_moved(&self, axis: GamepadAxis) -> bool {
         match axis {
@@ -246,12 +251,9 @@ pub struct Gamepads {
     dead: DeadZone,
     layout: GamepadLayout,
     in_hand: Option<u32>,
-    source: InputSource,
     /// The reader has said what is connected and how its sticks and triggers stand. Not yet
     /// at the start: it hears nothing of a gamepad that was there before.
     told: bool,
-    /// The steps waited in the frame before (`StepsWait`).
-    waits: bool,
 }
 vibe_core::resource!(Gamepads);
 
@@ -273,13 +275,15 @@ impl Gamepads {
         self.pads.is_empty()
     }
 
-    /// The gamepad for a game with one player: the one that was used last, or the first one
-    /// while none was. Used is a button that is pressed anew, and a stick or a trigger that
-    /// moves outside its dead zone. While none is in hand, one that is held there will do.
+    /// The gamepad for a game with one player: the one that was used last. Used is a button
+    /// that is pressed anew, and a stick or a trigger that moves outside its dead zone. While
+    /// none was, it is the first one with a stick or a trigger that is held there, or else the
+    /// first one.
     #[must_use]
     pub fn in_hand(&self) -> Option<&Gamepad> {
         let used = self.in_hand.and_then(|id| self.pads.get(&id));
-        used.or_else(|| self.pads.values().next())
+        used.or_else(|| self.pads.values().find(|pad| pad.is_held()))
+            .or_else(|| self.pads.values().next())
     }
 
     /// The dead zone of every gamepad.
@@ -308,8 +312,11 @@ impl Gamepads {
     /// since it may be another button from now on.
     pub fn set_layout(&mut self, layout: GamepadLayout) {
         if self.layout != layout {
-            self.let_go();
+            for (id, change) in self.releases() {
+                self.process(id, change);
+            }
             self.layout = layout;
+            self.ask();
         }
     }
 
@@ -325,7 +332,6 @@ impl Gamepads {
             return;
         }
         let (dead, layout) = (self.dead, &self.layout);
-        let is_free = self.in_hand.is_none();
         let pad = self
             .pads
             .entry(id)
@@ -333,9 +339,10 @@ impl Gamepads {
         let is_used = match change {
             GamepadChange::Button { button, pressed } => pad.press(button, pressed, layout),
             GamepadChange::Axis { axis, value } => pad.set(axis, layout.value(axis, value)),
-            // It is held, but nobody took it up now: another one that is in hand stays so.
+            // It may be held, but nobody took it up now.
             GamepadChange::Stands { axis, value } => {
-                pad.set(axis, layout.value(axis, value)) && is_free
+                pad.set(axis, layout.value(axis, value));
+                false
             }
             GamepadChange::Connected | GamepadChange::Removed => false,
         };
@@ -344,19 +351,45 @@ impl Gamepads {
         }
     }
 
-    /// Releases every button, and every stick and trigger, as when the window loses the focus.
-    /// A stick that is still held counts again when the window has the focus, a button when it
-    /// is pressed anew.
-    pub fn let_go(&mut self) {
+    /// What lets go of every button, and of every stick and trigger. The buttons are those of
+    /// the device, since two of them can count as one of the game.
+    pub(crate) fn releases(&self) -> Vec<(u32, GamepadChange)> {
+        let mut all = Vec::new();
+        for (&id, pad) in &self.pads {
+            let held = GamepadButton::ALL.into_iter();
+            let held = held.filter(|button| pad.held.contains(button));
+            all.extend(held.map(|button| {
+                let pressed = false;
+                (id, GamepadChange::Button { button, pressed })
+            }));
+            let moved = GamepadAxis::ALL.into_iter();
+            let moved = moved.filter(|axis| pad.axes.get(axis).is_some_and(|value| *value != 0.0));
+            all.extend(moved.map(|axis| (id, GamepadChange::Stands { axis, value: 0.0 })));
+        }
+        all
+    }
+
+    /// Which gamepads there are and how their sticks and triggers stand, as the device says it.
+    pub(crate) fn standing(&self) -> Vec<(u32, GamepadChange)> {
+        let mut all = Vec::new();
+        for (&id, pad) in &self.pads {
+            all.push((id, GamepadChange::Connected));
+            all.extend(GamepadAxis::ALL.into_iter().filter_map(|axis| {
+                // A direction that is turned round twice is the one of the device.
+                let value = self.layout.value(axis, *pad.axes.get(&axis)?);
+                Some((id, GamepadChange::Stands { axis, value }))
+            }));
+        }
+        all
+    }
+
+    /// Lets go of everything, without telling the game of a button that goes up.
+    pub(crate) fn clear(&mut self) {
         for pad in self.pads.values_mut() {
-            let down: Vec<GamepadButton> = pad.buttons.keys().copied().collect();
-            for button in down {
-                pad.put(button, false);
-            }
             pad.held.clear();
+            pad.buttons.clear();
             pad.axes.clear();
         }
-        self.told = false;
     }
 
     /// Takes every gamepad for the rest of this frame: for the systems that run after, no
@@ -380,17 +413,8 @@ impl Gamepads {
         self.told = false;
     }
 
-    /// Forgets what held for one frame only. When a recording starts or ends, forgets the
-    /// gamepads too: those of the recording are not those of the machine. After a wait of the
-    /// steps, the reader says again how the sticks and triggers stand.
-    pub(crate) fn start_frame(&mut self, source: InputSource, waits: bool) {
-        if std::mem::replace(&mut self.waits, waits) && !waits {
-            self.ask();
-        }
-        if source != self.source {
-            self.source = source;
-            self.forget();
-        }
+    /// Forgets what held for one frame only.
+    pub(crate) fn start_frame(&mut self) {
         for pad in self.pads.values_mut() {
             pad.is_taken = false;
             for state in pad.buttons.values_mut() {

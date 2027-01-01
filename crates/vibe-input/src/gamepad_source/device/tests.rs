@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use vibe_core::{App, InputGate};
 
 use super::*;
-use crate::{InputPlugin, InputRecording};
+use crate::{InputPlugin, InputRecording, StepsWait};
 
 #[test]
 fn req_input_021_every_stick_and_trigger_of_the_engine_has_one_of_the_library() {
@@ -131,6 +131,20 @@ fn req_input_021_a_trigger_that_is_held_counts_again_with_the_focus() {
     );
 }
 
+/// The steps wait while the first picture of a game is prepared.
+#[test]
+fn req_input_021_a_trigger_that_is_held_counts_by_the_next_step_after_a_wait() {
+    let mut app = app_with_a_pad();
+    assert_eq!(frame(&mut app), Some(0.75));
+    app.insert_resource(StepsWait);
+    for _ in 0..3 {
+        assert_eq!(frame(&mut app), Some(0.0), "the game gets nothing of it");
+    }
+    app.world_mut().remove_resource::<StepsWait>();
+    let after = [0; 2].map(|_| frame(&mut app));
+    assert_eq!(after[1], Some(0.75));
+}
+
 /// The trigger of the gamepad 0 is held all the time, and the gamepad 1 was used last.
 #[test]
 fn req_input_021_a_trigger_that_is_held_takes_no_other_gamepad_out_of_the_hand() {
@@ -152,7 +166,7 @@ fn req_input_021_a_trigger_that_is_held_takes_no_other_gamepad_out_of_the_hand()
     frame(&mut app);
     assert_eq!(in_hand(&app), Some(1));
     for focused in [false, true] {
-        app.world_mut().send_event(WindowReport::Focused(focused));
+        InputGate::default().admit(app.world_mut(), WindowReport::Focused(focused));
         app.update();
     }
     assert_eq!(frame(&mut app), Some(0.75));

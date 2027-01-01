@@ -3,9 +3,9 @@
 use std::time::{Duration, Instant};
 
 use vibe_core::ecs::{EventReader, OptionalRes, Res, ResMut};
-use vibe_core::{Clock, FixedTime, GamepadChange, TouchPhase, WindowHandle, WindowReport};
+use vibe_core::{Clock, FixedTime, TouchPhase, WindowHandle, WindowReport};
 
-use crate::gamepad::is_valid;
+use crate::gamepad_line::GamepadLine;
 use crate::{InputLoads, InputRecording};
 
 /// Records the input of a run, frame by frame, for [`InputPlayer`](crate::InputPlayer) to
@@ -81,13 +81,23 @@ impl InputRecorder {
         &mut self.loads
     }
 
-    pub(crate) fn steps(&self) -> bool {
-        self.loads.enabled && self.is_recording()
-    }
-
     /// Whether the next frame is the first one of a recording.
     pub(crate) fn is_starting(&self) -> bool {
         matches!(self.state, State::Starting) && self.is_recording()
+    }
+
+    /// Whether a load begins in this frame.
+    pub(crate) fn enters_load(&self) -> bool {
+        self.steps() && self.loads.enters()
+    }
+
+    /// Whether this frame is one of a load.
+    pub(crate) fn waits(&self) -> bool {
+        self.steps() && self.loads.waiting()
+    }
+
+    pub(crate) fn steps(&self) -> bool {
+        self.loads.enabled && self.is_recording()
     }
 
     /// Ends the recording and gives it: every frame since the start. Without a recording, a
@@ -150,7 +160,7 @@ impl ClockFrames {
 
 /// Whether the report still counts after a wait: the end of a press or a touch, and the place
 /// of the pointer. A press does not: the engine lets go of everything when the wait ends.
-pub(crate) fn outlasts_wait(report: &WindowReport) -> bool {
+fn outlasts_wait(report: &WindowReport) -> bool {
     match report {
         WindowReport::Key { pressed, .. } | WindowReport::MouseButton { pressed, .. } => !pressed,
         WindowReport::Touch { phase, .. } => {
@@ -158,23 +168,7 @@ pub(crate) fn outlasts_wait(report: &WindowReport) -> bool {
         }
         WindowReport::Focused(focused) => !focused,
         WindowReport::PointerMoved { .. } => true,
-        // Where its sticks and triggers stand is asked for again after the wait.
-        WindowReport::Gamepad { change, .. } => matches!(
-            change,
-            GamepadChange::Connected
-                | GamepadChange::Removed
-                | GamepadChange::Button { pressed: false, .. }
-        ),
         _ => false,
-    }
-}
-
-/// Whether a report is input that a recording can keep. A value that is no number changes
-/// nothing in the game, and a file has no way to write it.
-fn counts(report: &WindowReport) -> bool {
-    match report {
-        WindowReport::Gamepad { change, .. } => is_valid(change),
-        report => report.is_input(),
     }
 }
 
@@ -186,10 +180,15 @@ pub(crate) fn record_input(
     fixed: Res<FixedTime>,
     window: OptionalRes<WindowHandle>,
     wait: OptionalRes<StepsWait>,
+    line: Res<GamepadLine>,
     mut reports: EventReader<WindowReport>,
 ) {
-    // Read in every frame, so that a recording starts with the reports of its own frame.
-    let input: Vec<WindowReport> = reports.read().filter(|r| counts(r)).copied().collect();
+    // Read in every frame, so that a recording starts with the reports of its own frame. What
+    // the gamepads did has a line of its own.
+    let is_input = |report: &&WindowReport| {
+        report.is_input() && !matches!(report, WindowReport::Gamepad { .. })
+    };
+    let input: Vec<WindowReport> = reports.read().filter(is_input).copied().collect();
     let recorder = &mut *recorder;
     if let Some(frames) = recorder.put_back.take() {
         frames.put_back(&mut clock);
@@ -229,6 +228,7 @@ pub(crate) fn record_input(
     clock.set_frame(step);
     let mut reports = std::mem::take(&mut recorder.waited);
     reports.extend(input);
+    reports.extend(line.step());
     recording.push_frame(reports);
     if window.get().is_some() {
         recorder.pace(step);

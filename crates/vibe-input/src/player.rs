@@ -6,8 +6,9 @@ use std::time::Duration;
 use vibe_core::ecs::{EventWriter, OptionalRes, ResMut};
 use vibe_core::{Clock, FixedTime, InputSource, KeyCode, MouseButton, TouchPhase, WindowReport};
 
+use crate::gamepad_line::GamepadLine;
 use crate::recorder::{ClockFrames, StepsWait};
-use crate::{InputLoads, InputRecording, RecordingError};
+use crate::{Gamepads, InputLoads, InputRecording, RecordingError};
 
 /// Plays a recording of input in place of the devices of the window, one frame of the
 /// recording in each frame, and each frame one fixed step of the recording long.
@@ -46,6 +47,8 @@ pub struct InputPlayer {
     held: Held,
     pub(crate) returning: Vec<WindowReport>,
     loads: InputLoads,
+    /// How often a playing was asked for.
+    asked: u64,
 }
 vibe_core::resource!(InputPlayer);
 
@@ -80,6 +83,7 @@ impl InputPlayer {
         }
         self.recording = Some(recording);
         self.starting = true;
+        self.asked += 1;
     }
 
     /// Reads a recording from a file and plays it from the next frame on. When the file cannot
@@ -111,17 +115,31 @@ impl InputPlayer {
     }
 
     pub(crate) fn returning_to_window(&self) -> bool {
-        self.loads.was_started() && self.is_returning()
+        self.loads.was_started()
+            && !self.is_playing()
+            && matches!(self.before, Some((_, _, InputSource::Window)))
     }
 
-    /// Whether the input of the next frame comes from the window again after a playing.
-    pub(crate) fn is_returning(&self) -> bool {
-        !self.is_playing() && matches!(self.before, Some((_, _, InputSource::Window)))
+    /// The number of the playing that was asked for and did not end.
+    pub(crate) fn playing(&self) -> Option<u64> {
+        self.is_playing().then_some(self.asked)
     }
 
     /// Whether the next frame is the first one that plays.
+    // Nothing reads a gamepad in a browser yet (ADR-0238).
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn is_starting(&self) -> bool {
         self.starting
+    }
+
+    /// Whether a load begins in this frame.
+    pub(crate) fn enters_load(&self) -> bool {
+        self.steps() && self.loads.enters()
+    }
+
+    /// Whether this frame is one of a load.
+    pub(crate) fn waits(&self) -> bool {
+        self.steps() && self.loads.waiting()
     }
 
     pub(crate) fn steps(&self) -> bool {
@@ -261,6 +279,8 @@ pub(crate) fn play_input(
     mut clock: ResMut<Clock>,
     mut fixed: ResMut<FixedTime>,
     mut source: ResMut<InputSource>,
+    mut line: ResMut<GamepadLine>,
+    mut pads: ResMut<Gamepads>,
     wait: OptionalRes<StepsWait>,
     mut reports: EventWriter<WindowReport>,
 ) {
@@ -293,6 +313,10 @@ pub(crate) fn play_input(
         clock.set_frame(recording.step());
         fixed.set_step(recording.step());
         for report in recording.reports(player.played) {
+            if let WindowReport::Gamepad { pad, change } = *report {
+                line.apply(&mut pads, (pad, change));
+                continue;
+            }
             player.held.note(report, player.loads.enabled);
             reports.send(*report);
         }
