@@ -13,13 +13,17 @@ fn picture_ring(distance: f32) -> i32 {
 /// brow of the map can stand before the wall that the picture shows, and would shade it. The
 /// ground lies deeper there by two cells of the wider of both spacings. What is nearer behind
 /// a brow than that is not shaded by the ground.
-fn terrain_sunk(place: vec2<f32>, ring: u32) -> f32 {
+///
+/// `finest` is the finest ring that the terrain has posts for there. The picture has no finer
+/// one, however near its eye is.
+fn terrain_sunk(place: vec2<f32>, ring: u32, finest: u32) -> f32 {
     if terrain.picture_finest <= 0.0 {
         return 0.0;
     }
     let away = distance(place, terrain.eye);
     let widest = picture_ring(away + terrain.picture_drift);
-    if widest == i32(ring) && picture_ring(away - terrain.picture_drift) == i32(ring) {
+    let narrowest = max(picture_ring(away - terrain.picture_drift), i32(finest));
+    if widest <= i32(ring) && narrowest == i32(ring) {
         return 0.0;
     }
     return 2.0 * terrain.spacing * f32(1u << u32(max(widest, i32(ring))));
@@ -32,7 +36,7 @@ fn vs_main(piece: Piece, @builtin(vertex_index) vertex: u32) -> @builtin(positio
     // The maps of the sun have no perspective: a metre along the light is as much depth
     // everywhere.
     let metre = length(vec3<f32>(light_view_proj[0].z, light_view_proj[1].z, light_view_proj[2].z));
-    place.z += metre * terrain_sunk(world.xz, piece.what.x);
+    place.z += metre * terrain_sunk(world.xz, piece.what.x, piece.what.y >> 24u);
     return place;
 }
 

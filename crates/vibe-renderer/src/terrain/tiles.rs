@@ -47,6 +47,25 @@ impl TerrainTiles {
         Some((tile, *found))
     }
 
+    /// The finest ring that the picture can have in a square of `side` posts at `post`, which a
+    /// piece that reads `level` covers: 0 where the next finer level has a tile in it, and else
+    /// the finest that reads this level, however near the eye is. A level has tiles only where
+    /// the next wider one has, so no other level is asked.
+    #[must_use]
+    pub(crate) fn finest_ring_in(&self, post: [i32; 2], side: i32, level: u32) -> u32 {
+        let Some(finer) = level.checked_sub(1) else {
+            return 0;
+        };
+        let size = self.tile_posts(finer as usize);
+        let [low, high] = [0, side - 1].map(|to| post.map(|at| (at + to).div_euclid(size)));
+        let mut all = (low[0]..=high[0]).flat_map(|i| (low[1]..=high[1]).map(move |j| [i, j]));
+        let tiles = self.levels.get(finer as usize);
+        if tiles.is_some_and(|tiles| all.any(|tile| tiles.contains_key(&tile))) {
+            return 0;
+        }
+        2 * level
+    }
+
     /// The same tiles, each with the lowest and the highest height of the finer tiles under
     /// it in its own. A post of a finer level that no wider level has can lie outside the
     /// heights of the wider tile; a piece of the wider tile that is rejected because it

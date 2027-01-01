@@ -230,12 +230,20 @@ impl TerrainOnGpu {
         if grids.as_ref().is_none_or(|grids| grids.cells != grid) {
             *grids = Some(Grids::new(device, grid));
         }
+        // Only a map of the sun asks for it.
+        let finest = |piece: &Piece| {
+            let side = (piece.cells(grid) as i32) << piece.ring;
+            picture.map_or(0, |_| {
+                self.tiles.finest_ring_in(piece.post, side, piece.level)
+            })
+        };
         let row = |piece: &Piece| PieceRow {
             post: piece.post,
-            // The cells, and over them for each side how much wider the piece beyond is.
+            // The cells, over them for each side how much wider the piece beyond is, and over
+            // those the finest ring that the picture can have there.
             what: [
                 piece.ring,
-                piece.cells(grid) | ends_in_bits(piece.ends) << 8,
+                piece.cells(grid) | ends_in_bits(piece.ends) << 8 | finest(piece) << 24,
                 piece.level,
                 piece.on_gpu.layer,
             ],

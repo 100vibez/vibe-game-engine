@@ -8,27 +8,28 @@ use wgpu::{BindGroup, Device, Features, Queue, RenderPass, RenderPipeline};
 use crate::csm::Cascade;
 use crate::objects::Bounds;
 use crate::shadow::{ShadowPipeline, SHADOW_DEPTH_FORMAT};
-use crate::terrain::{pieces_of_ring, ring_across, TerrainFrame, TerrainView};
+use crate::terrain::{pieces_of_ring, ring_across, Detail, TerrainFrame, TerrainView};
 
 /// What a map shows of the ground: the terrain, by its address, the spacing of the pieces
-/// that were chosen for the map, as their ring, and the eye of the picture that the map was
-/// drawn for. `None` without ground.
-pub(super) type Shown = Option<(usize, u32, [f32; 2])>;
+/// that were chosen for the map, as their ring, the detail of the picture, which says where
+/// the map has the ground deeper, and the eye of the picture that the map was drawn for.
+/// `None` without ground.
+pub(super) type Shown = Option<(usize, u32, Detail, [f32; 2])>;
 
 /// What a map shows of the ground of a frame, or would show if it were drawn now.
 pub(super) fn shown(frame: Option<&TerrainFrame>, cascade: &Cascade) -> Shown {
     let frame = frame?;
     let address = std::sync::Arc::as_ptr(&frame.on_gpu) as usize;
-    Some((address, ring(frame, cascade), frame.eye))
+    Some((address, ring(frame, cascade), frame.detail, frame.eye))
 }
 
 /// Whether a map is still right for the ground of a frame: it shows the same terrain at the
-/// same spacing, and the eye is where the map allows it to be.
+/// same spacing for a picture of the same detail, and the eye is where the map allows it to be.
 pub(super) fn is_right(kept: Shown, frame: Option<&TerrainFrame>, cascade: &Cascade) -> bool {
     match (kept, shown(frame, cascade)) {
-        (Some((terrain, ring, from)), Some((terrain_now, ring_now, eye))) => {
+        (Some((terrain, ring, detail, from)), Some((terrain_now, ring_now, detail_now, eye))) => {
             let gone = Vec2::from(from).distance(Vec2::from(eye));
-            (terrain, ring) == (terrain_now, ring_now) && gone <= drift(cascade)
+            (terrain, ring, detail) == (terrain_now, ring_now, detail_now) && gone <= drift(cascade)
         }
         (kept, now) => kept.is_none() && now.is_none(),
     }

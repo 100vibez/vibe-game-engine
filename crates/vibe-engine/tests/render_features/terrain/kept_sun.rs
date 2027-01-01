@@ -10,7 +10,7 @@ use vibe_engine::scene::SceneBuilderExt;
 use vibe_engine::Terrain;
 
 use super::posts::Posts;
-use crate::common::{luma, require_gpu, TestScene};
+use crate::common::{luma, require_gpu, Shot, TestScene};
 
 /// Level ground at 5 m with a ridge to 8 m that is one post of the finest level wide, at
 /// x = 48.25 m from z = 36 m to z = 60 m: posts 0.5 m apart do not have it.
@@ -26,7 +26,11 @@ fn thin_ridge([x, z]: [i32; 2]) -> f32 {
 const BEHIND: Vec3 = Vec3::new(43.0, 5.0, 45.0);
 
 fn scene(folder: &str) -> TestScene {
-    let mut scene = TestScene::new(Vec3::new(43.0, 10.0, 38.0), BEHIND);
+    scene_from(Vec3::new(43.0, 10.0, 38.0), folder)
+}
+
+fn scene_from(eye: Vec3, folder: &str) -> TestScene {
+    let mut scene = TestScene::new(eye, BEHIND);
     let ground = scene.doc.spawn("Ground");
     ground.component("Terrain", &Terrain::new(folder)).build();
     // A sun 19 degrees over the horizon, from behind the ridge.
@@ -54,9 +58,14 @@ fn config(tier: QualityTier) -> RenderConfig {
     }
 }
 
-/// The brightness behind the ridge after four frames at a level, in a renderer that drew
-/// three frames at the level `before` first, or in a new one.
+/// The brightness behind the ridge in the picture of [`shot`].
 fn behind(scene: &TestScene, before: Option<QualityTier>, tier: QualityTier) -> Option<f32> {
+    shot(scene, before, tier).map(|shot| luma(shot.color(BEHIND)))
+}
+
+/// The picture after four frames at a level, in a renderer that drew three frames at the level
+/// `before` first, or in a new one.
+fn shot(scene: &TestScene, before: Option<QualityTier>, tier: QualityTier) -> Option<Shot> {
     let first = before.unwrap_or(tier);
     let mut renderer = scene.renderer(&config(first))?;
     if before.is_some() {
@@ -65,8 +74,7 @@ fn behind(scene: &TestScene, before: Option<QualityTier>, tier: QualityTier) -> 
     }
     let kind = before.map_or("new", |_| "switched");
     let name = format!("terrain_kept_sun_{tier:?}_{kind}");
-    let shot = scene.shoot_with(&mut renderer, &name, 4);
-    Some(luma(shot.color(BEHIND)))
+    Some(scene.shoot_with(&mut renderer, &name, 4))
 }
 
 #[test]
@@ -94,4 +102,37 @@ fn req_rnd_162_a_change_of_the_level_draws_the_maps_of_the_sun_again() {
         "from Low to High {to_high}, a new renderer at High {new_high}; \
          from High to Low {to_low}, a new renderer at Low {new_low}"
     );
+}
+
+/// The place of the eye from which the two highest levels draw the ground before the ridge with
+/// posts of another spacing.
+const FURTHER: Vec3 = Vec3::new(43.0, 10.0, 18.0);
+
+/// A low ridge on a post that all levels have.
+fn low_ridge([x, z]: [i32; 2]) -> f32 {
+    if x == 192 && z > 144 && z < 240 {
+        5.75
+    } else {
+        5.0
+    }
+}
+
+/// High and Ultra have the same pieces in this map, and the picture has its finest posts further
+/// out at Ultra. So the map has the ground deeper at other places, and is drawn again too.
+#[test]
+fn req_rnd_162_a_map_of_the_sun_follows_how_far_the_finest_posts_of_the_picture_reach() {
+    use QualityTier::{High, Ultra};
+    let ground = Posts {
+        cells: 128,
+        spacing: 0.25,
+        levels: vec![vec![[1, 1]], vec![[0, 0]]],
+        height: low_ridge,
+    };
+    let scene = scene_from(FURTHER, &ground.write("kept-sun-reach"));
+    for (from, to) in [(High, Ultra), (Ultra, High)] {
+        let new = require_gpu!(shot(&scene, None, to));
+        let switched = require_gpu!(shot(&scene, Some(from), to));
+        let differ = new.changed_pixels(&switched);
+        assert_eq!(differ, 0, "pixels differ from {from:?} to {to:?}");
+    }
 }

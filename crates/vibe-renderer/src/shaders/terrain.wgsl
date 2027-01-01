@@ -55,7 +55,9 @@ struct Piece {
     @location(0) post: vec2<i32>,
     // The ring (x); the cells along a side in the lowest 8 bits and over them, in 4 bits
     // each for the sides of lowest x, highest x, lowest z and highest z, by how many levels
-    // the piece beyond the side is wider, or 0 (y); the level of the tile (z); its layer (w).
+    // the piece beyond the side is wider, or 0, and in the highest 8 bits, for a map of the sun,
+    // the finest ring that the picture can have there (y); the level of the tile (z); its
+    // layer (w).
     @location(1) what: vec4<u32>,
     // The tile, by column and row in its level.
     @location(2) tile: vec2<i32>,
@@ -105,7 +107,7 @@ fn terrain_morph(ring: u32, distance: f32) -> f32 {
 /// Where a corner of a piece is drawn.
 fn terrain_corner(piece: Piece, vertex: u32) -> GroundCorner {
     let cells = piece.what.y & 0xffu;
-    let ends = piece.what.y >> 8u;
+    let ends = (piece.what.y >> 8u) & 0xffffu;
     let side = cells + 1u;
     let index = vec2<i32>(vec2<u32>(vertex % side, vertex / side));
     let ring = piece.what.x;

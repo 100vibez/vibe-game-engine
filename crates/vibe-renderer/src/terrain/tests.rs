@@ -9,6 +9,7 @@ use super::{corner, pieces, Detail, Piece, TerrainTiles, TileOnGpu, STEP};
 
 mod crest;
 mod ends;
+mod finest;
 mod on_gpu;
 mod posts;
 
