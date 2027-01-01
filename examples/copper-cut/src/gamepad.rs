@@ -75,15 +75,17 @@ impl Asked {
         }
     }
 
-    /// The controls of the keys and of the gamepad together: the stick steers while it is
-    /// moved, and the pedal that is pressed farther counts. At its end the stick asks for as
-    /// much as a held key does, a little over what dry tyres hold at that speed.
+    /// The controls of the keys and of the gamepad together: of the steering and of each pedal
+    /// the one that asks for more counts, and the key when both ask for the same. At its end
+    /// the stick asks for as much as a held key does, a little over what dry tyres hold at that
+    /// speed.
     #[must_use]
     pub fn with(&self, keys: Controls, speed: f32) -> Controls {
-        let steer = if self.stick == 0.0 {
-            keys.steer
+        let by_stick = -self.stick.signum() * self.stick.abs().powf(CURVE) * reach(speed);
+        let steer = if by_stick.abs() > keys.steer.abs() {
+            by_stick
         } else {
-            -self.stick.signum() * self.stick.abs().powf(CURVE) * reach(speed)
+            keys.steer
         };
         Controls {
             steer,
@@ -112,6 +114,7 @@ mod tests {
     use vibe_engine::input::{GamepadAxis, GamepadChange};
 
     use super::*;
+    use crate::driving::{Driver, KeySteering};
 
     const KEYS: Controls = Controls {
         steer: 0.4,
@@ -158,9 +161,63 @@ mod tests {
         assert!(asked.is_there && !asked.drives());
         assert_eq!(asked.with(KEYS, 30.0), KEYS);
 
-        let (axis, value) = (GamepadAxis::LeftStickX, 0.6);
+        let (axis, value) = (GamepadAxis::LeftStickX, 1.0);
         pads.process(0, GamepadChange::Axis { axis, value });
-        assert!(Asked::of(&pads).with(KEYS, 30.0).steer < 0.0, "it moved");
+        assert!(Asked::of(&pads).with(KEYS, 0.0).steer < 0.0, "it moved");
+    }
+
+    /// A stick pushed straight on leaves its dead zone with a hair to one side.
+    #[test]
+    fn a_stick_pushed_straight_on_leaves_the_steering_to_a_held_key() {
+        let mut pads = Gamepads::default();
+        pads.process(0, GamepadChange::Connected);
+        for (axis, value) in [
+            (GamepadAxis::LeftStickX, 0.01),
+            (GamepadAxis::LeftStickY, 0.25),
+        ] {
+            pads.process(0, GamepadChange::Axis { axis, value });
+        }
+        let asked = Asked::of(&pads);
+        assert!(asked.stick > 0.0, "out of the dead zone: {}", asked.stick);
+        assert_eq!(asked.with(KEYS, 0.0).steer, KEYS.steer);
+        // Alone it steers by that hair, and at its end it goes against a key that asks for less.
+        assert!(asked.with(Controls::default(), 0.0).steer < 0.0);
+        assert!(stick(1.0).with(KEYS, 0.0).steer < 0.0);
+    }
+
+    /// The steering of a key goes back to the middle when the key is released, and the stick
+    /// has it from the frame on in which it asks for more. The wheels follow without a jump.
+    #[test]
+    fn the_stick_has_the_steering_soon_after_a_key_to_the_other_side_is_released() {
+        const FRAME: f32 = 1.0 / 60.0;
+        for (speed, way) in [(5.0, 0.3), (25.0, 0.3), (25.0, 0.9)] {
+            let (mut keys, mut driver) = (KeySteering::default(), Driver::default());
+            // What is asked for in a frame, and where the wheels are after it.
+            let mut frame = |key: f32| {
+                let steer = keys.step(key, speed, FRAME);
+                let asked = stick(-way).with(Controls { steer, ..KEYS }, speed);
+                driver.step(asked, speed, None, FRAME);
+                (asked.steer, driver.steer)
+            };
+            // D is held to its end: it asks for more than the stick, and the car goes right.
+            let held = (0..60).map(|_| frame(-1.0)).last().expect("frames");
+            assert_eq!(held.0, -reach(speed));
+            let after: Vec<(f32, f32)> = (0..60).map(|_| frame(0.0)).collect();
+            let turns = after.iter().position(|(asked, _)| *asked > 0.0);
+            let turns = turns.expect("the stick never had it");
+            // 0.18 s is the whole way back of a key. The wheels may take longer.
+            assert!(turns <= 11, "{turns} frames at {speed} m/s, stick at {way}");
+            assert!(after[..turns].iter().all(|(asked, _)| *asked < 0.0));
+            let last = after[59];
+            assert!(after[turns..].iter().all(|(asked, _)| *asked == last.0));
+            assert!((last.1 - last.0).abs() < 0.01 * reach(speed), "{last:?}");
+            let mut before = held.1;
+            for (asked, wheels) in after {
+                let (way, all) = (wheels - before, asked - before);
+                assert!(way * all >= 0.0 && way.abs() <= 0.5 * all.abs() + 1e-6);
+                before = wheels;
+            }
+        }
     }
 
     #[test]
