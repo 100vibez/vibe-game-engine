@@ -153,7 +153,17 @@ fn draw_views(
 ) -> Result<(), String> {
     let solids = collision::read(&collision::folder_of(pack))?;
     for &station in stations {
-        let sim = settled(&solids, route.recovery(station));
+        // Local only: 0 is the start line itself, and 1280 where the car rests at the end.
+        let place = if station == 0.0 {
+            route.start
+        } else if station > route.kept.1 {
+            let mut free = route.clone();
+            free.kept.1 = route.end;
+            free.recovery(station)
+        } else {
+            route.recovery(station)
+        };
+        let sim = settled(&solids, place);
         let stands = sim.transform();
         let seen = Seen {
             entity: sim.car,

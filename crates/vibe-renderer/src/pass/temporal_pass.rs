@@ -69,6 +69,21 @@ impl TemporalPass {
             shader_file!("temporal_glow.wgsl"),
         ]
         .concat();
+        // Local only: VIBE_TAA_SHOW=raw gives the frames as they came, memory what a pixel remembers.
+        let plain = "textureStore(result, pixel, vec4<f32>(round_to_half(light), for_bloom));";
+        assert!(source.contains(plain));
+        let source = match std::env::var("VIBE_TAA_SHOW").as_deref() {
+            Ok("raw") => source.replace(
+                plain,
+                "textureStore(result, pixel, vec4<f32>(textureLoad(current, pixel, 0).rgb, 0.0));",
+            ),
+            Ok("memory") => source.replace(
+                plain,
+                "textureStore(result, pixel, vec4<f32>(f32(countOneBits(memory & ALL_PLACES)), \
+                 f32((memory >> PLACES) & PROOF_BITS), f32(memory >> HOLD_PLACE), 0.0));",
+            ),
+            _ => source,
+        };
         let module = create_shader_module(device, &source, "Temporal Anti-Aliasing");
         let layout = create_layout(device);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

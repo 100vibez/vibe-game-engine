@@ -332,6 +332,7 @@ pub(crate) fn draw(
     let file = to.with_extension("png");
     let picture = renderer.render(BEFORE)?;
     picture.save(&file).map_err(|error| error.to_string())?;
+    series(renderer, &to.with_extension("series"))?;
     let start = Instant::now();
     renderer.run(TIMED)?;
     let frame = start.elapsed().as_secs_f64() * 1000.0 / f64::from(TIMED);
@@ -349,4 +350,29 @@ pub(crate) fn draw(
         }
     }
     Ok(())
+}
+
+/// Local only: STILL_SERIES="x y wide high frames" writes the light of a part of the next frames, as
+/// 32-bit floats, red green blue.
+fn series(renderer: &mut HeadlessRenderer, to: &Path) -> Result<(), String> {
+    let Ok(asked) = std::env::var("STILL_SERIES") else {
+        return Ok(());
+    };
+    let of: Vec<u32> = asked.split(' ').filter_map(|n| n.parse().ok()).collect();
+    let [x, y, wide, high, frames] = of[..] else {
+        return Err("STILL_SERIES has five numbers".to_owned());
+    };
+    let mut bytes = Vec::new();
+    for _ in 0..frames {
+        let picture = renderer.render_hdr(1)?;
+        for row in y..y + high {
+            for column in x..x + wide {
+                let pixel = picture.get_pixel(column, row);
+                for part in 0..3 {
+                    bytes.extend_from_slice(&pixel[part].to_le_bytes());
+                }
+            }
+        }
+    }
+    std::fs::write(to, bytes).map_err(|error| error.to_string())
 }
