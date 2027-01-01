@@ -22,14 +22,11 @@ pub const HELD: Controls = Controls {
 };
 
 /// The route and the solid things of the pack that `COPPER_ROUTE` names.
-pub fn pack() -> Option<(Route, Solids)> {
-    let Some(folder) = route::folder() else {
-        println!("COPPER_ROUTE names no pack: this drive was NOT run");
-        return None;
-    };
+pub fn pack() -> (Route, Solids) {
+    let folder = route::folder().expect("COPPER_ROUTE names the folder of the pack");
     let route = route::read(&folder).expect("the route of the pack");
     let solids = collision::read(&collision::folder_of(&folder)).expect("its solid things");
-    Some((route, solids))
+    (route, solids)
 }
 
 /// The solid things with the ranges whose name begins with one of `named` as hulls: the

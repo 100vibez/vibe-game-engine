@@ -40,11 +40,9 @@ fn held_into(sim: &mut Sim, steps: usize) -> (f32, f32, f64) {
 }
 
 #[test]
+#[ignore = "needs the pack of Fern Weir, which is not in the repository: COPPER_ROUTE=<pack>"]
 fn the_wheel_held_into_a_wall_of_the_pack_does_not_stop_the_car_at_a_joint() {
-    let Some(folder) = route::folder() else {
-        println!("COPPER_ROUTE names no pack: this drive was NOT run");
-        return;
-    };
+    let folder = route::folder().expect("COPPER_ROUTE names the folder of the pack");
     let route = route::read(&folder).expect("the route of the pack");
     let solids = collision::read(&collision::folder_of(&folder)).expect("its solid things");
     let mut sim = Sim::on_solids(&solids, route.start);

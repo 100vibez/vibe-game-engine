@@ -13,7 +13,7 @@
 //! the stills.
 //!
 //! These drives need a pack: `COPPER_ROUTE=<pack> cargo test --release -p copper-cut --test
-//! views -- --nocapture`. Without one they say that they were not run.
+//! views -- --ignored --nocapture`. Without one they are ignored.
 
 mod offered;
 mod scraping;
@@ -451,10 +451,9 @@ fn drive(sim: &mut Sim, route: &Route, speed: f64) -> (Vec<Watched>, f64) {
 }
 
 #[test]
+#[ignore = "needs the pack of Fern Weir, which is not in the repository: COPPER_ROUTE=<pack>"]
 fn every_view_keeps_its_limits_on_the_whole_route() {
-    let Some((route, solids)) = pack() else {
-        return;
-    };
+    let (route, solids) = pack();
     let mut faults = 0;
     for speed in [14.0, 25.0] {
         let mut sim = among(&route, &solids);
@@ -474,10 +473,9 @@ fn every_view_keeps_its_limits_on_the_whole_route() {
 }
 
 #[test]
+#[ignore = "needs the pack of Fern Weir, which is not in the repository: COPPER_ROUTE=<pack>"]
 fn every_view_keeps_its_limits_in_the_scrapes() {
-    let Some((route, solids)) = pack() else {
-        return;
-    };
+    let (route, solids) = pack();
     let mut sim = among(&route, &solids);
     let (mut faults, mut of_the_coming) = (0, 0);
     for place in [(110.0, 1.0), (960.0, 1.0)] {

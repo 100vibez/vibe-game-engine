@@ -1,8 +1,8 @@
 //! The car on the route of a pack, with the solid things of the pack: driven from the start
 //! to the end in its lane, and driven off the road to both sides.
 //!
-//! The pack is not in the repository. These drives run when `COPPER_ROUTE` names its
-//! folder, and say so when it does not.
+//! The pack is not in the repository. These drives are ignored without it, and
+//! run with `COPPER_ROUTE=<pack> cargo test -p copper-cut --test route_drive -- --ignored`.
 
 use copper_cut::collision::{self, Solids};
 use copper_cut::driving::Controls;
@@ -17,14 +17,11 @@ const FULL: Controls = Controls {
     brake: 0.0,
 };
 
-fn pack() -> Option<(Route, Solids)> {
-    let Some(folder) = route::folder() else {
-        println!("COPPER_ROUTE names no pack: this drive was NOT run");
-        return None;
-    };
+fn pack() -> (Route, Solids) {
+    let folder = route::folder().expect("COPPER_ROUTE names the folder of the pack");
     let route = route::read(&folder).expect("the route of the pack");
     let solids = collision::read(&collision::folder_of(&folder)).expect("its solid things");
-    Some((route, solids))
+    (route, solids)
 }
 
 /// The car at the start of a route, standing on its wheels.
@@ -38,10 +35,9 @@ fn at_the_start(route: &Route, solids: &Solids) -> Sim {
 }
 
 #[test]
+#[ignore = "needs the pack of Fern Weir, which is not in the repository: COPPER_ROUTE=<pack>"]
 fn the_car_stands_at_the_start_of_the_route_in_its_lane() {
-    let Some((route, solids)) = pack() else {
-        return;
-    };
+    let (route, solids) = pack();
     let mut sim = at_the_start(&route, &solids);
     let settled = sim.transform().position;
     for _ in 0..180 {
@@ -99,10 +95,9 @@ fn along(route: &Route, solids: &Solids, pace: f64) -> Along {
 }
 
 #[test]
+#[ignore = "needs the pack of Fern Weir, which is not in the repository: COPPER_ROUTE=<pack>"]
 fn the_car_drives_the_route_from_the_start_to_the_end_in_its_lane() {
-    let Some((route, solids)) = pack() else {
-        return;
-    };
+    let (route, solids) = pack();
     for pace in [14.0, 25.0] {
         let found = along(&route, &solids, pace);
         println!("pace {pace} m/s to {}: {found:?}", route.end);
@@ -145,10 +140,9 @@ fn off_the_road(sim: &mut Sim, route: &Route, station: f64, side: f32) -> f64 {
 }
 
 #[test]
+#[ignore = "needs the pack of Fern Weir, which is not in the repository: COPPER_ROUTE=<pack>"]
 fn driven_off_the_road_to_either_side_the_car_stays_in_the_world() {
-    let Some((route, solids)) = pack() else {
-        return;
-    };
+    let (route, solids) = pack();
     let mut sim = at_the_start(&route, &solids);
     let stations = (0..).map(|n| 30.0 + 90.0 * f64::from(n));
     let places = stations.take_while(|station| *station < route.end);
@@ -172,15 +166,12 @@ fn driven_off_the_road_to_either_side_the_car_stays_in_the_world() {
 }
 
 #[test]
+#[ignore = "needs the pack of Fern Weir, which is not in the repository: COPPER_ROUTE=<pack>"]
 fn the_barrier_at_the_end_of_the_drive_is_not_passed() {
-    let Some((route, solids)) = pack() else {
-        return;
-    };
+    let (route, solids) = pack();
     // A pack without barriers ends where its road is drawn, and has nothing to stop at.
-    if (route.end - route.kept.1 - 20.0).abs() > 1.0e-6 {
-        println!("the pack has no barrier at its end: this drive was NOT run");
-        return;
-    }
+    let before = route.end - route.kept.1;
+    assert!((before - 20.0).abs() < 1.0e-6, "the pack has no barrier");
     let mut sim = at_the_start(&route, &solids);
     // Nobody is put back within 20 m of the barrier; this drive begins 80 m before it.
     let mut nearer = route.clone();
