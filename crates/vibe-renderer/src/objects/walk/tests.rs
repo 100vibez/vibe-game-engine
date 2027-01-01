@@ -121,6 +121,7 @@ fn object(
         seen: true,
         cast_shadows: true,
         hides_repeats: false,
+        ground: None,
         is_water: false,
         row,
         local: BALL,
