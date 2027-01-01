@@ -195,8 +195,7 @@ fn fs_lit(in: GlyphVertex) -> GlyphPixel {
     let normal = normalize(cross(place[0].xyz, place[1].xyz));
     surface.normal = select(-normal, normal, dot(normal, surface.viewer) > 0.0);
     surface.flat_normal = surface.normal;
-    // No more light than arrives, as every lit surface (REQ-RND-172)
-    surface.albedo = min(color.rgb, vec3<f32>(1.0));
+    surface.albedo = color.rgb;
     surface.metallic = 0.0;
     surface.roughness = 1.0;
     surface.emissive = vec3<f32>(0.0);

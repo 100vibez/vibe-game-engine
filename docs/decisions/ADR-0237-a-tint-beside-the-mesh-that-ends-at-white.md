@@ -40,19 +40,19 @@ Which colours end at white was decided by the coordinator on 1 January 2027, on 
 - **`Tint { color: Vec3 }` is a public component of `vibe-renderer`** (option 1), with `Tint::new` and `Tint::factor`. Scene files have it under the name `Tint`, and the editor shows a colour.
 - **`ModelUniformPbr::tint` writes it into the row of an object**, after `set_light_through`: it multiplies the colour, and the share that a thin surface passes. The glow and the alpha stay.
 - **Numbers above 1 are allowed, and the product with the picture ends at white** (option 2), for what is reflected and for what passes. The shaders do it after they have read the pictures. A colour that is cut before its picture is read would be darker than the tint says.
-- **Every colour of a surface ends at white, with a tint or without** (option 3 of the last list), in the same way in deferred and in forward lighting, in the view without light, for what is seen through, for the water of `LevelWater`, and for a text that the scene lights. White is the linear colour 1, before any light.
+- **Every colour of a surface ends at white, with a tint or without** (option 3 of the last list), in the same way in deferred and in forward lighting, in the view without light, for what is seen through, for the water of `LevelWater`, and for a text that the scene lights. `light_of` in `shaders/surface/shared.wgsl` does it for every surface that is lit with it. White is the linear colour 1, before any light.
 - **A channel that is negative or not finite counts as 1, and is written as 1.** JSON has no word for such a number, and one channel would make the component unreadable.
 - **What the surfaces send back is compared by entity and part** to find out whether a reflection probe has to be drawn again, with the light that passes. All levels of detail are compared, as a probe chooses its levels by itself. The order of the objects changes when an entity gets or loses a component, so it says nothing.
 
 ### Where a colour ends at white
 
-**The rule for the next surface:** end its colour at white before `light_of` in `shaders/surface/shared.wgsl` gets it. A test, `req_rnd_172_every_lit_surface_ends_its_colour_at_white`, holds the list of the places that give a colour to be lit, and fails for one that is not in it. `light_of` itself does not do it: then the pictures of scenes without any colour above white changed, as the driver made another program of it.
+**The rule for the next surface:** light it through `light_of` in `shaders/surface/shared.wgsl`, or ask `at_most_white` there for its colour yourself.
 
 | Shader that reads a base colour | Where it ends |
 |---|---|
-| `gbuffer.wgsl`, before the share for reflections is mixed, and with it `surface/deferred.wgsl`; `surface/forward.wgsl`; `glow_beside.wgsl`, for a pane in front of a glow; `material_debug.wgsl`, the view without light | `up_to_white` in `texture_mapping.wgsl` |
-| `surface/level_water.wgsl` | At its vertices, after the product of the row |
-| `surface/text.wgsl`, for a text that the scene lights | Before it is lit |
+| `surface/forward.wgsl`, `surface/deferred.wgsl`, `surface/text.wgsl` for a text that the scene lights, and level water without a mirrored view | `light_of` |
+| `surface/level_water.wgsl`, which also lights itself | `at_most_white`, at its vertices |
+| `gbuffer.wgsl`, before the share for reflections is mixed; `glow_beside.wgsl`, for a pane in front of a glow; `material_debug.wgsl`, the view without light | `up_to_white` in `texture_mapping.wgsl` |
 | Reflections of the screen | They read the colour that `gbuffer.wgsl` has ended |
 | Bounced light and the open sky | The colour is packed into 8 bits from 0 to 1 (`gi/bvh.rs`) |
 | Shadows, motion, depth, overdraw and wireframe | They read only places and the alpha |

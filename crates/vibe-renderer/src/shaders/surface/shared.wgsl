@@ -432,17 +432,25 @@ var<private> through_pane: vec3<f32>;
 // What the surface passes to its far side, spread evenly (the slot `light_through`).
 var<private> light_passing: vec3<f32>;
 
+/// The colour of a surface before it is lit: it sends back no more light than arrives
+/// (REQ-RND-172). `light_of` asks it for every surface, and what lights one without `light_of` has to
+/// ask it too.
+fn at_most_white(colour: vec3<f32>) -> vec3<f32> {
+    return min(colour, vec3<f32>(1.0));
+}
+
 fn light_of(surface: Surface) -> vec3<f32> {
+    let colour = at_most_white(surface.albedo);
     let N = surface.normal;
     let V = surface.viewer;
     // What a thin surface passes on, it does not reflect. The largest channel is taken,
     // since a pixel holds the share by colour and not the factor of the file (ADR-0225).
     light_passing = passing(surface);
     let kept = 1.0 - max(light_passing.r, max(light_passing.g, light_passing.b));
-    let albedo = surface.albedo * (1.0 - transmission) * kept;
+    let albedo = colour * (1.0 - transmission) * kept;
     let metallic = surface.metallic;
     let roughness = clamp(surface.roughness, MIN_ROUGHNESS, 1.0);
-    let F0 = mix(vec3<f32>(DIELECTRIC_F0), surface.albedo, metallic);
+    let F0 = mix(vec3<f32>(DIELECTRIC_F0), colour, metallic);
     flat_normal = surface.flat_normal;
     energy = surface_energy(max(dot(N, V), 1e-4), roughness, F0);
     look_begins(surface);
@@ -478,7 +486,7 @@ fn light_of(surface: Surface) -> vec3<f32> {
     let glow = under_coat(surface.emissive);
     // The background already contains the light between the eye and the
     // pane. Add back just the share lost when tinting that background.
-    through_pane = under_coat(transmission * (1.0 - metallic) * energy.entered * surface.albedo);
+    through_pane = under_coat(transmission * (1.0 - metallic) * energy.entered * colour);
     var air = air_between(surface.position);
     air.light *= 1.0 - through_pane;
     var foggy = through_air(light + glow, air);
