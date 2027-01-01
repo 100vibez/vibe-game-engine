@@ -8,7 +8,9 @@ use crate::common::*;
 use crate::text_on_screen::screen::{have_color, linear, near, pixels_of, Ink};
 use vibe_engine::math::Vec3;
 use vibe_engine::prelude::*;
-use vibe_engine::renderer::{OutputSettings, RenderConfig, ScreenPlace, Tonemapping};
+use vibe_engine::renderer::{
+    DebugVisualization, OutputSettings, RenderConfig, ScreenPlace, Tonemapping,
+};
 
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
@@ -149,6 +151,37 @@ fn req_rnd_172_the_colour_of_a_lit_text_ends_at_white() {
     let [half, white, above] = [0.5, 1.0, 2.0].map(&mut light);
     assert!(white > 1.9 * half, "{half}, {white}");
     assert!((above / white - 1.0).abs() < 0.01, "{above}, {white}");
+}
+
+// REQ-RND-172, criterion 6: also in the views that show the colours without the light
+#[test]
+fn req_rnd_172_the_colour_of_a_lit_text_ends_at_white_without_light() {
+    for view in [DebugVisualization::Unlit, DebugVisualization::Wireframe] {
+        let mut config = RenderConfig::default();
+        config.debug.mode = Some(view);
+        let mut stage = require_gpu!(Stage::new(&config));
+        for alpha in [0.5, 1.0] {
+            let mut light = |green: f32, shines: bool| {
+                let mut look = TextLook::new(2.0);
+                look.color = [0.3, green, 0.2, alpha];
+                let text = TextInWorld::new("H").with_look(look);
+                let text = if shines { text.shining(1.0) } else { text };
+                stage.alone(text, Transform::default())
+            };
+            let [half, white, above] = [0.5, 1.0, 2.0].map(|green| light(green, false));
+            // Also at the edges, which are as bright as white only in part.
+            let brighter = above.green().zip(white.green());
+            let brighter = brighter.filter(|(above, white)| (above - white).abs() > 0.001);
+            assert_eq!(brighter.count(), 0, "{view:?}, alpha {alpha}");
+
+            let (half, white) = (brightest(&half), brightest(&white));
+            let what = format!("{view:?}, alpha {alpha}: {half}, {white}");
+            assert!(white - half > 0.45 * alpha, "{what}");
+            // What shines has no end: its colour is its light.
+            let shining = brightest(&light(2.0, true));
+            assert!(shining - white > 0.9 * alpha, "{what}, {shining}");
+        }
+    }
 }
 
 #[test]

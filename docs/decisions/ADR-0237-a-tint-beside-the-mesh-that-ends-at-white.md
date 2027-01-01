@@ -52,6 +52,7 @@ Which colours end at white was decided by the coordinator on 1 January 2027, on 
 |---|---|
 | `surface/forward.wgsl`, `surface/deferred.wgsl`, `surface/text.wgsl` for a text that the scene lights, and level water without a mirrored view | `light_of` |
 | `surface/level_water.wgsl`, which also lights itself | `at_most_white`, at its vertices |
+| `surface/text.wgsl`, for the same text in the debug views without light and with wires, which return before `light_of` | `at_most_white`. Before this decision they had no end either |
 | `gbuffer.wgsl`, before the share for reflections is mixed; `glow_beside.wgsl`, for a pane in front of a glow; `material_debug.wgsl`, the view without light | `up_to_white` in `texture_mapping.wgsl` |
 | Reflections of the screen | They read the colour that `gbuffer.wgsl` has ended |
 | Bounced light and the open sky | The colour is packed into 8 bits from 0 to 1 (`gi/bvh.rs`) |
