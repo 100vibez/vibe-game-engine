@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(row.texture_params[0], flags as f32);
     }
 
-    // REQ-RND-154, criterion 3
+    // REQ-RND-172, criteria 2, 5 and 6
     #[test]
     fn req_rnd_172_a_tint_works_on_the_share_and_not_on_a_glow() {
         let mut row = glowing();

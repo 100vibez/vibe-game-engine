@@ -93,7 +93,9 @@ fn ground_colour(base: vec4<f32>, uv: vec2<f32>, mode: f32, weight: f32) -> vec4
     let t = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), fract(at));
     let a = mix(grain(cell), grain(cell + vec2<i32>(1, 0)), t.x);
     let b = mix(grain(cell + vec2<i32>(0, 1)), grain(cell + vec2<i32>(1, 1)), t.x);
-    return vec4<f32>(base.rgb * (1.0 + 0.05 * weight * mix(a, b, t.y)), base.a);
+    // The brightest grain of the largest number would be infinite, and that times black is no number.
+    let colour = min(base.rgb, vec3<f32>(3.2e38));
+    return vec4<f32>(colour * (1.0 + 0.05 * weight * mix(a, b, t.y)), base.a);
 }
 
 // The normal map that is bound holds X and Y with a sign, from -1 to 1, and not from 0 to 1:

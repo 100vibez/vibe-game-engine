@@ -8,7 +8,7 @@ Compare shading and transparency in the [Feature Matrix](https://github.com/100v
 
 | Field | Default | Meaning |
 |---|---|---|
-| `base_color` | White, opaque | Surface colour, with opacity in alpha. A colour above white ends at white; what should shine uses `emissive` |
+| `base_color` | White, opaque | Surface colour, with opacity in alpha. After texture and tint, each linear RGB channel stops at 1 before lighting, even without a tint, so use `emissive` for light the surface gives off |
 | `metallic` | `0.0` | `0` for plastic, wood or stone; `1` for metal |
 | `roughness` | `0.5` | `0` for a mirror, `1` for a matte surface |
 | `clearcoat` | `0.0` | How much of a [clear layer](#a-clear-coat) lies over the surface, as on the paint of a car |
@@ -267,7 +267,7 @@ A wood of a few tree models looks like copies when every tree has the same colou
 "Tint": { "color": [0.95, 0.9, 0.7] }
 ```
 
-The three numbers are linear, and white changes nothing. A number above 1 makes the colour brighter than that of the material, up to white ([ADR-0237](../decisions/ADR-0237-a-tint-beside-the-mesh-that-ends-at-white.md)). The light through a leaf takes the tint too, and so does the light that the model bounces. The emission and the transparency stay. The model keeps its materials, which a `Material` on the entity would replace. Placements that differ only in their tint are still drawn together, so a tint for each tree costs no draws.
+The three numbers are linear, and white changes nothing. A number above 1 makes the colour brighter than that of the material. After texture and tint, each linear RGB channel stops at 1 before lighting, even without a tint, so use `emissive` for light the surface gives off ([ADR-0237](../decisions/ADR-0237-a-tint-beside-the-mesh-that-ends-at-white.md)). The light through a leaf takes the tint too, and so does the light that the model bounces. The emission and the transparency stay. The model keeps its materials, which a `Material` on the entity would replace. Placements that differ only in their tint are still drawn together, so a tint for each tree costs no draws.
 
 ## Looks: light in bands
 

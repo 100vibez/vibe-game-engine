@@ -136,6 +136,21 @@ fn req_text_006_5_a_lit_text_is_as_bright_as_a_wall() {
     );
 }
 
+// REQ-RND-172, criterion 6: a colour above white ends at white, as that of a wall does
+#[test]
+fn req_rnd_172_the_colour_of_a_lit_text_ends_at_white() {
+    let mut stage = require_gpu!(in_the_sun(2.0));
+    let mut light = |green: f32| {
+        let mut look = TextLook::new(2.0);
+        look.color = [0.3, green, 0.2, 1.0];
+        let text = TextInWorld::new("H").with_look(look);
+        brightest(&stage.alone(text, Transform::default()))
+    };
+    let [half, white, above] = [0.5, 1.0, 2.0].map(&mut light);
+    assert!(white > 1.9 * half, "{half}, {white}");
+    assert!((above / white - 1.0).abs() < 0.01, "{above}, {white}");
+}
+
 #[test]
 fn req_text_006_5_objects_cast_shadows_on_a_lit_text() {
     let picture = |shadows: bool| {

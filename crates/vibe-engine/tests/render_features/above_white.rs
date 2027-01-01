@@ -124,6 +124,24 @@ fn req_rnd_172_the_grains_of_a_white_ground_end_at_white() {
     }
 }
 
+// REQ-RND-172, criterion 6: the brightest grain of the largest colour is still a number, so a black
+// picture on it stays black
+#[test]
+fn req_rnd_172_a_black_picture_on_a_ground_of_the_largest_colour_stays_black() {
+    let black = split_texture("rnd172-black", [0, 0, 0, 255], [0, 0, 0, 255]);
+    for surface in WAYS {
+        for red in [2.0, 3.3e38, f32::MAX] {
+            let ground = Material {
+                texture_mapping: TextureMapping::Ground,
+                base_color_texture: Some(black.clone()),
+                ..rough(Vec3::new(red, 0.3, 0.2), 1.0, 0.0)
+            };
+            let (_, [_, most]) = require_gpu!(face(ground, surface));
+            assert!(most < 0.02, "{surface:?}, red {red}: {most}");
+        }
+    }
+}
+
 // REQ-RND-172, criterion 6: a reflection of the screen takes what a metal reflects from a number of
 // its own, which is mixed from the colour before that is stored
 #[test]

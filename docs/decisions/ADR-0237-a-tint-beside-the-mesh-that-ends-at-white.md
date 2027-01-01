@@ -40,18 +40,34 @@ Which colours end at white was decided by the coordinator on 1 January 2027, on 
 - **`Tint { color: Vec3 }` is a public component of `vibe-renderer`** (option 1), with `Tint::new` and `Tint::factor`. Scene files have it under the name `Tint`, and the editor shows a colour.
 - **`ModelUniformPbr::tint` writes it into the row of an object**, after `set_light_through`: it multiplies the colour, and the share that a thin surface passes. The glow and the alpha stay.
 - **Numbers above 1 are allowed, and the product with the picture ends at white** (option 2), for what is reflected and for what passes. The shaders do it after they have read the pictures. A colour that is cut before its picture is read would be darker than the tint says.
-- **Every colour of a surface ends at white, with a tint or without** (option 3 of the last list), in the same way in deferred and in forward lighting, in the view without light, and for what is seen through. White is the linear colour 1, before any light.
+- **Every colour of a surface ends at white, with a tint or without** (option 3 of the last list), in the same way in deferred and in forward lighting, in the view without light, for what is seen through, for the water of `LevelWater`, and for a text that the scene lights. `light_of` in `shaders/surface/shared.wgsl` does it for every surface that is lit with it. White is the linear colour 1, before any light.
 - **A channel that is negative or not finite counts as 1, and is written as 1.** JSON has no word for such a number, and one channel would make the component unreadable.
 - **What the surfaces send back is compared by entity and part** to find out whether a reflection probe has to be drawn again, with the light that passes. All levels of detail are compared, as a probe chooses its levels by itself. The order of the objects changes when an entity gets or loses a component, so it says nothing.
+
+### Where a colour ends at white
+
+**The rule for the next surface:** light it through `light_of` in `shaders/surface/shared.wgsl`, or ask `at_most_white` there for its colour yourself.
+
+| Shader that reads a base colour | Where it ends |
+|---|---|
+| `surface/forward.wgsl`, `surface/deferred.wgsl`, `surface/text.wgsl` for a text that the scene lights, and level water without a mirrored view | `light_of` |
+| `surface/level_water.wgsl`, which also lights itself | `at_most_white`, at its vertices |
+| `gbuffer.wgsl`, before the share for reflections is mixed; `glow_beside.wgsl`, for a pane in front of a glow; `material_debug.wgsl`, the view without light | `up_to_white` in `texture_mapping.wgsl` |
+| Reflections of the screen | They read the colour that `gbuffer.wgsl` has ended |
+| Bounced light and the open sky | The colour is packed into 8 bits from 0 to 1 (`gi/bvh.rs`) |
+| Shadows, motion, depth, overdraw and wireframe | They read only places and the alpha |
+| Sprites, a text that shines, the unlit pipeline | Not lit by the scene: their colour is their light |
+
+Not covered: the small pictures of models in the editor (`mesh_thumbnail.wgsl` of `vibe-editor`). They are a preview with lamps of their own and a soft end, and not a lit surface of a game.
 
 ## Consequences
 
 - The colour of the row has no room left for a meaning above 1. A row with a tint is not a material that sends back more than arrives.
 - Bounced light has the mean colour of a picture times the tint, cut at white. Where a part of a picture is cut, its mean is a little brighter there than in the picture on the screen.
 - `objects/changes.rs` compares places and shapes, and `objects/part_lights.rs` the light. A new kind of light of a surface has to be added to `light_of` there.
-- A material whose own colour is above 1 gets darker in forward lighting than before, also without a tint, and so does one that is seen through in a deferred scene. A part of a metal above 1 mirrors less in deferred lighting, where the mirrored share was mixed from the colour before its end. The pattern of a ground that is almost white loses its brightest grains in forward lighting. What should shine has an emission.
+- A material whose own colour is above 1 gets darker in forward lighting than before, also without a tint, and so does one that is seen through in a deferred scene. A part of a metal above 1 mirrors less in deferred lighting, where the mirrored share was mixed from the colour before its end. The pattern of a ground that is almost white loses its brightest grains in forward lighting. Level water above 1, and a lit text above 1, get darker in both ways of lighting. What should shine has an emission.
 - Adding a white `Tint` draws no probe again. Before, it could, as the order of the objects changed.
 
 ## Evidence
 
-`crates/vibe-renderer/src/tint.rs`, `pbr/through.rs`, `shaders/texture_mapping.wgsl` and `objects/part_lights.rs`; the tests that REQ-RND-172 names.
+`crates/vibe-renderer/src/tint.rs`, `pbr/through.rs`, `shaders/texture_mapping.wgsl`, `shaders/surface/level_water.wgsl` and `objects/part_lights.rs`; the tests that REQ-RND-172 names.
