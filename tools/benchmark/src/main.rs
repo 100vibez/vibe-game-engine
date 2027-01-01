@@ -21,7 +21,7 @@ use options::Options;
 use report::{Pass, Report, Run};
 use scenes::Scene;
 use vibe_engine::render::HeadlessRenderer;
-use vibe_engine::renderer::{RenderConfig, Surface};
+use vibe_engine::renderer::{RenderConfig, RenderContext, Surface};
 
 /// Frames that are drawn before the first one that counts.
 const WARM_UP: u32 = 450;
@@ -41,6 +41,8 @@ fn main() -> ExitCode {
 }
 
 fn run(arguments: &[String]) -> Result<(), String> {
+    // Kept open, so that the loader does not load the GPU driver again for every renderer (#1772)
+    let _driver = RenderContext::instance();
     if let [command, before, after] = arguments {
         if command == "compare" {
             return report::compare(before, after);
