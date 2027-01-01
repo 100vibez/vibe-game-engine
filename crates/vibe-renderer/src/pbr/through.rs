@@ -44,6 +44,9 @@ impl ModelUniformPbr {
     /// The shaders end them at white, after they have read the pictures, which can make them darker
     /// again. A white tint changes nothing.
     pub fn tint(&mut self, factor: glam::Vec3) {
+        if factor == glam::Vec3::ONE {
+            return;
+        }
         let multiply = |numbers: &mut [f32]| {
             for (number, factor) in numbers.iter_mut().zip(factor.to_array()) {
                 *number = (*number * factor).min(LARGEST_PRODUCT);
@@ -53,10 +56,8 @@ impl ModelUniformPbr {
         if self.is_thin() {
             multiply(&mut self.emissive_color[..3]);
         }
-        if factor != glam::Vec3::ONE {
-            let flags = self.texture_params[0] as u32;
-            self.set_texture_flags(flags | TextureFlags::ENDS_AT_WHITE);
-        }
+        let flags = self.texture_params[0] as u32;
+        self.set_texture_flags(flags | TextureFlags::ENDS_AT_WHITE);
     }
 
     /// Whether the surface is a thin one that passes light to its far side.
@@ -137,9 +138,14 @@ mod tests {
         let light = vast.base_color.iter().chain(&vast.emissive_color);
         assert!(light.into_iter().all(|number| (number * 2.0).is_finite()));
 
-        let mut plain = glowing();
-        plain.tint(Vec3::ONE);
-        assert_eq!(bytemuck::bytes_of(&plain), bytemuck::bytes_of(&glowing()));
+        // White changes no number, however large.
+        vast.base_color = [2e30, f32::INFINITY, 0.0, 1.0];
+        vast.emissive_color[0] = 2e30;
+        for row in [glowing(), vast] {
+            let mut white = row;
+            white.tint(Vec3::ONE);
+            assert_eq!(bytemuck::bytes_of(&white), bytemuck::bytes_of(&row));
+        }
     }
 
     // REQ-RND-154, criterion 3
