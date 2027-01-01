@@ -6,7 +6,6 @@ use vibe_core::ecs::Entity;
 
 use super::{DrawObject, SurfaceKind};
 use crate::gi::TraceObject;
-use crate::material::TextureFlags;
 use crate::pbr::ModelUniformPbr;
 
 /// The light of every part of the table, by entity and by the number of the part.
@@ -22,7 +21,7 @@ struct PartLight {
     number: u32,
     /// What its row says, at every level of detail: a probe chooses its levels by itself. `None`
     /// for what is only blended, which no probe shows.
-    row: Option<[f32; 8]>,
+    row: Option<[f32; 7]>,
     /// The mean colour and glow with its pictures, which can arrive after the part. Only the parts
     /// that bounced light meets have it.
     mean: Option<[Vec3; 2]>,
@@ -92,12 +91,10 @@ impl PartLight {
     }
 }
 
-/// The colour of a row, its glow or the light that it passes, the strength of the glow, and whether
-/// the colour ends at white.
-fn light_of(row: &ModelUniformPbr) -> [f32; 8] {
+/// The colour of a row, its glow or the light that it passes, and the strength of the glow.
+fn light_of(row: &ModelUniformPbr) -> [f32; 7] {
     let [red, green, blue, _] = row.base_color;
     let [glow_red, glow_green, glow_blue, _] = row.emissive_color;
-    let ends = row.texture_params[0] as u32 & TextureFlags::ENDS_AT_WHITE;
     [
         red,
         green,
@@ -106,6 +103,5 @@ fn light_of(row: &ModelUniformPbr) -> [f32; 8] {
         glow_green,
         glow_blue,
         row.metallic_roughness[2],
-        ends as f32,
     ]
 }

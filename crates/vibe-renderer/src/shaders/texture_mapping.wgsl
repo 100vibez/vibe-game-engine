@@ -130,12 +130,9 @@ fn light_through(row: vec3<f32>, picture: vec4<f32>, flags: u32) -> vec3<f32> {
     return min(row * colour * share, vec3<f32>(1.0));
 }
 
-// The row has a tint that is not white (`TextureFlags::ENDS_AT_WHITE`).
-const ENDS_AT_WHITE: u32 = 524288u;
-
-/// The colour of a surface with its picture (rgb) and its alpha: at most white with a tint, however
-/// it is lit. The surface data of deferred lighting holds no more.
-fn with_tint(colour: vec4<f32>, flags: u32) -> vec4<f32> {
-    let most = min(colour.rgb, vec3<f32>(1.0));
-    return vec4<f32>(select(colour.rgb, most, (flags & ENDS_AT_WHITE) != 0u), colour.a);
+/// The colour of a surface with its picture (rgb) and its alpha: at most white, however it is lit
+/// (REQ-RND-172). A surface sends back no more light than arrives, and the surface data of deferred
+/// lighting holds no more.
+fn up_to_white(colour: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(min(colour.rgb, vec3<f32>(1.0)), colour.a);
 }

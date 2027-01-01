@@ -56,8 +56,6 @@ impl ModelUniformPbr {
         if self.is_thin() {
             multiply(&mut self.emissive_color[..3]);
         }
-        let flags = self.texture_params[0] as u32;
-        self.set_texture_flags(flags | TextureFlags::ENDS_AT_WHITE);
     }
 
     /// Whether the surface is a thin one that passes light to its far side.
@@ -118,17 +116,12 @@ mod tests {
         row.tint(Vec3::new(3.0, 0.5, 1.0));
         assert_eq!(row.base_color, [1.5, 0.25, 0.5, 0.25]);
         assert_eq!(row.emissive_color[..3], glowing().emissive_color[..3]);
-        assert_ne!(
-            row.texture_params[0] as u32 & TextureFlags::ENDS_AT_WHITE,
-            0
-        );
 
         let mut leaf = ModelUniformPbr::default();
         leaf.set_light_through(Vec3::splat(0.5), 0);
         leaf.tint(Vec3::new(0.5, 1.0, 0.0));
         assert_eq!(leaf.light_through(), Vec3::new(0.25, 0.5, 0.0));
-        let flags = TextureFlags::IS_THIN | TextureFlags::ENDS_AT_WHITE;
-        assert_eq!(leaf.texture_params[0] as u32, flags);
+        assert_eq!(leaf.texture_params[0] as u32, TextureFlags::IS_THIN);
 
         // Infinite times the black of a picture would be no number.
         let mut vast = ModelUniformPbr::default();

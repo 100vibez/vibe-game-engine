@@ -8,7 +8,7 @@ Compare shading and transparency in the [Feature Matrix](https://github.com/100v
 
 | Field | Default | Meaning |
 |---|---|---|
-| `base_color` | White, opaque | Surface colour, with opacity in alpha |
+| `base_color` | White, opaque | Surface colour, with opacity in alpha. A colour above white ends at white; what should shine uses `emissive` |
 | `metallic` | `0.0` | `0` for plastic, wood or stone; `1` for metal |
 | `roughness` | `0.5` | `0` for a mirror, `1` for a matte surface |
 | `clearcoat` | `0.0` | How much of a [clear layer](#a-clear-coat) lies over the surface, as on the paint of a car |
