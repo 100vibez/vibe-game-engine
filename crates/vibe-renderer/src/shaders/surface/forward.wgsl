@@ -199,6 +199,7 @@ fn shade(in: VertexOutput, is_front: bool) -> vec4<f32> {
     if has_texture(flags, HAS_BASE_COLOR_TEXTURE) {
         base_color *= read_map(base_color_texture, base_color_sampler, in.uv);
     }
+    base_color = up_to_white(base_color);
     // Holes are cut, and not blended.
     let cutoff = model.texture_params.z;
     if cutoff > 0.0 && base_color.a < cutoff {

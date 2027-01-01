@@ -155,4 +155,37 @@ mod tests {
         pane.set_light_through(Vec3::splat(0.5), 0);
         assert_eq!(bytemuck::bytes_of(&pane), bytemuck::bytes_of(&before));
     }
+
+    // REQ-RND-172, criteria 1 and 6: the next lit surface cannot forget the end at white
+    #[test]
+    fn req_rnd_172_every_lit_surface_ends_its_colour_at_white() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shaders/surface");
+        let mut given = Vec::new();
+        for file in std::fs::read_dir(folder).expect("the shaders of surfaces") {
+            let path = file.expect("a file").path();
+            let name = path
+                .file_name()
+                .expect("a name")
+                .to_string_lossy()
+                .into_owned();
+            let text = std::fs::read_to_string(&path).expect("text");
+            let lines = text.lines().map(str::trim);
+            let lines = lines.filter(|line| line.contains(".albedo = "));
+            given.extend(lines.map(|line| format!("{name}: {line}")));
+        }
+        given.sort();
+        let known = [
+            // gbuffer.wgsl has ended it with `up_to_white`.
+            "deferred.wgsl: surface.albedo = base_color.rgb;",
+            // `up_to_white`, above it.
+            "forward.wgsl: surface.albedo = base_color.rgb;",
+            // At the vertices.
+            "level_water.wgsl: surface.albedo = pixel.base;",
+            "text.wgsl: surface.albedo = min(color.rgb, vec3<f32>(1.0));",
+        ];
+        assert_eq!(
+            given, known,
+            "a colour ends at white before it is lit: see ADR-0237"
+        );
+    }
 }
