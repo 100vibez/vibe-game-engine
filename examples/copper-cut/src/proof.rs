@@ -302,6 +302,7 @@ mod tests {
         app.add_plugin(CorePlugin);
         app.add_plugin(InputPlugin);
         app.insert_resource(Keys::default());
+        app.insert_resource(crate::gamepad::Before::default());
         app.insert_resource(Chase::default());
         // A car that stands on its wheels: the title waits for that.
         app.insert_resource(Driven {

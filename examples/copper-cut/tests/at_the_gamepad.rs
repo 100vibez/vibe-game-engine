@@ -4,6 +4,7 @@
 use copper_cut::chase::Chase;
 use copper_cut::flow::Stage;
 use copper_cut::keyed::Keyed;
+use vibe_engine::core::WindowReport;
 use vibe_engine::input::{GamepadAxis, GamepadButton, GamepadChange};
 use vibe_engine::prelude::*;
 
@@ -16,6 +17,14 @@ fn hold(game: &mut Keyed, axis: GamepadAxis, value: f32) {
 fn tap(game: &mut Keyed, button: GamepadButton) {
     for pressed in [true, false] {
         game.pad(GamepadChange::Button { button, pressed });
+        game.frame();
+    }
+}
+
+/// Presses a key for one frame.
+fn tap_key(game: &mut Keyed, key: KeyCode) {
+    for pressed in [true, false] {
+        game.press(key, pressed);
         game.frame();
     }
 }
@@ -164,6 +173,103 @@ fn a_trigger_or_the_stick_takes_the_car_back_from_the_program() {
         assert!(!game.keys().autopilot, "{axis:?} is moved");
         hold(&mut game, axis, 0.0);
         game.frame();
+    }
+}
+
+/// Nobody pushes a stick quite straight, and a quick hand throws it from one side to the other
+/// between two frames.
+#[test]
+fn the_program_drives_on_through_a_hair_of_steering_but_not_through_a_throw_of_the_stick() {
+    let mut game = driving(120);
+    hold(&mut game, GamepadAxis::RightTrigger, 0.0);
+    // Straight on and out of the dead zone, and then a hair to the right.
+    hold(&mut game, GamepadAxis::LeftStickY, 0.25);
+    tap_key(&mut game, KeyCode::P);
+    for hair in [0.01, -0.01, 0.0, 0.02] {
+        hold(&mut game, GamepadAxis::LeftStickX, hair);
+        game.frame();
+        assert!(game.keys().autopilot, "a hair of {hair}");
+    }
+    hold(&mut game, GamepadAxis::LeftStickY, 0.0);
+
+    for side in [-1.0, 1.0] {
+        // Held to one side while the program is asked to drive, then thrown to the other.
+        hold(&mut game, GamepadAxis::LeftStickX, side);
+        game.frame();
+        if !game.keys().autopilot {
+            tap_key(&mut game, KeyCode::P);
+        }
+        wait(&mut game, 5);
+        assert!(game.keys().autopilot, "held at {side}");
+        hold(&mut game, GamepadAxis::LeftStickX, -side);
+        game.frame();
+        assert!(!game.keys().autopilot, "thrown from {side}");
+    }
+}
+
+/// A stick that is moved slowly is seen too: no frame of it has to begin at rest.
+#[test]
+fn a_stick_that_is_moved_slowly_takes_the_car_back() {
+    let mut game = driving(120);
+    hold(&mut game, GamepadAxis::RightTrigger, 0.0);
+    tap_key(&mut game, KeyCode::P);
+    let at = (0..=50).map(|part| part as f32 / 50.0).find(|way| {
+        hold(&mut game, GamepadAxis::LeftStickX, *way);
+        game.frame();
+        !game.keys().autopilot
+    });
+    let at = at.expect("it was never seen");
+    assert!((0.15..0.3).contains(&at), "seen at {at} of its way");
+}
+
+/// A second gamepad lies on the table with something on its trigger. It comes into the hand when
+/// it is used, and its pedal is then down already.
+#[test]
+fn a_pedal_that_is_down_on_another_gamepad_is_not_pressed_anew() {
+    let mut game = driving(120);
+    hold(&mut game, GamepadAxis::RightTrigger, 0.0);
+    let second = |game: &mut Keyed, change: GamepadChange| {
+        let report = WindowReport::Gamepad { pad: 1, change };
+        game.app.world_mut().send_event(report);
+    };
+    let axis = GamepadAxis::LeftTrigger;
+    second(&mut game, GamepadChange::Connected);
+    second(&mut game, GamepadChange::Axis { axis, value: 0.6 });
+    game.frame();
+    // The first one is in hand again, and the program is asked to drive.
+    tap(&mut game, GamepadButton::North);
+    tap_key(&mut game, KeyCode::P);
+    wait(&mut game, 5);
+    assert!(game.keys().autopilot);
+
+    second(&mut game, GamepadChange::Axis { axis, value: 0.7 });
+    game.frame();
+    assert!(
+        game.keys().controls.brake > 0.5,
+        "the second one is in hand"
+    );
+    assert!(game.keys().autopilot, "its pedal was down before");
+
+    tap(&mut game, GamepadButton::North);
+    for (value, drives_on) in [(0.0, true), (0.6, false)] {
+        second(&mut game, GamepadChange::Axis { axis, value });
+        game.frame();
+        assert_eq!(game.keys().autopilot, drives_on, "its pedal at {value}");
+    }
+}
+
+#[test]
+fn the_program_drives_on_after_a_pause_with_a_pedal_held() {
+    let mut game = driving(120);
+    tap_key(&mut game, KeyCode::P);
+    for _ in 0..2 {
+        tap(&mut game, GamepadButton::Start);
+        assert!(game.flow().is_paused);
+        wait(&mut game, 20);
+        tap(&mut game, GamepadButton::Start);
+        assert!(!game.flow().is_paused);
+        wait(&mut game, 5);
+        assert!(game.keys().autopilot, "the pedal was down all the time");
     }
 }
 

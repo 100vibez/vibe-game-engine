@@ -17,7 +17,7 @@ use vibe_engine::prelude::*;
 use crate::autopilot::Autopilot;
 use crate::chase::{Chase, CHECKS};
 use crate::driving::{is_backwards, Controls, Driver, KeySteering};
-use crate::gamepad::Asked;
+use crate::gamepad::{Asked, Before};
 use crate::gearbox::Gear;
 use crate::road::Course;
 use crate::route::{self, Route};
@@ -42,6 +42,7 @@ impl Plugin for CopperCutPlugin {
             app.insert_resource(Course::first_drive());
         }
         app.insert_resource(Keys::default());
+        app.insert_resource(Before::default());
         app.insert_resource(Waited::default());
         app.insert_resource(Chase::default());
         app.insert_resource(Driven::default());
@@ -107,8 +108,6 @@ pub struct Keys {
     pub steering: KeySteering,
     /// Whether the driver that follows the right lane drives.
     pub autopilot: bool,
-    /// What the gamepad asked for in the frame before.
-    pub(crate) pad: Asked,
     /// Whether the car is put back on the road in this frame, a little before where it is.
     pub back_on_road: bool,
     /// Whether the car goes back to the start in this frame.
@@ -322,7 +321,7 @@ const DRIVES: [KeyCode; 8] = [
 
 /// Reads the keys and the gamepad.
 pub(crate) fn read_keys(
-    (keyboard, pads): (Res<Keyboard>, Res<Gamepads>),
+    (keyboard, pads, mut before): (Res<Keyboard>, Res<Gamepads>, ResMut<Before>),
     (time, driven): (Res<Time>, Res<Driven>),
     mut keys: ResMut<Keys>,
     mut chase: ResMut<Chase>,
@@ -340,10 +339,10 @@ pub(crate) fn read_keys(
         brake: axis(held(KeyCode::ArrowDown, KeyCode::S), false),
     };
     keys.controls = pad.with(by_keys, driven.speed);
-    let before = std::mem::replace(&mut keys.pad, pad);
+    let is_taken_over = before.is_taken_over(&pads);
     if keyboard.just_pressed(KeyCode::P) {
         keys.autopilot = !keys.autopilot;
-    } else if DRIVES.iter().any(|key| keyboard.just_pressed(*key)) || pad.takes_over(&before) {
+    } else if DRIVES.iter().any(|key| keyboard.just_pressed(*key)) || is_taken_over {
         keys.autopilot = false;
     }
     if let Some(view) = views::by_key(&keyboard, chase.view()) {

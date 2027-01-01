@@ -2,6 +2,7 @@
 //! pedals, and a button each for what a driver needs on the way.
 
 use vibe_engine::input::{Gamepad, GamepadButton, Gamepads, Stick};
+use vibe_engine::prelude::*;
 
 use crate::driving::{reach, Controls};
 
@@ -30,6 +31,10 @@ pub const TITLE: (&str, &str) = (
 pub const PAUSED: &str = "A or cross  go on      Select  to the start";
 /// The line under the time at the finish.
 pub const AGAIN: &str = "A or cross  drive again";
+
+/// How far to a side the stick is when somebody means to steer, as a part of its way behind the
+/// dead zone.
+const ASIDE: f32 = 0.1;
 
 /// What the gamepad in hand asks for in a frame. Without one, nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -102,12 +107,24 @@ impl Asked {
         (self.look != (0.0, 0.0)).then_some((self.look.0 * far, -self.look.1 * far))
     }
 
-    /// Whether a pedal or the steering is moved from rest in this frame: who was driven by the
-    /// program until now drives from here on.
+    /// Whether a pedal is pressed from rest in this frame, or the stick moved to a side: who was
+    /// driven by the program until now drives from here on.
+    ///
+    /// As with the keys a fresh press counts. A pedal that is down already takes nothing, also
+    /// when it is pressed farther, until it was let go. A stick that is thrown from one side to
+    /// the other counts, and a hair to the side of one that is pushed straight on does not.
     #[must_use]
-    pub(crate) fn takes_over(&self, before: &Self) -> bool {
+    fn takes_over(&self, before: &Self) -> bool {
         let moves = |now: f32, before: f32| now != 0.0 && before == 0.0;
-        moves(self.stick, before.stick)
+        let side = |stick: f32| {
+            if stick.abs() > ASIDE {
+                stick.signum()
+            } else {
+                0.0
+            }
+        };
+        let steers = side(self.stick);
+        (steers != 0.0 && steers != side(before.stick))
             || moves(self.pedals.0, before.pedals.0)
             || moves(self.pedals.1, before.pedals.1)
     }
@@ -116,6 +133,26 @@ impl Asked {
     #[must_use]
     pub fn drives(&self) -> bool {
         self.enter || self.stick != 0.0 || self.pedals != (0.0, 0.0)
+    }
+}
+
+/// What each gamepad asked for in the frame before, by its number.
+#[derive(Debug, Default)]
+pub struct Before(Vec<(u32, Asked)>);
+resource!(Before);
+
+impl Before {
+    /// Whether the driver takes the car from the program in this frame with the gamepad in hand
+    /// ([`Asked::takes_over`]), and keeps this frame for the next one. A gamepad is asked what it
+    /// did itself: one that comes into the hand with a pedal down has not pressed it anew.
+    pub(crate) fn is_taken_over(&mut self, pads: &Gamepads) -> bool {
+        let now = pads.iter().map(|pad| (pad.id(), Asked::read(pad)));
+        let before = std::mem::replace(&mut self.0, now.collect());
+        let Some(pad) = pads.in_hand() else {
+            return false;
+        };
+        let before = before.iter().find(|(id, _)| *id == pad.id());
+        before.is_some_and(|(_, before)| Asked::read(pad).takes_over(before))
     }
 }
 
