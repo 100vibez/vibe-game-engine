@@ -46,6 +46,7 @@ const EVERY: usize = 2;
 const HELD: [(f32, usize); 3] = [(-1.0, 300), (0.0, 90), (-1.0, 300)];
 
 /// A frame of the drive.
+#[derive(Clone)]
 struct Frame {
     station: f64,
     body: Transform,
@@ -76,6 +77,20 @@ pub fn draw(
     };
     if let (Some(from), Some(to)) = (end("VIBE_LOOK_FROM"), end("VIBE_LOOK_TO")) {
         frames.retain(|frame| (from..to).contains(&frame.station));
+    }
+    // Local only: so many frames around a station, driven, or after them standing there.
+    if let Some(at) = end("VIBE_LOOK_AT") {
+        let count = end("VIBE_LOOK_FRAMES").unwrap_or(600.0) as usize;
+        let there = frames.iter().position(|frame| frame.station >= at);
+        let there = there.ok_or("no such station")?;
+        if std::env::var_os("VIBE_LOOK_STANDS").is_some() {
+            let stands = frames.swap_remove(there);
+            frames = (0..count).map(|_| stands.clone()).collect();
+        } else {
+            let from = there.saturating_sub(count / 2);
+            frames.drain(..from);
+            frames.truncate(count);
+        }
     }
     println!(
         "{} frames, {:.1} s",

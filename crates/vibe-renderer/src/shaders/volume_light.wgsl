@@ -97,6 +97,11 @@ fn toward_viewer(position: vec3<f32>) -> vec3<f32> {
 /// It is counted from the camera and not from the origin of the world. The inverse of the whole
 /// matrix loses centimetres in 32 bits where the camera is hundreds of metres from the origin.
 fn place_of_depth(ndc: vec2<f32>, depth: f32) -> vec3<f32> {
+    // Local only: VIBE_PLACE=old is the way of before.
+    if camera.exposure.w > 0.5 {
+        let world = camera.inverse_view_proj * vec4<f32>(ndc, depth, 1.0);
+        return world.xyz / world.w;
+    }
     let lens = camera.projection;
     let z = (lens[3].z - depth * lens[3].w) / (depth * lens[2].w - lens[2].z);
     let clip = ndc * (lens[2].w * z + lens[3].w);

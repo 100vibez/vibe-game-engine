@@ -256,6 +256,9 @@ impl<'a> Contents<'a> {
         let fog = fog_uniform(data.fog, data.lighting);
         let (air_version, left_out) = air_of(&fog, data.looks.as_ref(), data.looks_without_bands);
         camera_uniform.exposure[2] = left_out as f32;
+        // Local only: see `place_of_depth` in the shaders.
+        let is_old = std::env::var("VIBE_PLACE").as_deref() == Ok("old");
+        camera_uniform.exposure[3] = f32::from(u8::from(is_old));
 
         Self {
             camera: camera_uniform,
