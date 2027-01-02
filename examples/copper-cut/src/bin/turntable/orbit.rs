@@ -132,14 +132,11 @@ impl Orbit {
         let high = (VIEW.to_radians() * 0.5).tan() * FILLS;
         let (low, top) = ROOM;
         let mut far = REACH.0;
-        for x in [-half, half] {
-            for y in [low.y, top.y] {
-                for z in [low.z, top.z] {
-                    let at = turned.inverse() * (Vec3::new(x, y, z) - self.aim);
-                    let needs = (at.x.abs() / (high * aspect)).max(at.y.abs() / high);
-                    far = far.max(at.z + needs);
-                }
-            }
+        let side = Vec3::X * half;
+        for corner in corners(low - side, top + side) {
+            let at = turned.inverse() * (corner - self.aim);
+            let needs = (at.x.abs() / (high * aspect)).max(at.y.abs() / high);
+            far = far.max(at.z + needs);
         }
         self.far = far;
         self
@@ -188,6 +185,18 @@ impl Orbit {
         self.round += turns * TAU;
         self
     }
+}
+
+/// The eight corners of a box.
+fn corners(low: Vec3, top: Vec3) -> [Vec3; 8] {
+    std::array::from_fn(|number| {
+        let side = |bit: usize, low: f32, top: f32| if number & bit == 0 { low } else { top };
+        Vec3::new(
+            side(1, low.x, top.x),
+            side(2, low.y, top.y),
+            side(4, low.z, top.z),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -281,15 +290,11 @@ mod tests {
             {
                 let view = Orbit::new(HOME, round, 12.0, 1.0).with_room_for(half, aspect);
                 assert!(view.far < REACH.1, "{cars} cars from {} m", view.far);
-                for (x, y, z) in [-half, half]
-                    .into_iter()
-                    .flat_map(|x| [(x, 0.0), (x, 1.2)])
-                    .flat_map(|(x, y)| [(x, y, -2.0), (x, y, 2.4)])
-                {
-                    let at = seen(&view, Vec3::new(x, y, z));
-                    let is_in = at.x.abs() < high * aspect && at.y.abs() < high;
-                    assert!(is_in, "{cars} cars at {round} degrees: {at}");
-                }
+                let row = corners(Vec3::new(-half, 0.0, -2.0), Vec3::new(half, 1.2, 2.4));
+                let most = row.map(|corner| seen(&view, corner).abs());
+                let most = most.into_iter().fold(Vec2::ZERO, Vec2::max);
+                let is_in = most.x < high * aspect && most.y < high;
+                assert!(is_in, "{cars} cars at {round} degrees: {most}");
             }
         }
     }
