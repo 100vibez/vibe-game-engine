@@ -203,6 +203,33 @@ fn req_asset_045_a_header_whose_numbers_do_not_fit_in_32_bits_is_refused() {
     assert!(last.is_ok(), "{last:?}");
 }
 
+/// A spacing that is no power of two is rounded for each post: 1,600 km from the origin two posts
+/// 0.1 m apart have one place, where 2 to the power of 24 of them would be 1,677 km (the third
+/// review of pull request 1730).
+#[test]
+fn req_asset_045_ground_whose_posts_are_rounded_onto_one_place_is_refused() {
+    let read = |spacing: [&str; 2], origin: &str| {
+        let text = small_header("[0, 0]", "[0, 0]")
+            .replace(r#""origin": [0, 0]"#, &format!(r#""origin": {origin}"#))
+            .replace(": 0.5,", &format!(": {},", spacing[0]))
+            .replace(": 2.0,", &format!(": {},", spacing[1]));
+        TerrainHeader::parse(&text)
+    };
+    let tenths = ["0.1", "0.4"];
+    for origin in ["[1600000, 0]", "[0, 1600000]", "[-1600000, 0]"] {
+        let header = read(tenths, origin);
+        let is_refused = matches!(header, Err(TerrainError::Number(_)));
+        assert!(is_refused, "{origin}: {header:?}");
+    }
+    for (spacing, origin) in [
+        (tenths, "[400000, -400000]"),
+        (["0.125", "0.5"], "[1600000, 0]"),
+    ] {
+        let header = read(spacing, origin);
+        assert!(header.is_ok(), "{spacing:?} {origin}: {header:?}");
+    }
+}
+
 #[test]
 fn req_asset_045_the_maps_of_a_tile_are_read_by_rows_with_the_lower_byte_first() {
     // Three posts a side: the codes 0, 1, 2 in the first row, and 0x0102 last.
