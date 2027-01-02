@@ -9,6 +9,7 @@
 //! triangle gives, and which triangle is first after the start, stay as they were.
 
 use super::heights_faces::{cliff, nearest_on};
+use super::shape_starts::{nearest, triangles_of};
 use super::*;
 use crate::rapier::parry::shape::{HeightField, HeightFieldCellStatus, HeightFieldFlags};
 use crate::rapier::parry::utils::Array2;
@@ -136,26 +137,17 @@ fn req_phys_046_a_ball_that_begins_in_a_steep_face_gets_no_normal_that_rises_ove
 #[test]
 fn req_phys_046_a_ball_that_begins_in_several_triangles_gets_the_hit_of_the_nearest() {
     let step = step();
+    let triangles = triangles_of(&step);
     for place in 0..250 {
         let start = Vec3::new(-0.02, 0.365, place as f32 * 0.001);
-        let mut alone = each_alone(&step, start, Vec3::NEG_Y, 0.1);
-        // Without the level ground before the face, which the ball comes to later.
-        alone.retain(|hit| hit.time_of_impact == 0.0);
-        assert!(
-            alone.len() > 1,
-            "{start}: the ball begins in several triangles"
-        );
-        let from_middle = |hit: &ShapeCastHit| DVec3::from(hit.witness1 - start).length();
-        let mut nearest = &alone[0];
-        for hit in &alone[1..] {
-            if from_middle(hit) < from_middle(nearest) {
-                nearest = hit;
-            }
-        }
+        let pose = Pose::from_parts(start, Quat::IDENTITY);
+        let (nearest, count) = nearest(&triangles, &pose, &Ball::new(RADIUS));
+        assert!(count > 1, "{start}: the ball begins in several triangles");
+        let (_, nearest) = nearest.expect("the ball begins in a triangle");
         let hit = ball_cast(&step, start, Vec3::NEG_Y, 0.1).expect("the face");
         assert_eq!(
             bits(&hit),
-            bits(nearest),
+            bits(&nearest),
             "{start}: {hit:?} for {nearest:?}"
         );
     }

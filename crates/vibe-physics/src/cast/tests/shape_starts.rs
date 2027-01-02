@@ -9,7 +9,7 @@
 use super::heights_faces::nearest_on;
 use super::heights_starts::{bits, step};
 use super::*;
-use crate::rapier::parry::shape::Triangle;
+use crate::rapier::parry::shape::{HeightField, Triangle};
 
 /// A wall at x = 0 and a floor at y = 0, each one triangle that faces the open.
 fn corner() -> Vec<Triangle> {
@@ -24,6 +24,15 @@ fn mesh_of(triangles: &[Triangle]) -> TriMesh {
     let corners = triangles.iter().flat_map(|all| [all.a, all.b, all.c]);
     let numbers = (0..triangles.len() as u32).map(|number| [0, 1, 2].map(|at| 3 * number + at));
     TriMesh::new(corners.collect(), numbers.collect()).expect("a mesh")
+}
+
+/// The triangles of a grid, in the order in which a cast searches them.
+pub(super) fn triangles_of(field: &HeightField) -> Vec<Triangle> {
+    let mut triangles = Vec::new();
+    field.map_elements_in_local_aabb(field.root_aabb(), &mut |_, triangle| {
+        triangles.push(*triangle);
+    });
+    triangles
 }
 
 /// The number of the triangle that is nearest to the middle of a shape, of those that the
@@ -104,10 +113,7 @@ fn req_phys_018_every_shape_that_begins_in_several_triangles_gets_the_nearest_to
 #[test]
 fn req_phys_046_every_shape_that_begins_in_a_step_gets_the_nearest_triangle_to_its_middle() {
     let field = step();
-    let mut triangles = Vec::new();
-    field.map_elements_in_local_aabb(field.root_aabb(), &mut |_, triangle| {
-        triangles.push(*triangle);
-    });
+    let triangles = triangles_of(&field);
     for (name, shape, _) in shapes() {
         let (mut wrong, mut several) = (0, 0);
         for at in 0..60_u8 {
