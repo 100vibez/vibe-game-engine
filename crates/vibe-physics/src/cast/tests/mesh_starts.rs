@@ -75,6 +75,29 @@ fn req_phys_018_a_ball_that_begins_in_several_triangles_of_a_mesh_gets_the_hit_o
     }
 }
 
+/// The same casts against an answer that needs no distance: the face is y = 2x, so the place of it
+/// under the middle has x = (x0 + 2 y0) / 5 and z = z0, and the sign of x0 + 2 y0 + 5 z0 - 1.25
+/// says on which side of the line between its two triangles it lies. In 64 bits that sign is exact
+/// for these places. One of them, 0.108 m along, is 7 nm from the line.
+#[test]
+fn req_phys_018_a_ball_in_the_face_of_a_step_gets_the_triangle_on_its_side_of_the_line() {
+    let mesh = step_as_mesh();
+    let triangles: Vec<_> = mesh.triangles().collect();
+    for place in 1..250 {
+        let start = Vec3::new(-0.02, 0.365, place as f32 * 0.001);
+        let [x, y, z] = start.to_array().map(f64::from);
+        let side = x + 2.0 * y + 5.0 * z - 1.25;
+        let hit = ball_cast(&mesh, start, Vec3::NEG_Y, 0.1).expect("the face");
+        let found = triangles[hit.subshape1 as usize];
+        let middle = (found.a + found.b + found.c) / 3.0;
+        let found_side = middle.x + middle.z - 0.25;
+        assert!(
+            side != 0.0 && (side > 0.0) == (found_side > 0.0),
+            "{start}: {side:e}, and the middle of the triangle is at {middle}"
+        );
+    }
+}
+
 /// A ball that begins in the open ends on the mesh as the search of the library alone has
 /// it end, to the bit and with the same triangle: 600 casts, every third over a post of the
 /// step, where several triangles are met at one time.

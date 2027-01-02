@@ -161,14 +161,19 @@ fn req_phys_018_a_thin_triangle_is_told_from_the_one_beside_it_in_all_six_ways()
     assert!(wrong.is_empty(), "{} of 216: {wrong:#?}", wrong.len());
 }
 
-/// The number of the triangle that a ball of 0.3 m lies in most, cast down 0.1 m.
-fn kept(corners: &[[f32; 3]], faces: &[[u32; 3]], middle: Vec3) -> u32 {
+/// The hit of a ball of 0.3 m that is cast down 0.1 m from where it lies in a mesh.
+fn hit_in(corners: &[[f32; 3]], faces: &[[u32; 3]], middle: Vec3) -> ShapeCastHit {
     let corners = corners.iter().map(|at| Vec3::from(*at)).collect();
     let mesh = TriMesh::new(corners, faces.to_vec()).expect("a mesh");
     let pose = Pose::from_parts(middle, Quat::IDENTITY);
     let options = ShapeCastOptions::with_max_time_of_impact(0.1);
     let hit = hit((&pose, Vec3::NEG_Y), &mesh, &Ball::new(0.3), options);
-    hit.expect("it begins in the mesh").subshape1
+    hit.expect("it begins in the mesh")
+}
+
+/// The number of the triangle that the ball lies in most.
+fn kept(corners: &[[f32; 3]], faces: &[[u32; 3]], middle: Vec3) -> u32 {
+    hit_in(corners, faces, middle).subshape1
 }
 
 /// How a level floor is cut into triangles says nothing about the wall beside it: with a needle
@@ -202,6 +207,34 @@ fn req_phys_018_how_a_floor_is_cut_does_not_hide_a_nearer_wall() {
         for floor in [[[0, 1, 2], [0, 2, 3]], [[0, 1, 3], [3, 1, 2]]] {
             let faces = [floor[0], floor[1], [0, 4, 1]].map(turned);
             assert_eq!(kept(&long, &faces, middle), 2, "{floor:?}, {way:?}");
+        }
+    }
+}
+
+/// A needle whose nearest place is its first corner or the one beside it, 0.160 m away, and a wall
+/// 0.14 m away. Where the two ends of a short side looked as far, the bound was taken to the line
+/// beyond the side, 0.125 m, and the wall was passed over, in one winding and not in the other
+/// (the fifth reading of pull request 1730).
+#[test]
+fn req_phys_018_a_side_shorter_than_a_step_does_not_hide_a_nearer_wall() {
+    let middle = Vec3::new(0.1, 0.125, 0.0);
+    for width in [1e-19, 1e-18, 1e-17, 1e-16] {
+        let corners = [
+            [0.0, 0.0, 0.0],
+            [width, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [-0.04, -1.0, -1.0],
+            [-0.04, 1.0, -1.0],
+            [-0.04, 0.0, 1.0],
+        ];
+        for way in WAYS {
+            let needle = way.map(|corner| [0, 1, 2][corner]);
+            let wall = [3, 4, 5];
+            for (faces, number) in [([needle, wall], 1), ([wall, needle], 0)] {
+                let hit = hit_in(&corners, &faces, middle);
+                let told = (hit.time_of_impact, hit.subshape1, hit.normal1);
+                assert_eq!(told, (0.0, number, Vec3::X), "{width:e}, {way:?}");
+            }
         }
     }
 }

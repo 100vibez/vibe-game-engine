@@ -1,6 +1,8 @@
 //! The order of distances without rounding (REQ-PHYS-018, Notes): the whole numbers that it is made
 //! from, at the sizes of an `f32`, and which triangle is the nearest.
 
+use std::cmp::Ordering;
+
 use super::super::exact::{self, nearest, order, square, steps, Place};
 use super::super::nearest::to_triangle;
 use super::super::whole::Whole;
@@ -59,12 +61,23 @@ fn req_phys_018_the_order_of_distances_holds_at_the_ends_of_an_f32() {
         assert_eq!(nearest(&[far, far], middle), Some(0), "as near");
     }
     let unit = exact::parts(small).1;
-    let middle = steps([small, -small, small], unit);
-    let [one, two] = [near, far].map(|corners| square(&corners, &middle, unit));
-    assert_eq!(order(&one, &two), std::cmp::Ordering::Less);
-    let longest = (&one.0 * &two.1).bits().max((&two.0 * &one.1).bits());
-    println!("the longest number has {longest} bits");
-    assert!(longest > 2_700, "{longest}");
+    let bits = |[one, two]: [[Place; 3]; 2], middle: Place, expected: Ordering| {
+        let middle = steps(middle, unit);
+        let [one, two] = [one, two].map(|corners| square(&corners, &middle, unit));
+        assert_eq!(order(&one, &two), expected);
+        (&one.0 * &two.1).bits().max((&two.0 * &one.1).bits())
+    };
+    let cube = [
+        [large, large, large],
+        [-large, -large, large],
+        [-large, large, -large],
+    ];
+    let longest = [
+        bits([near, far], [small, -small, small], Ordering::Less),
+        bits([cube; 2], [small; 3], Ordering::Equal),
+    ];
+    println!("the longest numbers have {longest:?} bits");
+    assert!(longest.iter().all(|bits| *bits > 2_700), "{longest:?}");
 
     // And at the small end: a step of the smallest number there is.
     let floor = |down: u32| {

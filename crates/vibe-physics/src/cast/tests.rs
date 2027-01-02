@@ -2,6 +2,7 @@
 //! (REQ-PHYS-018, criterion 7; REQ-PHYS-020, criterion 9; issue #1401).
 
 mod asked;
+mod bounds;
 mod equally_near;
 mod exact_order;
 mod grazing;

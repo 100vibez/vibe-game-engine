@@ -18,15 +18,21 @@ use vibe_physics::prelude::*;
 /// Half a side of the level mesh, in metres.
 const HALF: f32 = 10.0;
 
-/// A level mesh of 20 × 20 m with squares of `size` metres, two triangles each.
-fn mesh(app: &mut App, size: f32) {
-    let count = (2.0 * HALF / size).round() as u32;
-    let corner = |index: u32| index as f32 * size - HALF;
-    let row = |z: u32| (0..=count).map(move |x| Vec3::new(corner(x), 0.0, corner(z)));
-    let vertices = (0..=count).flat_map(row).collect();
-    let squares = (0..count * count).map(|n| n / count * (count + 1) + n % count);
-    let indices = squares.flat_map(|first| {
-        let (next, below) = (first + 1, first + count + 1);
+/// Where a line of the mesh lies. The mesh and the places of the casts both take it from here, so
+/// that a place on a line is on it to the last bit.
+fn line(index: u32, size: f32) -> f32 {
+    index as f32 * size - HALF
+}
+
+/// A level mesh of 20 × 20 m whose pieces have `size` metres along X and Z, two triangles each.
+fn mesh(app: &mut App, size: [f32; 2]) {
+    let [wide, deep] = size.map(|size| (2.0 * HALF / size).round() as u32);
+    let place = move |x, z| Vec3::new(line(x, size[0]), 0.0, line(z, size[1]));
+    let row = |z: u32| (0..=wide).map(move |x| place(x, z));
+    let vertices = (0..=deep).flat_map(row).collect();
+    let pieces = (0..wide * deep).map(|n| n / wide * (wide + 1) + n % wide);
+    let indices = pieces.flat_map(|first| {
+        let (next, below) = (first + 1, first + wide + 1);
         [[first, below, next], [next, below, below + 1]]
     });
     let shape = ColliderShape::TriMesh {
@@ -54,7 +60,7 @@ fn clock() -> f64 {
 }
 
 /// Where the middle of the shape is over the squares of the mesh.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Foot {
     /// On no line.
     Inside,
@@ -65,22 +71,58 @@ enum Foot {
 }
 
 impl Foot {
-    /// A place for one of 64 casts on squares of `size` metres.
-    fn place(self, cast: u16, size: f32) -> [f32; 2] {
-        let along = f32::from(cast % 64);
-        let square = [-2.3, -1.1].map(|from: f32| (from / size).round() * size);
-        let corner = [square[0] + (cast % 8) as f32 * size, square[1]];
+    /// A place for one of 64 casts on pieces of `size` metres along X and Z.
+    fn place(self, cast: u16, size: [f32; 2]) -> [f32; 2] {
+        let near = |from: f32, size: f32| ((from + HALF) / size).round() as u32;
+        let piece = [
+            near(-2.3, size[0]) + u32::from(cast % 8),
+            near(-1.1, size[1]),
+        ];
+        let [x, z] = [0, 1].map(|axis| {
+            let [from, to] = [0, 1].map(|next| line(piece[axis] + next, size[axis]));
+            move |part: f32| from + part * (to - from)
+        });
+        let along = f32::from(cast % 64) / 64.0;
+        let place = match self {
+            // In one of the two triangles and then in the other.
+            Self::Inside => {
+                let parts = [0.12 + 0.04 * f32::from(cast % 8), 0.12 + 0.4 * along];
+                let is_first = cast.is_multiple_of(2);
+                let [a, b] = parts.map(|part| if is_first { part } else { 1.0 - part });
+                [x(a), z(b)]
+            }
+            Self::OnALine => [x(0.0), z(0.1 + 0.8 * along)],
+            Self::OnACorner => [x(0.0), z(0.0)],
+        };
+        assert!(self.holds(place, size), "{self:?}: {place:?} of {size:?}");
+        place
+    }
+
+    /// Whether `place` is where the name says, by the lines of the mesh as they are drawn. The
+    /// third side of a triangle, across a piece, has to be a hundredth of the piece away.
+    fn holds(self, place: [f32; 2], size: [f32; 2]) -> bool {
+        let [x, z] = [0, 1].map(|axis| {
+            let lines = (0..).map(|index| line(index, size[axis]));
+            let past = lines.take_while(|line| *line <= place[axis]).count() as u32;
+            let [from, to] = [past - 1, past].map(|index| f64::from(line(index, size[axis])));
+            (f64::from(place[axis]) - from) / (to - from)
+        });
         match self {
-            Self::Inside => [along * 0.0713 - 2.3, along * 0.0391 - 1.1],
-            Self::OnALine => [corner[0], corner[1] + (0.1 + along * 0.011) * size],
-            Self::OnACorner => corner,
+            Self::Inside => x > 0.0 && z > 0.0 && (x + z - 1.0).abs() > 0.01,
+            Self::OnALine => x == 0.0 && z > 0.0,
+            Self::OnACorner => x == 0.0 && z == 0.0,
         }
     }
 }
 
 /// What one cast of `shape` down 0.1 m from `height` takes, in cycles: the median of 15
 /// rounds of 4,000 casts, and the shortest and the longest.
-fn of_a_cast(app: &App, shape: &ColliderShape, height: f32, (foot, size): (Foot, f32)) -> [f64; 3] {
+fn of_a_cast(
+    app: &App,
+    shape: &ColliderShape,
+    height: f32,
+    (foot, size): (Foot, [f32; 2]),
+) -> [f64; 3] {
     let filter = QueryFilter::new();
     let world = physics(app);
     let places: Vec<Vec3> = (0..64)
@@ -158,13 +200,15 @@ fn of_a_step(app: &mut App, at_work: bool) -> [f64; 3] {
 fn measure_req_phys_018_a_cast_that_begins_in_a_mesh() {
     let ball = (ColliderShape::sphere(0.3), 0.3);
     let capsule = (ColliderShape::capsule(0.6, 0.3), 0.9);
-    for size in [1.0, 0.25, 0.1_f32] {
+    // The last are strips, twenty times as long as they are wide.
+    for size in [[1.0; 2], [0.25; 2], [0.1; 2], [0.0125, 0.25_f32]] {
         let mut app = new_app();
         mesh(&mut app, size);
         steps(&mut app, 1);
-        let near = 2.0 * (0.6 / size + 1.0).powi(2);
+        let near = 2.0 * (0.6 / size[0] + 1.0) * (0.6 / size[1] + 1.0);
         println!("the clock: {:.2} GHz", clock());
-        println!("squares of {size} m, some {near:.0} triangles near the shape");
+        println!("pieces of {size:?} m, some {near:.0} triangles near the shape");
+        let size_name = size[0];
         for (name, (shape, standing)) in [("ball", &ball), ("capsule", &capsule)] {
             let feet = [
                 ("inside", Foot::Inside),
@@ -173,14 +217,14 @@ fn measure_req_phys_018_a_cast_that_begins_in_a_mesh() {
             ];
             for (place, foot) in feet {
                 let began = of_a_cast(&app, shape, standing - 0.05, (foot, size));
-                println!("cast {size} {name} in-contact {place} {began:.0?}");
+                println!("cast {size_name} {name} in-contact {place} {began:.0?}");
             }
             let over = of_a_cast(&app, shape, standing + 0.05, (Foot::Inside, size));
-            println!("cast {size} {name} from-above inside {over:.0?}");
+            println!("cast {size_name} {name} from-above inside {over:.0?}");
         }
         for (name, at_work) in [("asleep", false), ("at-work", true)] {
             println!(
-                "step {size} car {name} {:.0?}",
+                "step {size_name} car {name} {:.0?}",
                 of_a_step(&mut app, at_work)
             );
         }

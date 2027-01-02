@@ -74,16 +74,6 @@ pub(super) struct Apart {
 }
 
 impl Apart {
-    /// A length that was made from a place `size` metres from where it is counted. The steps
-    /// below round fewer than 32 times, each by at most half of the last bit of `size`.
-    fn rounded(metres: f64, size: f64) -> Self {
-        let error = size * 16.0 * f64::EPSILON;
-        Self {
-            least: metres - error,
-            most: metres + error,
-        }
-    }
-
     /// The smaller of two lengths.
     fn or_nearer(self, other: Self) -> Self {
         Self {
@@ -110,53 +100,162 @@ fn in_space(at: Vector) -> DVec3 {
     DVec3::from(place(at).map(f64::from))
 }
 
-/// A side of a triangle. What is made from it is counted from its nearer end: the other can be
-/// far away, and would bring its own rounding.
-struct Side {
-    /// The nearer end, from the middle of the shape.
-    near: DVec3,
-    /// From the nearer end to the other.
-    along: DVec3,
-    /// From the first end to the second.
-    way: DVec3,
+/// What rounding can make of a length, as a part of the lengths that it was added up from.
+///
+/// One step rounds by at most a part `u` of its result, half of `f64::EPSILON`, and this is 16 of
+/// them. The corners are exact, and a place counted from the middle is off by 1 `u` of its length.
+/// The length of a vector adds 3 `u`. Everything is counted against the lengths of the places that
+/// take part (`Spot::size`), before anything in them cancels out:
+///
+/// - A place of a side: 1 for its corner, 2 for the way times its part, 1 for the sum: 4, and 7
+///   with its length. Its part is the number that it is, so it has no error.
+/// - A place of a face: 1 for a corner, 1 for it times its share, 2 for the sum, 2 for the sum of
+///   the shares, 1 for the division: 7, and 10 with its length. The shares have no error either:
+///   any three that are not below zero give a place of the triangle.
+/// - A corner along a direction: 1 for the corner, 3 for the product, 3 for the length of the
+///   direction, 1 for the division, 1 for taking this off: 9.
+///
+/// What is left covers the products of two such errors. Nothing gets too large or too small for an
+/// `f64`: no number here has more than six factors, each a place in `f32`.
+const ROUNDING: f64 = 8.0 * f64::EPSILON;
+
+/// A place of a triangle, from the middle of the shape.
+#[derive(Clone, Copy)]
+struct Spot {
+    at: DVec3,
+    /// The lengths that it was added up from.
+    size: f64,
 }
 
-impl Side {
-    fn new([first, second]: [DVec3; 2], middle: DVec3) -> Self {
-        let (from_first, from_second) = (first - middle, second - middle);
-        let way = second - first;
-        if from_first.length_squared() <= from_second.length_squared() {
-            let (near, along) = (from_first, way);
-            return Self { near, along, way };
+impl Spot {
+    fn corner(at: DVec3) -> Self {
+        let size = at.length();
+        Self { at, size }
+    }
+
+    /// A place of the side from one corner to another, as near the middle as it can be found. It
+    /// is a place of the side whatever was rounded, because its part of the way is held from 0
+    /// to 1.
+    fn on_side([from, to]: [Self; 2], way: DVec3) -> Self {
+        // From the nearer end: the other can be far away, and would bring its own rounding.
+        let (near, along) = if from.size <= to.size {
+            (from, way)
+        } else {
+            (to, -way)
+        };
+        let length = along.length_squared();
+        if length <= 0.0 {
+            return near;
         }
-        let (near, along) = (from_second, -way);
-        Self { near, along, way }
+        let part = (-near.at.dot(along) / length).clamp(0.0, 1.0);
+        Self {
+            at: near.at + along * part,
+            size: near.size + along.length() * part,
+        }
     }
 
-    /// The distance from the middle to the nearest place of the side.
-    fn apart(&self) -> Apart {
-        let length = self.along.length_squared();
-        let part = (-self.near.dot(self.along)).max(0.0);
-        // The nearer end is the near one, so the place is never beyond the other.
-        let to = if length > 0.0 { part / length } else { 0.0 };
-        let place = self.near + self.along * to;
-        Apart::rounded(place.length(), self.near.length())
+    /// The place of a triangle under the middle, where there is one. It is a place of the triangle
+    /// whatever was rounded, because no corner has a share below zero.
+    fn on_face(corners: [Self; 3], ways: [DVec3; 3], across: DVec3) -> Option<Self> {
+        // The share of a corner is the area between the middle and the side across from it.
+        let shares = [1, 2, 0].map(|side: usize| {
+            let area = corners[side].at.cross(ways[side]);
+            area.dot(across).max(0.0)
+        });
+        let all = shares[0] + shares[1] + shares[2];
+        if all <= 0.0 {
+            return None;
+        }
+        let [a, b, c] = [0, 1, 2].map(|corner| corners[corner].at * shares[corner]);
+        let [d, e, f] = [0, 1, 2].map(|corner| corners[corner].size * shares[corner]);
+        Some(Self {
+            at: (a + b + c) / all,
+            size: (d + e + f) / all,
+        })
+    }
+
+    /// No place of a triangle is nearer than its nearest one, so this is no less than the distance
+    /// to the triangle.
+    fn most(self) -> f64 {
+        self.at.length() + ROUNDING * self.size
     }
 }
 
-/// The distance from `middle` to a triangle: to its plane where the triangle
-/// lies under the middle, and else to the nearest of its sides. In the plane a triangle is its
-/// three sides.
-pub(super) fn to_triangle([a, b, c]: [DVec3; 3], middle: DVec3) -> Apart {
-    let sides = [[a, b], [b, c], [c, a]].map(|ends| Side::new(ends, middle));
-    let [first, second, third] = [0, 1, 2].map(|side: usize| sides[side].apart());
-    let to_sides = first.or_nearer(second).or_nearer(third);
-    if cfg!(dim2) {
-        return to_sides;
+/// A length that no place between `corners` is nearer than: along any `direction`, each of them is
+/// at least as far as the corner that is the least far. A direction that was rounded, or a bad
+/// one, makes this smaller and not wrong.
+fn least(corners: &[Spot], direction: DVec3) -> f64 {
+    let length = direction.length();
+    if length <= 0.0 || !length.is_finite() {
+        // No direction: all that is known is that a distance is not below zero.
+        return 0.0;
     }
-    // The plane is that of the two short sides: between the long ones of a thin triangle the
-    // angle is small, and the plane would be known less well than it is.
-    let lengths = [0, 1, 2].map(|side: usize| sides[side].way.length());
+    let along = corners
+        .iter()
+        .map(|corner| direction.dot(corner.at) / length - ROUNDING * corner.size);
+    along.fold(f64::INFINITY, f64::min).max(0.0)
+}
+
+/// The distance from `middle` to a triangle; in the plane, to the nearest of its three sides.
+///
+/// Why the exact distance lies between the two numbers, step by step:
+///
+/// 1. The distance to a triangle is the least of the distances to its places. So the distance to
+///    any place of it is no less than that: it is an upper bound, and the place need not be the
+///    nearest.
+/// 2. [`Spot::on_side`] and [`Spot::on_face`] give a place of the triangle whatever was rounded.
+///    On a side it is the near corner and a part of the way to the other, and the part is held
+///    from 0 to 1. On the face it is the corners by their shares, divided by the sum of the
+///    shares, and no share is below zero. A rounded part or share is another part or share, and
+///    names another place of the same triangle.
+/// 3. Along any direction of length 1 a place is no further than its distance. And a place of the
+///    triangle is a mean of its corners, so along that direction it is at least as far as the
+///    least far of the three. So that corner gives a lower bound, for every direction. The best
+///    direction only gives the highest ([`least`]).
+/// 4. What is left is the rounding of the lengths themselves. [`ROUNDING`] counts it, against the
+///    lengths of all the places that take part and before they cancel out. Each corner is moved
+///    out by it before the least is taken.
+/// 5. A direction without a length, or with one that is not finite, says nothing, and the lower
+///    bound stays at zero.
+///
+/// So a bad choice moves the two numbers apart, and the exact order is asked once more. It cannot
+/// put the distance outside of them.
+pub(super) fn to_triangle(corners: [DVec3; 3], middle: DVec3) -> Apart {
+    let spots = corners.map(|corner| Spot::corner(corner - middle));
+    // From the corners themselves: a short side is lost in the rounding of the places.
+    let ways = [0, 1, 2].map(|side: usize| corners[(side + 1) % 3] - corners[side]);
+    let ends = [0, 1, 2].map(|side: usize| [spots[side], spots[(side + 1) % 3]]);
+    let on_sides = [0, 1, 2].map(|side: usize| Spot::on_side(ends[side], ways[side]));
+    if cfg!(dim2) {
+        let [first, second, third] = [0, 1, 2].map(|side: usize| Apart {
+            least: least(&ends[side], on_sides[side].at),
+            most: on_sides[side].most(),
+        });
+        return first.or_nearer(second).or_nearer(third);
+    }
+    let across = across(ways);
+    let on_face = Spot::on_face(spots, ways, across);
+    let [first, second, third] = on_sides;
+    let others = [Some(second), Some(third), on_face].into_iter().flatten();
+    let nearest = others.fold(first, |found, spot| {
+        if spot.most() < found.most() {
+            spot
+        } else {
+            found
+        }
+    });
+    let directions = [nearest.at, across, -across];
+    let [toward, above, below] = directions.map(|direction| least(&spots, direction));
+    Apart {
+        least: toward.max(above).max(below),
+        most: nearest.most(),
+    }
+}
+
+/// The direction across a triangle. It is that of the two short sides: between the long ones of a
+/// thin triangle the angle is small, and the plane would be known less well than it is.
+fn across(ways: [DVec3; 3]) -> DVec3 {
+    let lengths = ways.map(DVec3::length_squared);
     let longest = (0..3).fold(0, |found, side| {
         if lengths[side] > lengths[found] {
             side
@@ -164,21 +263,5 @@ pub(super) fn to_triangle([a, b, c]: [DVec3; 3], middle: DVec3) -> Apart {
             found
         }
     });
-    let [one, other] = [(longest + 1) % 3, (longest + 2) % 3];
-    let across = sides[one].way.cross(sides[other].way);
-    let area = across.length();
-    let is_under = |side: &Side| side.near.cross(side.way).dot(across) >= 0.0;
-    if area <= 0.0 || !sides.iter().all(is_under) {
-        return to_sides;
-    }
-    let near = sides.iter().map(|side| side.near);
-    let near = near.fold(sides[0].near, |found, corner| {
-        if corner.length_squared() < found.length_squared() {
-            corner
-        } else {
-            found
-        }
-    });
-    let thin = lengths[one] * lengths[other] / area;
-    Apart::rounded(near.dot(across).abs() / area, near.length() * thin)
+    ways[(longest + 1) % 3].cross(ways[(longest + 2) % 3])
 }
