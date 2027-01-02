@@ -11,8 +11,9 @@ use crate::game_feature::Added;
 use crate::rounding::Dithering;
 use crate::slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, Reflections, SkyOpenness,
-    Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection, WaterWaves,
+    LightThrough, LitAir, LocalExposure, MeshLevels, Occlusion, ProbeDetail, Reflections,
+    SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
+    WaterWaves,
 };
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
@@ -225,8 +226,9 @@ pub struct RenderConfig {
     pub occlusion: Occlusion,
     /// Short shadows where objects touch.
     pub contact_shadows: ContactShadows,
-    /// Reflections in smooth surfaces.
+    /// Reflections in smooth surfaces, and how fine the reflection probes can be.
     pub reflections: Reflections,
+    pub probe_detail: ProbeDetail,
     /// The clear layer over materials that have one.
     pub clear_coat: ClearCoat,
     /// What level water mirrors.
@@ -283,6 +285,7 @@ impl Default for RenderConfig {
             occlusion: Occlusion::None,
             contact_shadows: ContactShadows::None,
             reflections: Reflections::SkyOnly,
+            probe_detail: ProbeDetail::of(QualityTier::High),
             clear_coat: ClearCoat::Layer,
             water_reflection: WaterReflection::MirroredView,
             water_bed: WaterBed::FromPicture,

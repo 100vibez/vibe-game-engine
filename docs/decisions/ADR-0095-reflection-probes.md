@@ -96,3 +96,19 @@ Option 1 for each.
 - 16 probes cost 16.8 MB, and each lit pixel tests the 16 boxes.
 - Cost and memory are limits of REQ-RND-062, measured there: 1.05 MB per probe and 1.11 MB for drawing them; on the M5 at 2560 × 1440, 0.22 ms more in a frame of Sponza that draws no side and 0.05 ms in the room of the demo, and 1.1 ms more in a frame that draws one. Where the probes give all of the mirrored light, the sky is not read for it, which pays for most of their reading.
 - The resolve pass of the reflections on the screen reads an empty set of probes in a frame without them: one buffer and one texture more in its first frame, and the same pictures.
+
+## Amendment of 2027-01-02: the scene asks for the size of a side, and the level of quality bounds it (#1415)
+
+Option 4.1 gave every probe 128 texels a side, because mirrors were left to the reflections on the screen. Those show only what the camera sees. What stands behind the camera, such as the bars in front of a lamp over a polished car, comes from the probe alone, and there a bar narrower than 0.7 degrees is there whole or not at all.
+
+**Options**
+
+1. **The level of quality alone sets the size.** Every scene with a probe would pay for it, those with rough surfaces too, which do not show it.
+2. **The scene asks, and the level sets the most.** A scene without polished things near the camera pays nothing, and weak hardware is not asked for what it cannot hold.
+3. **A size for each probe.** The cubes lie in one array, whose cubes are all alike. Several arrays are more textures for each lit pixel to choose from.
+4. **More samples with the multisampling of the GPU.** It smooths the edges of triangles, not the holes in leaves or small highlights, and needs every pipeline of a side a second time.
+5. **More samples by a side drawn at twice its size**, each texel the mean of four. The same pipelines; the picture of one side is there once for all probes.
+
+**Decision:** 2 and 5. `ReflectionProbe::texels` is what the scene asks for, 128 without a word. `ProbeDetail` holds the most and whether four samples are taken: 128 with one sample at Low, 256 at Medium, 512 at High and 1,024 at Ultra with four. All probes of a scene get the most that one of them asks for, as they share the array. A scene that asks for nothing is drawn as before at every level, with one sample: its pictures do not change.
+
+**Consequences:** REQ-RND-182 holds the criteria and the measured cost. The array is made again, and its probes drawn again, when the asked size changes. Sixteen probes of 1,024 texels take 1.1 GB, so a scene asks for that with one or two.

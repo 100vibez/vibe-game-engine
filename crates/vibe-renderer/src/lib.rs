@@ -155,9 +155,9 @@ pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice
 pub use rounding::{Dithering, SceneDithering};
 pub use slots::{
     AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, Reflections,
-    SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
-    WaterWaves,
+    LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, ProbeDetail,
+    Reflections, SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed,
+    WaterReflection, WaterWaves,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,

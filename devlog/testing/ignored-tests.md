@@ -171,6 +171,18 @@ Each row gives the command that runs the test alone. It is the one written in th
 |---|---|---|---|
 | `time_of_a_clear_coat_on_every_pixel` | `crates/vibe-engine/tests/render_features/clear_coat/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_a_clear_coat_on_every_pixel -- --ignored --nocapture` | #1515 |
 
+### `measure-probe-size`: the time of a reflection probe of each size
+
+- **Why:** it measures in motion what the seven frames in which a reflection probe is drawn cost the GPU, and a frame while the eye turns, with 128, 256, 512 and 1,024 texels a side, with one sample a texel and with four, under eight lamps that change in every frame. The numbers stand in the notes of REQ-RND-182.
+- **Needs:** a GPU with timestamps, all features, and a quiet machine. It measures the GPU alone, so a release build is not needed. Without a GPU the test passes and prints "skipped"; with `VIBE_REQUIRE_GPU=1` it panics.
+- **Asserts:** none. It fails when the GPU gives no times.
+- **Decision:** ADR-0095, the amendment of 2027-01-02; REQ-RND-182.
+- **Revisit:** when the capture, its filter or the shader of surfaces changes.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `time_of_a_probe_of_each_size` | `crates/vibe-engine/tests/render_features/reflection_probes/fine/cost.rs` | `cargo test -p vibe-engine --all-features --test render_features time_of_a_probe_of_each_size -- --ignored --nocapture` | #1415 |
+
 ### `measure-rounding`: what the rounding to the display leaves with film grain
 
 - **Why:** it prints what is left of the rounding on a dark wall with film grain when the picture is rounded once after the grain, as the engine does, and for the two forms that round twice and were not taken. The numbers are those of the amendment of ADR-0188 of 2026-12-26. The forms that round twice read a picture of 8 bits through a filter, and what that leaves differs from driver to driver, so the numbers cannot be a limit.

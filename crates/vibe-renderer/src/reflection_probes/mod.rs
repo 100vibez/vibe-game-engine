@@ -10,6 +10,7 @@ mod capture;
 mod filter;
 mod maps;
 mod schedule;
+mod shrink;
 
 use std::sync::Arc;
 
@@ -28,12 +29,10 @@ use crate::sky::MIRRORED_LEVELS;
 
 /// Probes that are read at once. With more in a scene, those nearest the camera.
 pub const MAX_PROBES: usize = 16;
-/// Texels along a side of a probe's cube.
+/// Texels along a side of a probe's cube, when the scene asks for no more.
 pub const PROBE_SIZE: u32 = 128;
 /// Levels of a probe's cube: one for each roughness of the mirrored sky.
 pub const PROBE_LEVELS: u32 = MIRRORED_LEVELS;
-/// Levels of the cube that a probe is drawn into, down to one texel.
-const CAPTURE_LEVELS: u32 = PROBE_SIZE.ilog2() + 1;
 /// Bytes of a texel of the cubes: four half floats.
 const TEXEL_BYTES: u64 = 8;
 
@@ -58,6 +57,13 @@ pub struct ReflectionProbe {
     /// Width of the border around the box over which its reflections fade out, in metres.
     /// Inside the box they are whole, so that the box can be the room itself.
     pub border: f32,
+    /// How many texels a side of what it shows shall have, for a room in which a polished thing
+    /// stands near the camera: 512 tells things apart that are 0.2 degrees wide, and the usual
+    /// 128 those of 0.7. The level of quality can allow fewer ([`ProbeDetail`]), and never
+    /// fewer than 128. All probes of a scene get the most that one of them asks for.
+    ///
+    /// [`ProbeDetail`]: crate::ProbeDetail
+    pub texels: u32,
 }
 vibe_core::component!(ReflectionProbe);
 
@@ -66,6 +72,7 @@ impl Default for ReflectionProbe {
         Self {
             half_size: Vec3::splat(5.0),
             border: 0.5,
+            texels: PROBE_SIZE,
         }
     }
 }
@@ -86,6 +93,13 @@ impl ReflectionProbe {
         self.border = border;
         self
     }
+
+    /// Sets how many texels a side of what it shows shall have.
+    #[must_use]
+    pub fn with_texels(mut self, texels: u32) -> Self {
+        self.texels = texels;
+        self
+    }
 }
 
 /// A probe in the world, as the renderer reads it.
@@ -97,6 +111,8 @@ pub struct ProbePlace {
     pub half_size: Vec3,
     /// Width of the border over which it fades out.
     pub border: f32,
+    /// How many texels a side shall have.
+    pub texels: u32,
 }
 
 impl ProbePlace {
@@ -108,6 +124,7 @@ impl ProbePlace {
             center,
             half_size: (probe.half_size * scale.abs()).max(Vec3::splat(1e-3)),
             border: probe.border.max(0.0),
+            texels: probe.texels,
         }
     }
 
@@ -200,27 +217,32 @@ impl ProbesUniform {
     }
 }
 
-/// Bytes of the GPU that a probe takes: its cube with all levels.
+/// Bytes of the GPU that a probe of `size` texels a side takes: its cube with all levels.
 #[must_use]
-pub const fn probe_bytes() -> u64 {
-    cube_bytes(PROBE_LEVELS)
+pub const fn probe_bytes(size: u32) -> u64 {
+    cube_bytes(size, PROBE_LEVELS)
 }
 
-/// Bytes that the capture takes besides the probes: a cube with all levels down to one
-/// texel, and the depth of one side.
+/// Bytes that the capture takes besides the probes: a cube with all levels down to one texel,
+/// the depth of one side, and, for a side that is drawn at twice its size, that picture.
 #[must_use]
-pub const fn capture_bytes() -> u64 {
-    let side = PROBE_SIZE as u64 * PROBE_SIZE as u64;
-    cube_bytes(CAPTURE_LEVELS) + side * 4
+pub const fn capture_bytes(size: u32, twice: bool) -> u64 {
+    let side = size as u64 * size as u64;
+    let drawn = if twice {
+        4 * side * (4 + TEXEL_BYTES)
+    } else {
+        side * 4
+    };
+    cube_bytes(size, size.ilog2() + 1) + drawn
 }
 
-/// Bytes of a cube of `PROBE_SIZE` with `levels` levels.
-const fn cube_bytes(levels: u32) -> u64 {
+/// Bytes of a cube of `size` texels a side with `levels` levels.
+const fn cube_bytes(size: u32, levels: u32) -> u64 {
     let mut texels = 0;
     let mut level = 0;
     while level < levels {
-        let size = (PROBE_SIZE >> level) as u64;
-        texels += size * size;
+        let side = (size >> level) as u64;
+        texels += side * side;
         level += 1;
     }
     texels * 6 * TEXEL_BYTES
@@ -232,8 +254,27 @@ mod tests {
 
     #[test]
     fn req_rnd_062_a_probe_takes_at_most_its_memory() {
-        assert!(probe_bytes() <= 1_100_000, "{} bytes", probe_bytes());
-        assert!(capture_bytes() <= 1_200_000, "{} bytes", capture_bytes());
+        let (probe, capture) = (probe_bytes(PROBE_SIZE), capture_bytes(PROBE_SIZE, false));
+        assert!(probe <= 1_100_000, "{probe} bytes");
+        assert!(capture <= 1_200_000, "{capture} bytes");
+    }
+
+    // REQ-RND-182, criterion 4
+    #[test]
+    fn req_rnd_182_four_times_the_texels_take_four_times_the_memory() {
+        let sizes = [256, 512, 1024];
+        let probes = sizes.map(|size| probe_bytes(size).div_ceil(100_000));
+        assert_eq!(probes, [42, 168, 671], "tenths of a megabyte");
+        let captures = sizes.map(|size| capture_bytes(size, true).div_ceil(100_000));
+        assert_eq!(captures, [74, 294, 1175], "tenths of a megabyte");
+    }
+
+    // REQ-RND-182, criterion 1
+    #[test]
+    fn req_rnd_182_a_probe_of_an_older_file_asks_for_128_texels() {
+        let file = r#"{ "half_size": [1.0, 1.0, 1.0], "border": 0.5 }"#;
+        let probe: ReflectionProbe = serde_json::from_str(file).expect("read");
+        assert_eq!(probe.texels, 128);
     }
 
     #[test]
@@ -268,6 +309,7 @@ mod tests {
             center: Vec3::ONE,
             half_size: Vec3::splat(2.0),
             border: 0.25,
+            texels: PROBE_SIZE,
         };
         let uniform = ProbesUniform::of(&[(3, place)]);
         assert_eq!(uniform.count[0], 1);

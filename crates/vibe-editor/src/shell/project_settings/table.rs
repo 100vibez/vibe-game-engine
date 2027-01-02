@@ -129,6 +129,7 @@ pub(super) fn categories() -> Vec<Category> {
                 ambient_occlusion(),
                 reflections(),
                 clear_coat(),
+                probe_detail(),
                 water_reflection(),
                 water_bed(),
                 water_waves(),
@@ -296,6 +297,16 @@ fn mesh_levels() -> Setting {
             "How soon models that have levels change to coarser ones. Off draws the finest always.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.mesh_levels, &QUALITIES),
         copy: |from, to| to.mesh_levels = from.mesh_levels,
+        shown: always,
+    }
+}
+
+fn probe_detail() -> Setting {
+    Setting {
+        name: "Reflection probes",
+        hint: "How fine a reflection probe can be where the scene asks for it: 128 texels a side on Low, 256 on Medium, 512 on High, 1,024 on Ultra.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.probe_detail, &QUALITIES),
+        copy: |from, to| to.probe_detail = from.probe_detail,
         shown: always,
     }
 }

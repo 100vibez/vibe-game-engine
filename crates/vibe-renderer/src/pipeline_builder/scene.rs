@@ -11,6 +11,7 @@ use crate::pass::{
     SkyboxPass, SsaoPass, SsrPass, TransparentPass, HDR_FORMAT,
 };
 use crate::pbr::SurfaceShader;
+use crate::slots::ProbeDetail;
 use crate::ssao::SsaoSettings;
 use crate::ssr::{Mirror, SsrSettings};
 
@@ -76,11 +77,12 @@ impl RenderFeature for SharedLampMaps {
 /// the light changes (ADR-0095). Chosen from the frame in which a scene first has one.
 pub(super) struct ReflectionProbes {
     /// The shader of the surfaces of the frame, which the probes are drawn with.
-    settings: SurfaceShader,
-    passes: KeptPass<ReflectionProbePass, SurfaceShader>,
+    /// How fine they can be.
+    settings: (SurfaceShader, ProbeDetail),
+    passes: KeptPass<ReflectionProbePass, (SurfaceShader, ProbeDetail)>,
 }
 
-version!(ReflectionProbes, SurfaceShader);
+version!(ReflectionProbes, (SurfaceShader, ProbeDetail));
 
 impl RenderFeature for ReflectionProbes {
     fn name(&self) -> &'static str {
@@ -95,10 +97,10 @@ impl RenderFeature for ReflectionProbes {
             .read_many(read.into_iter().flatten())
             .write(probes);
         let pass = read_light_buffers(pass, t);
-        let shader = self.settings;
-        let node = self.passes.node(frame.plan(), &shader);
+        let (shader, detail) = self.settings;
+        let node = self.passes.node(frame.plan(), &self.settings);
         frame.add_kept(pass, targets, node, move |gpu| {
-            ReflectionProbePass::new(gpu.device, gpu.queue, shader)
+            ReflectionProbePass::new(gpu.device, gpu.queue, shader, detail)
         });
         targets.reflection_probes = Some(probes);
     }

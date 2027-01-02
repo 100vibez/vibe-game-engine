@@ -12,8 +12,13 @@ use crate::fxaa::FxaaSettings;
 use crate::game_feature::GameFeature;
 use crate::local_exposure::LocalExposureSettings;
 use crate::pipeline_config::{AutoExposure, QualityTier};
+use crate::reflection_probes::PROBE_SIZE;
 use crate::ssao::SsaoSettings;
 use crate::ssr::SsrSettings;
+
+/// The most texels along a side of a probe at any setting: the picture that a side is drawn into
+/// has twice as many, and every device has textures of that size.
+const MOST_TEXELS: u32 = 2048;
 
 /// How solid objects are drawn and lit. Transparent ones are always lit when they are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -183,6 +188,43 @@ impl ClearCoat {
             QualityTier::Low => Self::SunAndSky,
             QualityTier::Medium | QualityTier::High | QualityTier::Ultra => Self::Layer,
         }
+    }
+}
+
+/// How fine the reflection probes of a scene can be
+/// ([`ReflectionProbe`](crate::ReflectionProbe)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProbeDetail {
+    /// The most texels along a side, whatever the scene asks for: a power of two.
+    pub most: u32,
+    /// Where the scene asks for more than 128 texels, a side is drawn at twice its size, and each
+    /// texel is the mean of four. Without it a thing that is finer than a texel is there whole or
+    /// not at all.
+    pub twice: bool,
+}
+
+impl ProbeDetail {
+    /// The version of a quality tier. None has less than the 128 texels of a scene that asks for
+    /// nothing.
+    #[must_use]
+    pub fn of(tier: QualityTier) -> Self {
+        let most = match tier {
+            QualityTier::Low => PROBE_SIZE,
+            QualityTier::Medium => 256,
+            QualityTier::High => 512,
+            QualityTier::Ultra => 1024,
+        };
+        let twice = tier != QualityTier::Low;
+        Self { most, twice }
+    }
+
+    /// The texels along a side for a scene that asks for `asked`, and whether a side is drawn at
+    /// twice that.
+    #[must_use]
+    pub fn side(self, asked: u32) -> (u32, bool) {
+        let most = self.most.clamp(PROBE_SIZE, MOST_TEXELS);
+        let size = asked.clamp(PROBE_SIZE, most).next_power_of_two().min(most);
+        (size, self.twice && size > PROBE_SIZE)
     }
 }
 
@@ -422,4 +464,35 @@ pub enum Bloom {
     /// None.
     #[default]
     None,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REQ-RND-182, criterion 2
+    #[test]
+    fn req_rnd_182_a_probe_has_what_is_asked_within_the_level() {
+        let side = |tier, asked| ProbeDetail::of(tier).side(asked);
+        for tier in [
+            QualityTier::Low,
+            QualityTier::Medium,
+            QualityTier::High,
+            QualityTier::Ultra,
+        ] {
+            assert_eq!(side(tier, 0), (128, false), "{tier:?}");
+            assert_eq!(side(tier, 128), (128, false), "{tier:?}");
+        }
+        let most = u32::MAX;
+        assert_eq!(side(QualityTier::Low, most), (128, false));
+        assert_eq!(side(QualityTier::Medium, most), (256, true));
+        assert_eq!(side(QualityTier::High, most), (512, true));
+        assert_eq!(side(QualityTier::Ultra, most), (1024, true));
+        assert_eq!(side(QualityTier::Ultra, 300), (512, true));
+        let odd = ProbeDetail {
+            most: 3000,
+            twice: true,
+        };
+        assert_eq!(odd.side(most), (2048, true));
+    }
 }

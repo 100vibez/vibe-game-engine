@@ -179,7 +179,7 @@ impl Capture {
         let list = table.list_for(queue, Some(place.center), viewer, sees);
         let mut pass = begin_capture(
             encoder,
-            &maps.sides[side],
+            maps.target(side),
             &maps.depth,
             wgpu::LoadOp::Load,
             wgpu::StoreOp::Discard,

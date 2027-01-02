@@ -14,6 +14,7 @@ use vibe_engine::scene::SceneBuilderExt;
 use crate::common::*;
 
 mod air;
+mod fine;
 
 /// Half the width of the rooms inside, and their height.
 const HALF: f32 = 3.0;

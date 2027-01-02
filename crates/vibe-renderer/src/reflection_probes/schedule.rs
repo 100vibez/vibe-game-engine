@@ -168,6 +168,7 @@ mod tests {
             center: Vec3::new(x, 0.0, 0.0),
             half_size: Vec3::splat(size),
             border: 0.5,
+            texels: crate::reflection_probes::PROBE_SIZE,
         }
     }
 

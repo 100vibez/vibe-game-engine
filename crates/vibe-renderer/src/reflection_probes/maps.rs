@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use wgpu::{Device, Texture, TextureView, TextureViewDimension};
 
-use super::{CAPTURE_LEVELS, PROBE_LEVELS, PROBE_SIZE};
+use super::PROBE_LEVELS;
 use crate::sky::MAP_FORMAT;
 use crate::work::CountedDevice;
 
@@ -24,17 +24,21 @@ pub(crate) struct ProbeMaps {
     pub drawn_view: TextureView,
     /// Each side of its first level, to draw into.
     pub sides: Vec<TextureView>,
-    /// The depth of a side.
+    /// What a side is drawn into when it is drawn at twice its size.
+    pub large: Option<TextureView>,
+    /// The depth of what a side is drawn into.
     pub depth: TextureView,
 }
 
 impl ProbeMaps {
-    /// The textures for `cubes` probes.
-    pub fn new(device: &Device, cubes: u32) -> Self {
+    /// The textures for `cubes` probes of `size` texels a side, each side drawn at `twice` that
+    /// size or as it is.
+    pub fn new(device: &Device, cubes: u32, (size, twice): (u32, bool)) -> Self {
         let (cubes, array_dimension) = (cubes.max(1), TextureViewDimension::CubeArray);
         let array = cube_texture(
             device,
             "Reflection Probes",
+            size,
             (cubes, PROBE_LEVELS),
             array_dimension,
         );
@@ -45,7 +49,8 @@ impl ProbeMaps {
         let drawn = cube_texture(
             device,
             "Reflection Probe Drawn",
-            (1, CAPTURE_LEVELS),
+            size,
+            (1, size.ilog2() + 1),
             TextureViewDimension::Cube,
         );
         let drawn_view = drawn.create_view(&wgpu::TextureViewDescriptor {
@@ -53,31 +58,29 @@ impl ProbeMaps {
             ..Default::default()
         });
         let sides = (0..6).map(|side| face(&drawn, side, 0)).collect();
-        let depth = device
-            .make_texture(&wgpu::TextureDescriptor {
-                label: Some("Reflection Probe Depth"),
-                size: wgpu::Extent3d {
-                    width: PROBE_SIZE,
-                    height: PROBE_SIZE,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: DEPTH_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let drawn_at = if twice { 2 * size } else { size };
+        let depth = plain_texture(device, "Reflection Probe Depth", drawn_at, DEPTH_FORMAT);
+        let large =
+            twice.then(|| plain_texture(device, "Reflection Probe Side", drawn_at, MAP_FORMAT));
         Self {
             array_view: Arc::new(array_view),
             array,
             drawn,
             drawn_view,
             sides,
+            large,
             depth,
         }
+    }
+
+    /// What the side `side` of the drawn cube is drawn into.
+    pub fn target(&self, side: usize) -> &TextureView {
+        self.large.as_ref().unwrap_or(&self.sides[side])
+    }
+
+    /// Texels along a side of the cubes.
+    pub fn size(&self) -> u32 {
+        self.array.width()
     }
 
     /// The number of cubes that the array holds.
@@ -113,14 +116,15 @@ pub(crate) fn level(texture: &Texture, level: u32) -> TextureView {
 fn cube_texture(
     device: &Device,
     label: &str,
+    size: u32,
     (cubes, levels): (u32, u32),
     dimension: TextureViewDimension,
 ) -> Texture {
     device.make_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
-            width: PROBE_SIZE,
-            height: PROBE_SIZE,
+            width: size,
+            height: size,
             depth_or_array_layers: 6 * cubes,
         },
         mip_level_count: levels,
@@ -131,4 +135,29 @@ fn cube_texture(
         view_formats: &[],
         texture_binding_view_dimension: Some(dimension),
     })
+}
+
+/// A flat square texture of `size` texels a side, to draw into and to read.
+fn plain_texture(
+    device: &Device,
+    label: &str,
+    size: u32,
+    format: wgpu::TextureFormat,
+) -> TextureView {
+    let texture = device.make_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    texture.create_view(&wgpu::TextureViewDescriptor::default())
 }

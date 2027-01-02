@@ -357,7 +357,8 @@ impl FrameFeatures {
             probe_volumes: base.probes && self.reads_probe_volumes,
             ..base
         };
-        set(&mut self.reflection_probes, probes.then_some(shader));
+        let settings = probes.then_some((shader, config.probe_detail));
+        set(&mut self.reflection_probes, settings);
         shader
     }
 

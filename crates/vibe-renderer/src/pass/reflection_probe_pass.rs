@@ -10,6 +10,7 @@ use crate::pbr::SurfaceShader;
 use crate::reflection_probes::{
     Capture, Filter, ProbeMaps, ProbePlace, ProbesUniform, Reflections, Schedule, Work, MAX_PROBES,
 };
+use crate::slots::ProbeDetail;
 use crate::work::{CountedDevice, CountedQueue};
 
 use super::node::{Node, NodeContext, NodeError, PassResources};
@@ -20,6 +21,7 @@ const LATE_FRAMES: u64 = 120;
 
 struct State {
     schedule: Schedule,
+    detail: ProbeDetail,
     maps: ProbeMaps,
     capture: Capture,
     filter: Filter,
@@ -42,9 +44,10 @@ pub struct ReflectionProbePass {
 }
 
 impl ReflectionProbePass {
-    /// The pass for a frame whose surfaces are drawn with `shader`.
+    /// The pass for a frame whose surfaces are drawn with `shader`, with at most what `detail`
+    /// allows.
     #[must_use]
-    pub fn new(device: &Device, queue: &Queue, shader: SurfaceShader) -> Self {
+    pub fn new(device: &Device, queue: &Queue, shader: SurfaceShader, detail: ProbeDetail) -> Self {
         let boxes = device.make_buffer(&wgpu::BufferDescriptor {
             label: Some("Reflection Probes"),
             size: std::mem::size_of::<ProbesUniform>() as u64,
@@ -59,12 +62,16 @@ impl ReflectionProbePass {
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
+        let maps = ProbeMaps::new(device, 1, detail.side(0));
+        let mut filter = Filter::new(device);
+        filter.take(queue, maps.size());
         Self {
             state: Mutex::new(State {
                 schedule: Schedule::default(),
-                maps: ProbeMaps::new(device, 1),
+                detail,
+                maps,
                 capture: Capture::new(device, queue, shader),
-                filter: Filter::new(device, queue),
+                filter,
                 boxes: Arc::new(boxes),
                 sampler: Arc::new(sampler),
                 written: Vec::new(),
@@ -79,16 +86,23 @@ impl ReflectionProbePass {
 impl State {
     /// Takes the probes of this frame, nearest the camera first, and marks them to be drawn
     /// again when something that they see has changed.
-    fn update(&mut self, device: &Device, resources: &PassResources, table: &ObjectTable) {
+    fn update(
+        &mut self,
+        (device, queue): (&Device, &Queue),
+        resources: &PassResources,
+        table: &ObjectTable,
+    ) {
         let eye = resources.camera_position;
         let mut places = resources.reflection_probes.places.to_vec();
         places.sort_by(|a, b| a.center.distance(eye).total_cmp(&b.center.distance(eye)));
         places.truncate(MAX_PROBES);
         let needed = self.schedule.place(&places);
-        if self.maps.cubes() < needed {
+        let asked = places.iter().map(|place| place.texels).max();
+        let side = self.detail.side(asked.unwrap_or(0));
+        if self.maps.cubes() < needed || self.maps.size() != side.0 {
             let cubes = needed.next_power_of_two().min(MAX_PROBES) as u32;
-            self.maps = ProbeMaps::new(device, cubes);
-            self.filter.forget();
+            self.maps = ProbeMaps::new(device, cubes, side);
+            self.filter.take(queue, side.0);
             self.schedule.forget();
         }
 
@@ -123,7 +137,7 @@ impl State {
         let Some(place) = self.schedule.place_of(cube) else {
             return Ok(());
         };
-        let target = &self.maps.sides[side as usize];
+        let target = self.maps.target(side as usize);
         let sky = resources.sky_view.as_deref();
         let sampler = resources.ibl_prefilter_sampler.as_deref();
         let groups = &mut *ctx.bind_groups;
@@ -136,7 +150,10 @@ impl State {
             resources,
             (&self.maps, &place, side as usize),
             table,
-        )
+        )?;
+        let drawn = (&self.maps, side as usize);
+        self.filter.finish_side(ctx.device, ctx.encoder, drawn);
+        Ok(())
     }
 
     /// Writes the probes that can be read, if they changed.
@@ -158,7 +175,7 @@ impl Node for ReflectionProbePass {
     fn run(&self, ctx: &mut NodeContext<'_>, resources: &PassResources) -> Result<(), NodeError> {
         let table = resources.object_table()?;
         let mut state = self.state.lock().expect("reflection probes lock poisoned");
-        state.update(ctx.device, resources, &table);
+        state.update((ctx.device, ctx.queue), resources, &table);
         // Before the drawing, whose mirrors read the probes as they were.
         resources.outputs.borrow_mut().reflections = Some(Reflections {
             boxes: Arc::clone(&state.boxes),

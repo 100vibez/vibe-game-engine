@@ -5,7 +5,8 @@
 use wgpu::{BindGroup, BindGroupLayout, Buffer, CommandEncoder, Device, Queue, RenderPipeline};
 
 use super::maps::{face, level, ProbeMaps};
-use super::{CAPTURE_LEVELS, PROBE_LEVELS, PROBE_SIZE};
+use super::shrink::Shrink;
+use super::PROBE_LEVELS;
 use crate::pass::KeptBindGroups;
 use crate::sky::{draw_into, MapParams, MAP_FORMAT};
 use crate::timing::TimedEncoder;
@@ -18,13 +19,14 @@ pub(crate) struct Filter {
     mirrored: RenderPipeline,
     params: Buffer,
     sampler: wgpu::Sampler,
+    shrink: Shrink,
     /// The bindings for the maps they were made for: each level read for the next, and the
     /// whole cube read for the filter.
     groups: Option<(Vec<BindGroup>, BindGroup)>,
 }
 
 impl Filter {
-    pub fn new(device: &Device, queue: &Queue) -> Self {
+    pub fn new(device: &Device) -> Self {
         let layout = create_layout(device);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Reflection Probe Filter"),
@@ -40,8 +42,6 @@ impl Filter {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let filter = MapParams::filter(PROBE_SIZE);
-        queue.upload_buffer(&params, 0, bytemuck::bytes_of(&filter));
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Reflection Probe Filter"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -55,13 +55,29 @@ impl Filter {
             layout,
             params,
             sampler,
+            shrink: Shrink::new(device),
             groups: None,
         }
     }
 
-    /// The bindings are made again for new maps.
-    pub fn forget(&mut self) {
+    /// The maps are new, with `size` texels a side: the bindings are made again for them.
+    pub fn take(&mut self, queue: &Queue, size: u32) {
+        let numbers = MapParams::filter(size);
+        queue.upload_buffer(&self.params, 0, bytemuck::bytes_of(&numbers));
         self.groups = None;
+        self.shrink.forget();
+    }
+
+    /// Makes the side `side` of the drawn cube, when it was drawn at twice its size.
+    pub fn finish_side(
+        &mut self,
+        device: &Device,
+        encoder: &mut CommandEncoder,
+        (maps, side): (&ProbeMaps, usize),
+    ) {
+        if let Some(large) = &maps.large {
+            self.shrink.run(device, encoder, (large, &maps.sides[side]));
+        }
     }
 
     /// Draws the sky behind a side `side` of the drawn cube, into `target`: `sky` with its
@@ -109,7 +125,7 @@ impl Filter {
             let group = |view: &wgpu::TextureView| {
                 bind_group(device, &self.layout, (&self.params, view, &self.sampler))
             };
-            let halves = (1..CAPTURE_LEVELS)
+            let halves = (1..maps.drawn.mip_level_count())
                 .map(|below| group(&level(&maps.drawn, below - 1)))
                 .collect();
             (halves, group(&maps.drawn_view))
@@ -131,7 +147,7 @@ impl Filter {
 }
 
 /// The pipeline of the fragment shader `entry_point` of `cube_filter.wgsl`.
-fn filter_pipeline(
+pub(super) fn filter_pipeline(
     device: &Device,
     (layout, module): (&wgpu::PipelineLayout, &wgpu::ShaderModule),
     entry_point: &str,
