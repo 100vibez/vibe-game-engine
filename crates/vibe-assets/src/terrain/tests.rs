@@ -1,6 +1,6 @@
 //! Tests of the reader of a terrain (REQ-ASSET-045).
 
-use super::{HeightTile, RoadTile, TerrainError, TerrainHeader, TileAt};
+use super::{HeightTile, OnePlace, RoadTile, TerrainError, TerrainHeader, TileAt};
 
 /// A header with two levels: sixteen fine tiles under one coarse tile.
 fn header() -> String {
@@ -203,30 +203,66 @@ fn req_asset_045_a_header_whose_numbers_do_not_fit_in_32_bits_is_refused() {
     assert!(last.is_ok(), "{last:?}");
 }
 
+/// The header of one tile a level with the spacings, the origin and the tiles that are given.
+fn placed(spacing: [&str; 2], origin: [i32; 2], tiles: [[i32; 2]; 2]) -> String {
+    let [fine, wide] = tiles.map(|tile| format!("{tile:?}"));
+    small_header(&fine, &wide)
+        .replace(r#""origin": [0, 0]"#, &format!(r#""origin": {origin:?}"#))
+        .replace(": 0.5,", &format!(": {},", spacing[0]))
+        .replace(": 2.0,", &format!(": {},", spacing[1]))
+}
+
+const TENTHS: [&str; 2] = ["0.1", "0.4"];
+
 /// A spacing that is no power of two is rounded for each post: 1,600 km from the origin two posts
 /// 0.1 m apart have one place, where 2 to the power of 24 of them would be 1,677 km (the third
-/// review of pull request 1730).
+/// review of pull request 1730). The reason names the tile, the axis and what helps.
 #[test]
 fn req_asset_045_ground_whose_posts_are_rounded_onto_one_place_is_refused() {
-    let read = |spacing: [&str; 2], origin: &str| {
-        let text = small_header("[0, 0]", "[0, 0]")
-            .replace(r#""origin": [0, 0]"#, &format!(r#""origin": {origin}"#))
-            .replace(": 0.5,", &format!(": {},", spacing[0]))
-            .replace(": 2.0,", &format!(": {},", spacing[1]));
-        TerrainHeader::parse(&text)
-    };
-    let tenths = ["0.1", "0.4"];
-    for origin in ["[1600000, 0]", "[0, 1600000]", "[-1600000, 0]"] {
-        let header = read(tenths, origin);
-        let is_refused = matches!(header, Err(TerrainError::Number(_)));
-        assert!(is_refused, "{origin}: {header:?}");
+    let none = [[0, 0]; 2];
+    let in_the_world = [
+        ([1_600_000, 0], none, "x"),
+        ([0, 1_600_000], none, "z"),
+        ([-1_600_000, 0], none, "x"),
+        // So far out by the number of the tile: another number would not help.
+        ([0, 0], [[1_000_000, 0], [250_000, 0]], "x"),
+    ];
+    // The ground lies at 0 m and at 400 km, and its posts have the numbers from 16,000,000 on
+    // (the fourth review).
+    let high = [[1_000_000, 0], [250_000, 0]];
+    let by_number = [
+        ([-1_600_000, 0], high, "x"),
+        ([-1_200_000, 0], high, "x"),
+        ([0, -1_600_000], high.map(|[x, z]| [z, x]), "z"),
+    ];
+    let causes = [OnePlace::InTheWorld, OnePlace::ByTheirNumber];
+    for (cases, cause) in [&in_the_world[..], &by_number].into_iter().zip(causes) {
+        for (origin, tiles, axis) in cases.iter().copied() {
+            let refused = TerrainHeader::parse(&placed(TENTHS, origin, tiles));
+            let expected = TerrainError::OnePlace {
+                level: 0,
+                tile: tiles[0],
+                axis,
+                cause,
+            };
+            assert_eq!(refused.expect_err("posts on one place"), expected);
+        }
     }
-    for (spacing, origin) in [
-        (tenths, "[400000, -400000]"),
-        (["0.125", "0.5"], "[1600000, 0]"),
+}
+
+/// The same ground with numbers from 0 on, and a spacing that is a power of two, are read.
+#[test]
+fn req_asset_045_ground_whose_posts_have_places_of_their_own_is_read() {
+    let none = [[0, 0]; 2];
+    let high = [[1_000_000, 0], [250_000, 0]];
+    for (spacing, origin, tiles) in [
+        (TENTHS, [0, 0], none),
+        (TENTHS, [400_000, -400_000], none),
+        (["0.125", "0.5"], [1_600_000, 0], none),
+        (["0.125", "0.5"], [-1_600_000, 0], high),
     ] {
-        let header = read(spacing, origin);
-        assert!(header.is_ok(), "{spacing:?} {origin}: {header:?}");
+        let header = TerrainHeader::parse(&placed(spacing, origin, tiles));
+        assert!(header.is_ok(), "{spacing:?} {origin:?}: {header:?}");
     }
 }
 

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
-use super::TerrainError;
+use super::{places, TerrainError};
 
 /// Each level has this many times the spacing of the level below it, and a tile covers
 /// this many tiles of the level below it along each side.
@@ -306,9 +306,6 @@ fn told_apart(
     let Some(finest) = levels.first() else {
         return Ok(());
     };
-    let too_far = TerrainError::Number(
-        "the ground lies too far from the origin of the world for its spacing",
-    );
     let furthest = (FURTHEST_POST as f64 * finest.spacing).min(LONGEST);
     for level in levels {
         let size = level.spacing * f64::from(tile_cells);
@@ -318,54 +315,12 @@ fn told_apart(
         };
         let all = |tile: &[i32; 2]| origin.iter().zip(tile).all(is_near);
         if !level.tiles.iter().all(all) {
-            return Err(too_far);
+            return Err(TerrainError::Number(
+                "the ground lies too far from the origin of the world for its spacing",
+            ));
         }
     }
-    // Within that a spacing that is no power of two is rounded, twice for each post.
-    for (axis, from) in origin.into_iter().enumerate() {
-        for (level, of_level) in (0_u32..).zip(levels) {
-            let tiles = of_level.tiles.iter().map(|tile| tile[axis]);
-            let columns: BTreeSet<i32> = tiles.collect();
-            let post = Posts {
-                origin: from as f32,
-                spacing: finest.spacing as f32,
-                step: 4_i64.saturating_pow(level),
-            };
-            let cells = i64::from(tile_cells);
-            if !columns
-                .iter()
-                .all(|tile| post.has_places(i64::from(*tile) * cells, cells))
-            {
-                return Err(too_far);
-            }
-        }
-    }
-    Ok(())
-}
-
-/// The posts of a level along one axis, placed as the picture places them.
-struct Posts {
-    origin: f32,
-    /// Of the finest level.
-    spacing: f32,
-    /// From one post of the level to the next, in posts of the finest level.
-    step: i64,
-}
-
-impl Posts {
-    /// Whether the post after each of `cells` posts from `first` on lies further than it. A
-    /// GPU may round the product and the sum one after the other or both at once.
-    fn has_places(&self, first: i64, cells: i64) -> bool {
-        let places = |post: i64| {
-            let post = ((first + post) * self.step) as f32;
-            let at_once = post.mul_add(self.spacing, self.origin);
-            [self.origin + post * self.spacing, at_once]
-        };
-        (0..cells).all(|post| {
-            let [before, after] = [places(post), places(post + 1)];
-            before[0] < after[0] && before[1] < after[1]
-        })
-    }
+    places::told_apart(levels, tile_cells, origin)
 }
 
 /// Every tile below the coarsest level has the tile of the next level over it.

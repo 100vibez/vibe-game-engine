@@ -11,6 +11,7 @@
 
 mod folder;
 mod header;
+mod places;
 mod tile;
 
 #[cfg(test)]
@@ -18,6 +19,7 @@ mod tests;
 
 pub use folder::{Terrain, TerrainTile, HEADER_FILE};
 pub use header::{TerrainHeader, TerrainLayer, TerrainLevel, TileAt};
+pub use places::OnePlace;
 pub use tile::{HeightTile, RoadTile, HOLE};
 
 /// Why a terrain cannot be read.
@@ -68,6 +70,20 @@ pub enum TerrainError {
         level: usize,
         /// The tile.
         tile: [i32; 2],
+    },
+    /// Two posts that lie side by side in a tile have one place in numbers of 32 bits.
+    #[error(
+        "two posts side by side along {axis} in tile {tile:?} of level {level} of the terrain have one place in 32 bits: {cause}"
+    )]
+    OnePlace {
+        /// The level, counted from the finest.
+        level: usize,
+        /// The tile.
+        tile: [i32; 2],
+        /// The axis of the world along which they lie: `x` or `z`.
+        axis: &'static str,
+        /// Which step of their arithmetic loses them, with what helps.
+        cause: OnePlace,
     },
     /// A map of the road is named twice for one tile.
     #[error("the road names tile {0:?} twice")]
