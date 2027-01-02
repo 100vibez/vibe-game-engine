@@ -3,6 +3,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
+use crate::body_shade::{BodyUniform, MAX_BODIES};
 use crate::light::{DirectionalLight, PointLight, SpotLight};
 use crate::light_clusters::ClusterUniform;
 
@@ -131,9 +132,23 @@ pub struct LightingUniform {
     /// The factor that all light was multiplied by, from the exposure of the camera. The
     /// shaders multiply the glow of materials by it (ADR-0040).
     pub exposure: f32,
-    padding: u32,
+    /// Number of bodies.
+    pub num_bodies: u32,
     /// How the lists of lamps for parts of the view are ordered.
     pub clusters: ClusterUniform,
+    /// The boxes of bodies; the first `num_bodies` are used.
+    pub bodies: [BodyUniform; MAX_BODIES],
+}
+
+impl LightingUniform {
+    /// The bytes that the shaders read: all but the boxes after the first `num_bodies`, so that a
+    /// scene without a body sends nothing for them. A buffer for them has the size of the whole.
+    #[must_use]
+    pub fn in_use(&self) -> &[u8] {
+        let unused = MAX_BODIES.saturating_sub(self.num_bodies as usize);
+        let bytes = bytemuck::bytes_of(self);
+        &bytes[..bytes.len() - unused * size_of::<BodyUniform>()]
+    }
 }
 
 /// All lights of a scene.
@@ -208,6 +223,14 @@ impl Lighting {
         true
     }
 
+    /// Sets the boxes of bodies, of which there is room for [`MAX_BODIES`].
+    pub fn set_bodies(&mut self, bodies: &[BodyUniform]) {
+        let count = bodies.len().min(MAX_BODIES);
+        self.uniform.bodies = [BodyUniform::zeroed(); MAX_BODIES];
+        self.uniform.bodies[..count].copy_from_slice(&bodies[..count]);
+        self.uniform.num_bodies = count as u32;
+    }
+
     /// Adds a point or spot light.
     pub fn add_lamp(&mut self, lamp: LampUniform) {
         self.lamps.push(lamp);
@@ -252,6 +275,26 @@ mod tests {
             lighting.add_lamp(LampUniform::from_point(&lamp, Vec3::ZERO));
         }
         assert_eq!(lighting.uniform.num_lamps, 1000);
+    }
+
+    // REQ-RND-171, criterion 4: a scene without a body sends what it sent before.
+    #[test]
+    fn req_rnd_171_only_the_boxes_in_use_are_sent() {
+        let mut lighting = Lighting::new();
+        let whole = size_of::<LightingUniform>();
+        let of_box = size_of::<BodyUniform>();
+        let without = whole - MAX_BODIES * of_box;
+        assert_eq!(lighting.uniform.in_use().len(), without);
+        let body = BodyUniform {
+            size: [1.0, 2.0, 3.0, 4.0],
+            ..BodyUniform::zeroed()
+        };
+        lighting.set_bodies(&[body; 2]);
+        let sent = lighting.uniform.in_use();
+        assert_eq!(sent.len(), without + 2 * of_box);
+        assert_eq!(sent[sent.len() - of_box..], *bytemuck::bytes_of(&body));
+        lighting.set_bodies(&[body; MAX_BODIES + 1]);
+        assert_eq!(lighting.uniform.in_use().len(), whole);
     }
 
     #[test]

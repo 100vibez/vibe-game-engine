@@ -1,0 +1,10 @@
+{
+  "profile": "down-only-2",
+  "waterPlanArea": 0.3989088349044323,
+  "wheelResidualMm": 0.03557119781283369,
+  "bedRangeMm": [
+    -27.137822370312815,
+    0.00011913336429858479
+  ],
+  "drawContactMaxMm": 0
+}

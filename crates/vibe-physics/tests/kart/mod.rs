@@ -107,8 +107,13 @@ pub fn ask(app: &mut App, entity: Entity, front: WheelDrive, rear: WheelDrive) {
     app.world_mut().insert(entity, VehicleDrive { wheels });
 }
 
-/// What the wheels did in the last step.
+/// What the wheels did in the last step: as many as the vehicle was given, so that a test that
+/// looks at each of them cannot pass without having looked at one.
 pub fn state(app: &App, entity: Entity) -> &VehicleState {
     let state = app.world().get::<VehicleState>(entity);
-    state.expect("the vehicle has a state")
+    let state = state.expect("the vehicle has a state");
+    let given = app.world().get::<Vehicle>(entity).expect("a vehicle");
+    assert!(!given.wheels.is_empty(), "a vehicle without wheels");
+    assert_eq!(state.wheels.len(), given.wheels.len(), "wheels seen");
+    state
 }

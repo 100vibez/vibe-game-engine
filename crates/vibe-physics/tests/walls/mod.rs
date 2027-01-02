@@ -43,6 +43,10 @@ pub fn beside_a_wall(wall: Collider, tune: Vehicle, speed: f32, count: u32) -> S
     let entity = kart_with(&mut app, Transform::from_xyz(0.0, 0.0, 0.6), tune);
     let forward = Velocity::linear(Vec3::NEG_Z * speed);
     app.world_mut().insert(entity, forward);
+    let given = app
+        .world()
+        .get::<Vehicle>(entity)
+        .map(|kart| kart.wheels.len());
     let mut seen = Seen {
         most: 0.0,
         least: f32::MAX,
@@ -53,6 +57,7 @@ pub fn beside_a_wall(wall: Collider, tune: Vehicle, speed: f32, count: u32) -> S
     for step in 0..count {
         steps(&mut app, 1);
         let wheels = &state(&app, entity).wheels;
+        assert_eq!(Some(wheels.len()), given, "wheels seen in step {step}");
         for wheel in wheels {
             seen.most = seen.most.max(wheel.load);
             if step >= 30 {

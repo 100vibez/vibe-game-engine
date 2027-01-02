@@ -106,6 +106,7 @@ impl SurfaceShader {
         let mut parts = vec![
             shader_file!("surface/shared.wgsl"),
             shader_file!("lights.wgsl"),
+            shader_file!("surface/body_shade.wgsl"),
             shader_file!("air_light.wgsl"),
             shader_file!("fog.wgsl"),
             shader_file!("octahedral.wgsl"),

@@ -1,0 +1,27 @@
+{
+  "mu": {
+    "dry": 1.16,
+    "damp": 0.92,
+    "standing": 0.68,
+    "gravel": 0.5
+  },
+  "pool": {
+    "stations": [
+      24,
+      55
+    ],
+    "width": 0.55,
+    "feather": 0.1,
+    "wetOnly": true
+  },
+  "drain": {
+    "span": [
+      117.84,
+      118.16
+    ],
+    "axleAudio": 118,
+    "contact": "continuous"
+  },
+  "walls": "smooth inner edge, rounded ends, no per-stone collision",
+  "runoff": "test only, replace s > 420"
+}

@@ -12,7 +12,9 @@ mod reading;
 
 use std::path::Path;
 
-use super::{AlphaMode, MeshPart, Model, ModelClip, ModelMaterial, ModelTexture, NodeShadow};
+use super::{
+    AlphaMode, GroundLayers, MeshPart, Model, ModelClip, ModelMaterial, ModelTexture, NodeShadow,
+};
 
 pub(crate) use reading::decode;
 
@@ -147,6 +149,23 @@ fn material_into(out: &mut Writer, material: &ModelMaterial) {
     (material.diffuse_transmission_color.iter()).for_each(|&v| out.f32(v));
     out.index(material.diffuse_transmission_texture_index);
     out.index(material.diffuse_transmission_color_texture_index);
+    layers_into(out, material.layers.as_ref());
+}
+
+fn layers_into(out: &mut Writer, layers: Option<&GroundLayers>) {
+    out.flag(layers.is_some());
+    let Some(layers) = layers else {
+        return;
+    };
+    out.len(layers.mask);
+    layers.channels.iter().for_each(|&layer| out.len(layer));
+    out.f32(layers.tone);
+    out.len(layers.set.len());
+    for layer in &layers.set {
+        out.len(layer.colour);
+        out.len(layer.detail);
+        out.f32(layer.metres);
+    }
 }
 
 fn texture_into(out: &mut Writer, texture: &ModelTexture, folder: Option<&Path>) {

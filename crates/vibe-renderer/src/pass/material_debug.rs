@@ -201,7 +201,7 @@ fn material_shader(device: &Device, edges: bool) -> wgpu::ShaderModule {
     let mut source = format!(
         "{}{}\n{}",
         shader::material_reads(false),
-        shader::gbuffer(false, false),
+        shader::gbuffer(false, false, false),
         shader_file!("material_debug.wgsl")
     );
     if edges {

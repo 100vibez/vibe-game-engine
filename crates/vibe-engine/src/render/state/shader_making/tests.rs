@@ -347,3 +347,16 @@ fn req_scene_045_settings_that_change_while_a_pass_is_made_hold() {
 }
 
 mod lamp_maps;
+
+// REQ-RND-171, criterion 4: the first body of a scene is lit with the shader that is there.
+#[test]
+fn req_rnd_171_the_first_body_of_a_scene_makes_no_pipeline() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.prepare();
+    stage.draw(PictureUse::Shown);
+    let body = vibe_renderer::BodyShade::default();
+    stage.world.spawn((Transform::default(), body));
+    assert_eq!(stage.made_when_seen(), [0; 10]);
+}

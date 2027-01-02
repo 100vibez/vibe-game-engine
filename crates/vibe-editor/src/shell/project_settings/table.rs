@@ -131,6 +131,7 @@ pub(super) fn categories() -> Vec<Category> {
                 clear_coat(),
                 water_reflection(),
                 water_bed(),
+                ground_layers(),
                 water_waves(),
                 aerial_perspective(),
                 lit_air(),
@@ -328,6 +329,16 @@ fn water_bed() -> Setting {
         hint: "How the bed is seen through level water with a depth. From the picture it moves with the ripples and loses its red first. Blended is for level Low: it stands still and fades evenly.",
         draw: |ui, name, choices| pick(ui, name, &mut choices.water_bed, &WATER_BEDS),
         copy: |from, to| to.water_bed = from.water_bed,
+        shown: always,
+    }
+}
+
+fn ground_layers() -> Setting {
+    Setting {
+        name: "Ground layers",
+        hint: "Scanned ground near the camera, for materials that name layers of it. Medium mixes two layers on a pixel, up to 40 m. Low and Off show the baked maps alone.",
+        draw: |ui, name, choices| pick(ui, name, &mut choices.ground_layers, &QUALITIES),
+        copy: |from, to| to.ground_layers = from.ground_layers,
         shown: always,
     }
 }

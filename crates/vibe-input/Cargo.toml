@@ -14,11 +14,17 @@ vibe-core = { path = "../vibe-core" }
 # Reads gamepads (ADR-0238). In a browser its handles may not leave their thread, which a
 # resource has to, so there is no gamepad there yet.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-gilrs.workspace = true
+gilrs = { workspace = true, optional = true }
 
 # Its codes can only be made from a text without a device, and the tests need some.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 gilrs = { workspace = true, features = ["serde-serialize"] }
+
+[features]
+default = ["gamepad"]
+# Opens the gamepads of the machine. A program without it does not build the library that reads
+# them, and its `Gamepads` hold only what a recording plays and what is sent as a report.
+gamepad = ["dep:gilrs"]
 
 [lints]
 workspace = true

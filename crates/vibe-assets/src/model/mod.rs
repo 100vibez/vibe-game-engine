@@ -5,6 +5,7 @@
 
 mod clips;
 mod form;
+mod ground;
 mod levels;
 mod material;
 mod nodes;
@@ -19,6 +20,7 @@ use crate::{AssetReader, GltfLoader, PictureSettings};
 pub use clips::{ClipTrack, ModelClip, POSES_PER_SECOND};
 pub use form::MODEL_FORM_VERSION;
 pub(crate) use form::{decode, encode};
+pub use ground::{GroundLayer, GroundLayers, LAYERS_OF_A_SET, MIXED_LAYERS};
 pub use levels::are_level_sizes;
 pub use material::{AlphaMode, ModelMaterial, ModelTexture};
 pub use nodes::{ModelNode, NodeShadow, PlacedMesh};

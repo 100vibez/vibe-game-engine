@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use vibe_core::ecs::*;
 use vibe_renderer::{
-    Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, ProbeVolume,
+    BodyShade, Camera, DirectionalLight, Material, Mesh, PixelArtView, PointLight, ProbeVolume,
     ReflectionProbe, Skybox, SpotLight, Sprite, TextInWorld, TextOnScreen,
 };
 use vibe_scene::{
@@ -94,6 +94,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     let camera = scene.spawn_camera().build();
     let cube = scene.spawn_cube().build();
     let lights = hero(&[
+        ("BodyShade", json!({})),
         ("DirectionalLight", json!({})),
         ("PixelArtView", json!({})),
         ("PointLight", json!({})),
@@ -118,6 +119,7 @@ fn req_scene_006_the_built_in_names_spawn_with_no_registration() {
     assert!(world.get::<Camera>(entity(camera)).is_some());
     assert!(world.get::<Mesh>(entity(cube)).is_some());
     assert!(world.get::<Material>(entity(cube)).is_some());
+    assert!(world.get::<BodyShade>(entity(lamp)).is_some());
     assert!(world.get::<DirectionalLight>(entity(lamp)).is_some());
     let art = world.get::<PixelArtView>(entity(lamp));
     assert_eq!(art, Some(&PixelArtView::new(100.0)));
@@ -143,6 +145,7 @@ fn assert_built_in_names() {
         names,
         [
             "AlwaysLoaded",
+            "BodyShade",
             "Camera",
             "CameraExposure",
             "DirectionalLight",

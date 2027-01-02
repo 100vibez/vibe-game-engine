@@ -216,6 +216,7 @@ impl RenderState {
                         glass: [0.0; 2],
                         thin: model::Thin::default(),
                         double_sided: false,
+                        ground: None,
                     };
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
@@ -225,18 +226,8 @@ impl RenderState {
                 new.levels = self.levels_of(Some(model));
                 new.sheet = Sheet::of(entity, parts.iter().map(|part| (&part.mesh, part.kind)));
                 for (part_index, part) in parts.iter().enumerate() {
-                    let piece = Piece {
-                        of: entity,
-                        piece: part_index as u32,
-                        mesh: part.mesh.clone(),
-                        material: &part.material,
-                        textures: part.textures,
-                        kind: part.kind,
-                        water: new.sheet.of_mesh(part_index),
-                        glass: part.glass,
-                        thin: part.thin,
-                        double_sided: part.double_sided,
-                    };
+                    let water = new.sheet.of_mesh(part_index);
+                    let piece = Piece::of_part(entity, (part_index, part), water);
                     rows.push(self.add_piece(new, places, piece, stores));
                 }
             }
@@ -306,6 +297,7 @@ impl RenderState {
                 seen: piece.is_seen(),
                 cast_shadows: piece.casts_shadows(),
                 hides_repeats: hides_repeats && !is_water,
+                ground: piece.ground.clone().filter(|_| !is_water),
                 is_water,
                 row,
                 local: chunk.bounds,

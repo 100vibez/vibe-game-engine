@@ -196,3 +196,44 @@ fn req_asset_030_a_model_is_drawn_as_it_was_until_all_of_its_new_copy_is_there()
     put(&mut stage, &shapes[1]);
     stage.run_until(is_new);
 }
+
+/// The square with a layer of ground over it, whose colour is the file `PICTURE`.
+fn square_with_a_layer() -> Vec<u8> {
+    let bytes = painted_square(20.0, RED);
+    let mut file: serde_json::Value = serde_json::from_slice(&bytes).expect("a file");
+    let picture = |colour| format!("data:image/png;base64,{}", base64_of(&png(colour)));
+    file["images"] = serde_json::json!([
+        { "uri": picture([255, 0, 0]) }, { "uri": PICTURE }, { "uri": picture([128, 128, 230]) }
+    ]);
+    file["textures"] = serde_json::json!([{ "source": 0 }, { "source": 1 }, { "source": 2 }]);
+    file["materials"] = serde_json::json!([{
+        "pbrMetallicRoughness": { "metallicFactor": 0.0, "roughnessFactor": 1.0 },
+        "extras": { "layers": { "mask": 0, "channels": [0, 0, 0, 0], "set": [
+            { "colour": 1, "detail": 2, "metres": 1.0 }
+        ] } }
+    }]);
+    file["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_1"] = 1.into();
+    serde_json::to_vec(&file).expect("a file")
+}
+
+/// A layer of ground is in no bind group of a material, so its picture has a way of its own.
+// REQ-ASSET-030, criterion 3, and REQ-RND-167, criterion 8
+#[test]
+fn req_rnd_167_a_layer_shows_the_picture_of_before_until_the_new_one_is_there() {
+    let Some(mut stage) = Stage::new() else {
+        return;
+    };
+    stage.write(PICTURE, &png(RED));
+    stage.write(MODEL, &square_with_a_layer());
+    stage
+        .world
+        .spawn((Transform::default(), Mesh::asset(MODEL)));
+    let sun = vibe_renderer::DirectionalLight::new(Vec3::NEG_Z, Vec3::ONE).with_intensity(3.0);
+    stage.world.spawn((Transform::default(), sun));
+    stage.load(Named::Model, MODEL);
+    let first = stage.draw();
+    assert!(is_red(first), "{first:?}");
+
+    stage.put_picture(PICTURE, BLUE);
+    stage.run_until(turns_blue);
+}

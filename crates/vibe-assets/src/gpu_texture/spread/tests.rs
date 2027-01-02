@@ -89,3 +89,22 @@ fn other_textures_are_refused() {
     let mut colors = MipChain::new((4, 4), &rgba, TextureContent::Color);
     assert_eq!(widen(&mut colors, &stripes(4, 0.4)), Err(Mismatch::Content));
 }
+
+// REQ-RND-167, criterion 4
+#[test]
+fn req_rnd_167_smaller_sizes_of_a_layer_of_ground_get_the_spread_of_its_directions() {
+    let stripes = stripes(8, 0.4);
+    let directions = stripes.pixels.as_chunks::<2>().0.iter();
+    let rgba: Vec<u8> = directions.flat_map(|&[x, y]| [x, y, 100, 200]).collect();
+    let ground = MipChain::new((8, 8), &rgba, TextureContent::GroundDetail);
+    let mut apart = roughness(8, 100);
+    widen(&mut apart, &stripes).expect("sizes fit");
+    assert_eq!(ground.levels[0].pixels, rgba);
+    for (level, apart) in ground.levels.iter().zip(&apart.levels).skip(1) {
+        let texels = level.pixels.as_chunks::<4>().0.iter();
+        for (texel, roughness) in texels.zip(apart.pixels.as_chunks::<2>().0) {
+            assert_eq!([texel[2], texel[3]], [roughness[0], 200]);
+            assert!(texel[2] > 100, "{texel:?}");
+        }
+    }
+}

@@ -70,6 +70,26 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `measure_req_phys_022_the_cost_of_the_ground_under_a_character` | `crates/vibe-physics/tests/character_ground_cost.rs` | `cargo test -p vibe-physics --test character_ground_cost measure_req_phys_022_the_cost_of_the_ground_under_a_character -- --ignored --nocapture` | #1411 |
 | `time_of_the_steps` | `crates/vibe-renderer/src/film/tile.rs` | `cargo test -p vibe-renderer --release --lib time_of_the_steps -- --ignored --nocapture` | #1352 |
 
+### Drives on Fern Weir
+
+- **Why:** they drive the whole road of Fern Weir, or hold the car into its walls and its rock. The pack of that road is not in the repository, so GitHub has never run them. Before this they returned at once without it and counted as passed.
+- **Needs:** the folder of the pack in `COPPER_ROUTE`.
+- **Asserts:** the limits of each drive. With the pack they are checks.
+- **Decision:** the pull request in the table.
+- **Known:** on 1 January 2027 seven of them pass. `every_view_keeps_its_limits_in_the_scrapes` fails in the view Far and high, at the slate at 163 m (see the comment in #1589).
+- **Revisit:** when a small pack for tests is in the repository.
+
+| Test | Source | Command | Added |
+|---|---|---|---|
+| `the_car_stands_at_the_start_of_the_route_in_its_lane` | `examples/copper-cut/tests/route_drive.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test route_drive the_car_stands_at_the_start_of_the_route_in_its_lane -- --ignored --nocapture` | #1654 |
+| `the_car_drives_the_route_from_the_start_to_the_end_in_its_lane` | `examples/copper-cut/tests/route_drive.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test route_drive the_car_drives_the_route_from_the_start_to_the_end_in_its_lane -- --ignored --nocapture` | #1654 |
+| `driven_off_the_road_to_either_side_the_car_stays_in_the_world` | `examples/copper-cut/tests/route_drive.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test route_drive driven_off_the_road_to_either_side_the_car_stays_in_the_world -- --ignored --nocapture` | #1654 |
+| `the_barrier_at_the_end_of_the_drive_is_not_passed` | `examples/copper-cut/tests/route_drive.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test route_drive the_barrier_at_the_end_of_the_drive_is_not_passed -- --ignored --nocapture` | #1654 |
+| `every_view_keeps_its_limits_on_the_whole_route` | `examples/copper-cut/tests/views.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test views every_view_keeps_its_limits_on_the_whole_route -- --ignored --nocapture` | #1654 |
+| `every_view_keeps_its_limits_in_the_scrapes` | `examples/copper-cut/tests/views.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test views every_view_keeps_its_limits_in_the_scrapes -- --ignored --nocapture` | #1654 |
+| `the_wheel_held_into_a_wall_of_the_pack_does_not_stop_the_car_at_a_joint` | `examples/copper-cut/tests/joints.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test joints the_wheel_held_into_a_wall_of_the_pack_does_not_stop_the_car_at_a_joint -- --ignored --nocapture` | #1654 |
+| `a_car_held_into_the_rock_stays_on_its_wheels` | `examples/copper-cut/tests/stones.rs` | `COPPER_ROUTE=<pack> cargo test -p copper-cut --test stones a_car_held_into_the_rock_stays_on_its_wheels -- --ignored --nocapture` | #1654 |
+
 ### Retained lamp shadow maps
 
 - **Why:** compares frame times before and after retention.

@@ -82,7 +82,8 @@ fn coat_mirrors(position: vec3<f32>, V: vec3<f32>, occlusion: f32) -> vec3<f32> 
         let seen = sky_seen_by_coat(position, reflected, coat.y);
         sky = sample_prefiltered(reflected, coat.y) * seen;
     }
-    return (local.rgb + sky * (1.0 - local.a)) * (coat_reflected * occlusion);
+    let left = min(occlusion, bodies_leave(position, flat_normal, V, coat.y).y);
+    return (local.rgb + sky * (1.0 - local.a)) * (coat_reflected * left);
 }
 
 /// The part of the mirrored surroundings that the reflections on the screen know better: that

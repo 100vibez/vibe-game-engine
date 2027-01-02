@@ -3,9 +3,9 @@
 use crate::common::*;
 use vibe_engine::math::Vec3;
 use vibe_engine::renderer::{
-    AutoExposure, Bloom, BloomSettings, ContactShadows, Exposure, FxaaSettings, IndirectLight,
-    LampShadows, Occlusion, QualityTier, Reflections, RenderConfig, Smoothing, SunShadows, Surface,
-    Tonemapping, Transparent,
+    AutoExposure, Bloom, BloomSettings, ContactShadows, DirectionalLight, Exposure, FxaaSettings,
+    IndirectLight, LampShadows, Material, Occlusion, QualityTier, Reflections, RenderConfig,
+    Smoothing, SunShadows, Surface, Tonemapping, Transparent,
 };
 
 fn sample_scene() -> TestScene {
@@ -166,6 +166,41 @@ fn templates_render_the_same_scene() {
     let deferred = require_gpu!(shoot(Surface::Deferred));
     let difference = forward.difference(&deferred);
     assert!(difference < 0.002, "deferred differs by {difference}");
+}
+
+// The direction to the camera turns fast over a triangle that reaches far beyond the picture.
+#[test]
+fn forward_and_deferred_light_a_large_floor_alike() {
+    let mut scene = TestScene::new(Vec3::new(0.0, 1.9, 5.6), Vec3::new(0.0, 0.3, 1.0));
+    let floor = Material {
+        base_color: Vec3::splat(0.3).extend(1.0),
+        // A whole step of the 8 bits in which the deferred form keeps it: half a step more or
+        // less at 0.3 changes a highlight by 2.6 %.
+        roughness: 0.4,
+        ..Default::default()
+    };
+    scene.cube(Vec3::NEG_Y, Vec3::new(300.0, 2.0, 300.0), floor);
+    // The sun stands before the camera, so its highlight is on the floor.
+    scene.sun(DirectionalLight::new(Vec3::new(0.0, -0.6, 1.0), Vec3::ONE).with_intensity(3.0));
+    let light = |surface| {
+        let config = RenderConfig {
+            surface,
+            ..Default::default()
+        };
+        crate::surface_looks::light(&scene, &config)
+    };
+    let forward = require_gpu!(light(Surface::Forward));
+    let deferred = require_gpu!(light(Surface::Deferred));
+    let mut furthest = 0.0_f32;
+    for (one, other) in forward.pixels().zip(deferred.pixels()) {
+        let (one, other) = (one.0[1], other.0[1]);
+        furthest = furthest.max((one - other).abs() / other.max(0.01));
+    }
+    println!("furthest apart: {furthest}");
+    assert!(
+        furthest < 0.02,
+        "a pixel differs by {furthest} of its light"
+    );
 }
 
 #[test]

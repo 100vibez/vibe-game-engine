@@ -76,6 +76,6 @@ They are so long and so flat that they do not flicker: in the drive of criterion
 | 6 | `req_rnd_164_the_ripples_of_a_wind_are_at_the_time_of_the_world` |
 | 7 | `req_rnd_164_the_water_is_calmer_near_its_bank` |
 | 8 | `req_rnd_164_the_strongest_wind_never_looks_past_the_part_that_is_drawn` in `crates/vibe-renderer/src/water/mirror.rs`, and `req_rnd_164_the_steepest_slope_is_that_of_a_small_ripple_on_a_steep_wave` in `wind.rs`; `req_rnd_164_the_mirror_of_a_strong_wind_has_what_stands_beside_the_pond` in `level_water_wind.rs` |
-| 9 | `req_rnd_164_a_project_chooses_how_many_waves_its_water_has` in `crates/vibe-renderer/src/render_choices.rs` |
+| 9 | `req_rnd_164_a_project_chooses_how_many_waves_its_water_has` in `crates/vibe-renderer/src/render_choices/tests.rs` |
 
 The method, its cost and what was tried are in [ADR-0231](../../decisions/ADR-0231-level-water-is-lit-once-before-the-reflections.md).

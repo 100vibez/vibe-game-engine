@@ -22,7 +22,7 @@ Before this was implemented, every cascade drew every object of the scene in eve
 1. When neither the camera, the light nor an object changes, a second frame draws no shadow map.
 2. When an object moves, appears, disappears or changes its mesh, the maps that contain its old or new place are drawn again in the same frame. Others are not.
 3. When the light changes its direction, all maps are drawn again in the same frame.
-4. When only the camera moves, a map is drawn again when the area that it covers no longer contains what the camera needs.
+4. When only the camera moves, a map is drawn again when the area that it covers no longer contains what the camera needs. If several maps are due for this reason, they take turns ([REQ-RND-176](REQ-RND-176.md)).
 5. Objects outside the area of a map are not drawn into it. Objects between the light and the area are.
 6. The shadows have the same edges and the same quality as with maps that are drawn in every frame, also while the camera moves.
 7. A change of the shadow settings or of the window has no effect on these rules.

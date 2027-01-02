@@ -7,7 +7,7 @@ use crate::rapier::math::{Pose, Vector};
 use crate::rapier::parry::query::details::NormalConstraints;
 use crate::rapier::parry::query::{ContactManifold, PersistentQueryDispatcher};
 use crate::rapier::parry::shape::{Cylinder, TriMesh, TriMeshFlags};
-use crate::rapier::prelude::NarrowPhase;
+use crate::rapier::prelude::{NarrowPhase, SharedShape};
 use glam::{Quat, Vec3};
 use vibe_core::ecs::Entity;
 use vibe_core::{App, Clock, FixedTime, Transform};
@@ -32,6 +32,26 @@ fn ground() -> Collider {
         }
     }
     Collider::new(ColliderShape::TriMesh { vertices, indices })
+}
+
+/// Puts the ground into the world with its triangles as they are given. The triangles that a
+/// game makes in code are cooked too (issue #1709), so once the ground has its collider, the
+/// collider gets the same triangles without the cooking.
+fn spawn_the_ground_as_given(app: &mut App) -> Entity {
+    let collider = ground();
+    let ColliderShape::TriMesh { vertices, indices } = collider.shape.clone() else {
+        panic!("the ground is made of triangles");
+    };
+    let entity = app.world_mut().spawn((Transform::IDENTITY, collider));
+    let step = app.world().resource::<FixedTime>().step();
+    app.world_mut().resource_mut::<Clock>().set_frame(step);
+    app.update();
+    let mut physics = app.world_mut().resource_mut::<PhysicsWorld>();
+    let handle = physics.collider_handle(entity);
+    let handle = handle.expect("the ground has a collider");
+    let given = SharedShape::trimesh(vertices, indices).expect("triangles");
+    physics.colliders[handle].set_shape(given);
+    entity
 }
 
 /// One of 64 bodies of four shapes, each turned, moving and spinning.
@@ -95,7 +115,7 @@ fn heap(app: &mut App) -> Vec<Entity> {
         Collider::cuboid(30.0, 0.5, 30.0),
     );
     app.world_mut().spawn(floor);
-    app.world_mut().spawn((Transform::IDENTITY, ground()));
+    spawn_the_ground_as_given(app);
     let bodies = (0..64).map(|number| app.world_mut().spawn(body(number)));
     bodies.collect()
 }
@@ -104,7 +124,7 @@ fn heap(app: &mut App) -> Vec<Entity> {
 fn the_ground_is_cooked() -> bool {
     let mut app = App::new();
     app.add_plugin(PhysicsPlugin);
-    let ground = app.world_mut().spawn((Transform::IDENTITY, ground()));
+    let ground = spawn_the_ground_as_given(&mut app);
     let step = app.world().resource::<FixedTime>().step();
     app.world_mut().resource_mut::<Clock>().set_frame(step);
     app.update();
@@ -118,8 +138,7 @@ fn the_ground_is_cooked() -> bool {
 
 #[test]
 fn req_phys_047_without_a_cooked_mesh_every_pose_is_that_of_the_library_bit_for_bit() {
-    // The scene has no cooked mesh: when the triangles that a game makes in code are
-    // cooked, this ground has to be the kind that is left as given.
+    // The scene has no cooked mesh, also after a step.
     assert!(!the_ground_is_cooked());
     let (ours, library) = (poses(false, 300, heap), poses(true, 300, heap));
     assert_eq!(ours.len(), 300 * 64);

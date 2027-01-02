@@ -1,14 +1,14 @@
 //! The versions of the slots that reach into the surface, and what follows from the clear coat
 //! (REQ-RND-152, ADR-0223).
 
-use super::super::scene::SurfaceParts;
 use super::FrameFeatures;
+use crate::pass::SurfaceParts;
 use crate::pbr::SurfaceShader;
 use crate::pipeline_config::RenderConfig;
 use crate::sky_openness::Detail;
 use crate::slots::{
-    AerialPerspective, ClearCoat, ContactShadows, IndirectLight, LampShadows, LightThrough,
-    LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface, WaterBed,
+    AerialPerspective, ClearCoat, ContactShadows, GroundLayers, IndirectLight, LampShadows,
+    LightThrough, LitAir as LitAirChoice, Occlusion, SkyOpenness, SunShadows, Surface, WaterBed,
 };
 use crate::ssr::{Mirror, SsrSettings};
 use crate::water::{MirroredDetail, WaterParts};
@@ -58,6 +58,11 @@ impl FrameFeatures {
         deferred.map(|deferred| SurfaceParts {
             deferred,
             coats: self.clear_coat(config) != ClearCoat::None,
+            ground: match config.ground_layers {
+                // The colour of the others comes from a pass that has no layers.
+                GroundLayers::Near(settings) if deferred => Some(settings),
+                _ => None,
+            },
         })
     }
 

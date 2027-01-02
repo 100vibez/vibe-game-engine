@@ -27,6 +27,7 @@ use crate::open_worlds::SceneHandovers;
 
 mod active_camera;
 mod between_steps;
+mod body_shade;
 mod buffers;
 mod lens;
 mod lights;
@@ -392,7 +393,8 @@ fn take_named(world: &mut World) -> Vec<Named> {
 pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSceneData {
     let start = std::time::Instant::now();
     let lights = collect_lights(world);
-    let lighting = build_lighting(&lights);
+    let mut lighting = build_lighting(&lights);
+    lighting.set_bodies(&body_shade::collect_bodies(world, camera.position));
     let mut entities = collect_renderable_entities(world);
     let (skybox, sky_picture) = sky::get_skybox(world).unzip();
     let mut named = take_named(world);

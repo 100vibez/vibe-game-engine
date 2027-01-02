@@ -20,6 +20,7 @@ mod air_volume;
 mod backends;
 mod blit;
 mod bloom;
+mod body_shade;
 mod brdf_lut;
 mod camera;
 mod camera_view;
@@ -38,6 +39,7 @@ mod game_feature;
 pub mod gi;
 mod grading;
 pub mod graph;
+mod ground_layers;
 mod hdr_target;
 mod kept_buffer;
 mod lens;
@@ -135,6 +137,7 @@ pub use context::RenderContext;
 pub use film::{FilmFrame, FilmParts, SceneFilm, SceneSharpening};
 pub use fxaa::{FxaaParams, FxaaPipeline, FxaaQuality, FxaaSettings, FXAA_SHADER};
 pub use grading::{SceneGrade, SceneToneCurve};
+pub use ground_layers::{GroundGroup, GroundSet, MeshGround, SetLayer};
 pub use lens::{LensBlur, LensSettings};
 pub use pbr::{
     create_material_texture_bind_group, create_material_texture_bind_group_layout,
@@ -154,10 +157,10 @@ pub use pipeline_config::{
 pub use render_choices::{ExposureChoice, Quality, RenderChoices, SmoothingChoice};
 pub use rounding::{Dithering, SceneDithering};
 pub use slots::{
-    AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, IndirectLight, LampShadows,
-    LightThrough, LitAir, LocalExposure, MeshLevelSettings, MeshLevels, Occlusion, Reflections,
-    SkyOpenness, Smoothing, SunShadows, Surface, Transparent, WaterBed, WaterReflection,
-    WaterWaves,
+    AerialPerspective, Bloom, ClearCoat, ContactShadows, Exposure, GroundLayerSettings,
+    GroundLayers, IndirectLight, LampShadows, LightThrough, LitAir, LocalExposure,
+    MeshLevelSettings, MeshLevels, Occlusion, Reflections, SkyOpenness, Smoothing, SunShadows,
+    Surface, Transparent, WaterBed, WaterReflection, WaterWaves,
 };
 pub use texture_utils::{
     create_default_metallic_roughness_texture, create_default_normal_texture,
@@ -165,6 +168,8 @@ pub use texture_utils::{
 };
 
 // HDR and post-processing exports
+pub use body_shade::{choose_bodies, BodyShade, BodyUniform, MAX_BODIES};
+
 pub use blit::{BlitParams, BlitPipeline, BLIT_SHADER};
 pub use hdr_target::{HdrRenderTarget, HDR_DEPTH_FORMAT, HDR_TEXTURE_FORMAT};
 pub use tonemapping::{

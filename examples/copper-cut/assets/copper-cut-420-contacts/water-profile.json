@@ -1,0 +1,95 @@
+{
+  "source": "pockets-section.json",
+  "bed": "pool-bed.csv",
+  "schedule": "pool-schedule.csv",
+  "stations": [
+    24,
+    55
+  ],
+  "inwardFromRightEdge": true,
+  "wetWidth": 0.55,
+  "bedWidth": 0.95,
+  "supersedes": "uniform recess on right, s24 to s55 inclusive",
+  "filmC": {
+    "extent": [
+      108,
+      129
+    ],
+    "full": [
+      113,
+      123
+    ],
+    "recess": 0,
+    "mu": 0.92
+  },
+  "version": "down-only-2",
+  "formedWidth": 0.275,
+  "uncutFromColumn": 8,
+  "standingColumns": [
+    2,
+    6
+  ],
+  "rowCount": 613,
+  "brightFilm": [
+    [
+      24.55,
+      25.31
+    ],
+    [
+      26.16,
+      27.2
+    ],
+    [
+      28.3,
+      28.95
+    ],
+    [
+      29.9,
+      31.14
+    ],
+    [
+      32.35,
+      33.28
+    ],
+    [
+      34.25,
+      35.03
+    ],
+    [
+      36.08,
+      37.24
+    ],
+    [
+      38.25,
+      39.67
+    ],
+    [
+      40.76,
+      41.7
+    ],
+    [
+      42.55,
+      44.1
+    ],
+    [
+      45.22,
+      45.94
+    ],
+    [
+      46.84,
+      48.02
+    ],
+    [
+      49.02,
+      50.4
+    ],
+    [
+      51.47,
+      52.31
+    ],
+    [
+      53.23,
+      54.41
+    ]
+  ]
+}

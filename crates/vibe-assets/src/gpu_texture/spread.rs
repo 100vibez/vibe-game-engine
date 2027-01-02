@@ -71,6 +71,28 @@ pub fn widen(roughness: &mut MipChain, normals: &Level) -> Result<(), Mismatch> 
     Ok(())
 }
 
+/// Adds the spread of the directions of a layer of ground, in red and green of its full size, to
+/// the roughness in blue of each smaller size (REQ-RND-167).
+pub(super) fn widen_ground(levels: &mut [Level]) {
+    let [full, smaller @ ..] = levels else {
+        return;
+    };
+    let directions = |index: usize| direction([full.pixels[index * 4], full.pixels[index * 4 + 1]]);
+    let mut means = Means::of_blocks(full.width, full.height, directions, 1);
+    for level in smaller {
+        for (texel, mean) in level
+            .pixels
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(&means.means)
+        {
+            texel[2] = widened(texel[2], *mean);
+        }
+        means = means.halved();
+    }
+}
+
 /// How often the normal map is halved to get the size of the roughness texture.
 fn halvings(mut normals: (u32, u32), roughness: (u32, u32)) -> Option<usize> {
     let mut count = 0;
@@ -95,10 +117,14 @@ fn widen_level(level: &mut Level, means: &Means) {
         .iter_mut()
         .zip(&means.means);
     for (texel, mean) in texels {
-        let roughness = f32::from(texel[0]) / 255.0;
-        let square = roughness.powi(4) + spread(*mean);
-        texel[0] = (square.min(1.0).powf(0.25) * 255.0).round() as u8;
+        texel[0] = widened(texel[0], *mean);
     }
+}
+
+/// A stored roughness with the spread of directions that have this mean.
+fn widened(roughness: u8, mean: [f32; 3]) -> u8 {
+    let square = (f32::from(roughness) / 255.0).powi(4) + spread(mean);
+    (square.min(1.0).powf(0.25) * 255.0).round() as u8
 }
 
 /// What directions with this mean add to the square of alpha: `(1 - r) / r` is their

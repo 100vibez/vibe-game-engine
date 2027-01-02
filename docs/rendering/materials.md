@@ -120,6 +120,31 @@ let floor = Material {
 
 A floor of kilometres can be one cube: the engine draws a built-in shape in triangles of at most 128 m, because some graphics cards place a pixel on a longer triangle so inexactly that its texture moves when the camera turns ([REQ-RND-120](../requirements/rendering/REQ-RND-120.md) has the limits). A model from a file is not divided, so give a large model triangles of no more than about a hundred metres.
 
+### Ground in layers
+
+One picture for a long bank is a smear from close by. A material of a glTF file can name scans of ground that repeat, and a mask that says where each lies ([REQ-RND-167](../requirements/rendering/REQ-RND-167.md), [ADR-0235](../decisions/ADR-0235-layers-of-ground-only-in-the-g-buffer.md)). Near the camera the layers are drawn, and far away the baked maps of the material. It is written in the `extras` of the material, with the numbers of textures of the file:
+
+```json
+"extras": { "layers": {
+  "mask": 10,
+  "channels": [0, 1, 1, 1],
+  "tone": 1.0,
+  "set": [
+    { "colour": 11, "detail": 12, "metres": 2.0 },
+    { "colour": 13, "detail": 14, "metres": 2.0 }
+  ]
+} }
+```
+
+- **The mask** lies on the first set of coordinates. Its red, green, blue and alpha say how much there is of the four layers in `channels`, which count from 0 in `set`. A mesh with fewer layers names one of them more than once and leaves that channel at 0.
+- **The second set of coordinates counts metres.** `metres` is what one repeat of a layer covers.
+- **The colour** has the height of the ground in its alpha. Where layers meet, the higher one lies on top.
+- **The detail** has X and Y of the normal in red and green (green points up), the roughness in blue and the occlusion in alpha.
+- **`tone`** is how much of the broad colour of the baked map the layers take. At 1, the default, they fit to the bake, and at 0 they have the colours of their pictures.
+- All colours of a set have one size, and all details as well.
+
+`RenderConfig::ground_layers`, "Ground layers" in the settings of a project, says how far the layers reach and how many of them a pixel mixes.
+
 ### Leaving a surface out of screen reflections
 
 Screen-space reflections search for every pixel that is smooth enough, and a surface that fills much of the picture costs time even where its reflection is hardly seen. With `skip_screen_reflections` no search is made for the surface ([REQ-RND-175](../requirements/rendering/REQ-RND-175.md)). It keeps its gloss in the light and the reflection of the sky and of [reflection probes](ibl.md), and other surfaces still mirror it. The quality level Ultra searches for it all the same. In the Inspector it is "Skip Screen Reflections".

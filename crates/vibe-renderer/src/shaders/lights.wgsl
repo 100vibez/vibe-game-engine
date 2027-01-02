@@ -37,6 +37,15 @@ struct Lamp {
     cone: vec4<f32>,
 }
 
+// A box by which a body takes the light of the sky. NOTE: This struct must match BodyUniform in
+// body_shade.rs exactly!
+struct Body {
+    // From the world to the space of the box: a place from the left gives the place there
+    to_box: mat3x4<f32>,
+    // Half of the size (xyz) and how far the shade reaches (w)
+    size: vec4<f32>,
+}
+
 // Group 1: Lighting data
 // NOTE: This struct must match LightingUniform in light_uniform.rs exactly!
 struct LightingUniform {
@@ -46,10 +55,12 @@ struct LightingUniform {
     num_lamps: u32,
     // The factor that all light was multiplied by, from the exposure of the camera
     exposure: f32,
-    _padding: u32,
+    // How many of the bodies are used
+    num_bodies: u32,
     // First distance, slices for each factor of e, the distance of the last lamp, and the
     // distance from the camera that they are counted from (light_clusters.rs)
     clusters: vec4<f32>,
+    bodies: array<Body, 16>,
 }
 
 /// Point Light Attenuation

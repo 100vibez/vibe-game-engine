@@ -1,6 +1,7 @@
 //! What a new table of objects is made of.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use vibe_assets::AssetId;
 use vibe_core::ecs::Entity;
@@ -9,8 +10,8 @@ use vibe_renderer::objects::{
     CameraLists, DrawObject, InLevels, Leveled, ObjectTable, SurfaceKind,
 };
 use vibe_renderer::{
-    DebugVisualization, GpuMesh, Material, ModelUniformPbr, Surface, Transparent, WaterBody,
-    WaterReflection,
+    DebugVisualization, GpuMesh, GroundGroup, Material, ModelUniformPbr, Surface, Transparent,
+    WaterBody, WaterReflection,
 };
 
 use super::super::{
@@ -19,7 +20,7 @@ use super::super::{
 };
 use super::level_water::{Sheet, WaterInMesh};
 use crate::render::extraction::{CameraData, RenderableEntity};
-use crate::render::model::{ModelLevels, Thin};
+use crate::render::model::{ModelLevels, ModelPart, Thin};
 use crate::render::textures::MaterialTextures;
 
 /// How a surface is drawn that has a material of the scene.
@@ -49,9 +50,33 @@ pub(super) struct Piece<'a> {
     pub glass: [f32; 2],
     pub thin: Thin,
     pub double_sided: bool,
+    /// The layers of ground of the material, if it has any (REQ-RND-167).
+    pub ground: Option<GroundGroup>,
 }
 
-impl Piece<'_> {
+impl<'a> Piece<'a> {
+    /// A part of a model, with the material of its file.
+    pub fn of_part(
+        of: &'a RenderableEntity,
+        (index, part): (usize, &'a ModelPart),
+        water: WaterInMesh,
+    ) -> Self {
+        let ground = part.ground.as_ref();
+        Self {
+            of,
+            piece: index as u32,
+            mesh: part.mesh.clone(),
+            material: &part.material,
+            textures: part.textures,
+            kind: part.kind,
+            water,
+            glass: part.glass,
+            thin: part.thin,
+            double_sided: part.double_sided,
+            ground: ground.map(|ground| Arc::clone(&ground.group)),
+        }
+    }
+
     /// Whether the scene and the model let it cast a shadow.
     pub fn casts_shadows(&self) -> bool {
         self.of.shadow.casts() && self.mesh.cast_shadows

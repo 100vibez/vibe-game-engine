@@ -46,15 +46,16 @@ pub(crate) fn material_reads(hides_repeats: bool) -> std::borrow::Cow<'static, s
 
 /// The shader of the G-buffer. Its second picture holds the light that surfaces reflect straight
 /// back. In a frame with clear coats it holds the coats, if surfaces are lit afterwards, or else
-/// the part of the surroundings that surfaces reflect under them (ADR-0223).
-pub(crate) fn gbuffer(deferred: bool, coats: bool) -> String {
+/// the part of the surroundings that surfaces reflect under them (ADR-0223). Materials with
+/// layers of ground have a version of their own (REQ-RND-167).
+pub(crate) fn gbuffer(deferred: bool, coats: bool, has_layers: bool) -> String {
     let reflectance = match (deferred, coats) {
         (_, false) => shader_file!("gbuffer_f0.wgsl"),
         (true, true) => shader_file!("gbuffer_coat.wgsl"),
         (false, true) => shader_file!("gbuffer_share.wgsl"),
     };
     let mut surface = shader_file!("gbuffer.wgsl").into_owned();
-    if coats && !deferred {
+    if has_layers || (coats && !deferred) {
         // The other frames keep the vertices as they are, to the last bit of their places.
         for (after, more) in [
             (
@@ -77,6 +78,16 @@ pub(crate) fn gbuffer(deferred: bool, coats: bool) -> String {
         shader_file!("coat_row.wgsl"),
         shader_file!("level_change.wgsl"),
         reflectance,
+        if has_layers {
+            shader_file!("ground_layers.wgsl")
+        } else {
+            shader_file!("gbuffer_ground_none.wgsl")
+        },
+        if has_layers {
+            shader_file!("gbuffer_ground.wgsl")
+        } else {
+            "".into()
+        },
     ]
     .concat()
 }

@@ -28,6 +28,15 @@ const SKY: &str = "×";
 /// The endings of the pictures that a material reads.
 const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "webp", "bmp", "tga"];
 
+/// The box of a body, whose place and size are vectors in metres.
+fn body_shade() -> ComponentType {
+    ComponentType::of::<vibe_renderer::BodyShade>("BodyShade")
+        .field("middle", FieldKind::Vector)
+        .field("half_size", FieldKind::Vector)
+        .unit("middle", METRES)
+        .unit("half_size", METRES)
+}
+
 impl ComponentRegistry {
     /// Describes a component type for the editor: the data of a new component and the kinds
     /// of the fields that the editor cannot tell from their values. A later description of
@@ -90,6 +99,7 @@ impl ComponentRegistry {
         };
         let light = |kind: ComponentType| kind.field("color", FieldKind::Colour);
         let aimed = |kind: ComponentType| light(kind).field("direction", FieldKind::Vector);
+        self.describe(body_shade());
         self.describe(ComponentType::of::<Camera>("Camera"));
         let exposure = ComponentType::of::<CameraExposure>("CameraExposure");
         self.describe(exposure.unit("ev100", EV100));

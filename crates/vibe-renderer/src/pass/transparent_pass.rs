@@ -341,7 +341,7 @@ impl Node for TransparentPass {
             &mut pass,
             list,
             2,
-            material,
+            (material, None),
             |_| &self.pipeline,
             Some(&|| self.layers.channels(ctx.device)),
         );

@@ -19,7 +19,7 @@ use vibe_engine::physics::{
 };
 use vibe_engine::renderer::fog::FogSettings;
 use vibe_engine::renderer::{
-    AmbientLight, Camera, CameraExposure, DirectionalLight, LevelWater, Material, Mesh,
+    AmbientLight, BodyShade, Camera, CameraExposure, DirectionalLight, LevelWater, Material, Mesh,
     PixelArtView, PointLight, ProbeVolume, ReflectionProbe, SceneBloom, SceneBouncedLight,
     SceneFilm, SceneGrade, SceneSmoothing, Skybox, SpotLight, Sprite, SurfaceLooks, TextInWorld,
     TextOnScreen, Tint, WaterDepth, WaterWind,
@@ -73,6 +73,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("AlwaysLoaded", Writer::text::<AlwaysLoaded>()),
         ("AudioListener", Writer::text::<AudioListener>()),
         ("AudioSource", Writer::text::<AudioSource>()),
+        ("BodyShade", Writer::text::<BodyShade>()),
         ("Camera", Writer::text::<Camera>()),
         ("CameraExposure", Writer::text::<CameraExposure>()),
         ("CameraLens", Writer::text::<CameraLens>()),

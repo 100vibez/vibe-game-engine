@@ -107,6 +107,7 @@ Notes on the table:
 - **Contact shadows** add no pass. They make the surface read the depth pyramid and switch the effect on in its shader. Today they need the shadows of the sun; the slot says so with `need`.
 - **Texts in the world** are a feature after the transparent objects, without a setting ([ADR-0021](../decisions/ADR-0021-text-in-the-world.md)). It is in the frame from the first such text on (`FrameFeatures::draw_world_text`); a game that shows none has no pass and no shader for it.
 - **Openness of the sky** has to stay `None` in every game with a cabin that is driven. The inside of a thing that moves is not darkened yet, and its light jumps when the thing starts and stops ([REQ-RND-156](../requirements/rendering/REQ-RND-156.md), criterion 3). `High` and `Ultra` are not for driving above 30 m/s until #1676: the picture waits for blocks there.
+- **The shade of a body** ([ADR-0234](../decisions/ADR-0234-the-shade-of-a-body-from-boxes.md)) is no slot and has no setting, no pass and no texture. The shader of surfaces takes the boxes of `BodyShade` out of the light of the sky, on every level; they are in the uniform of the lights. A scene without a box pays for one comparison in each lit pixel.
 - **Smoothing** includes the step from the render size to the display size, which today is the pass `scale` after temporal anti-aliasing. FXAA reads the tone mapped picture, so `Fast` also gives a second feature, `FastSmoothing`, after tone mapping, as today. A game switches between `Temporal` and `Fast` by changing the setting. Today it can switch without a new frame (`set_anti_aliasing`); afterwards the frame is put together again, and temporal anti-aliasing starts its history again when it is chosen anew.
 - **Exposure in stops** (`output.exposure`) stays a setting of the frame, not of a slot: it applies to both versions.
 - **The debug views** become one feature at the end of the frame, which adds the pass of the chosen view only (`debug.mode`). Until #384 their four passes were part of every frame.
@@ -194,7 +195,7 @@ Each of the five slots has one function that the shared part calls, and one file
 
 | Slot | Function | Versions (files in `shaders/surface/`) | Bindings of the version that has some |
 |---|---|---|---|
-| Sun shadows | `fn sun_reaches(position: vec3<f32>, normal: vec3<f32>) -> f32` | `sun_cascades.wgsl`, `sun_none.wgsl` | group 3: 6 maps, 7 comparison sampler, 8 cascades |
+| Sun shadows | `fn sun_reaches(position: vec3<f32>, normal: vec3<f32>, pixel: vec2<i32>) -> f32` | `sun_cascades.wgsl`, `sun_none.wgsl` | group 3: 6 maps, 7 comparison sampler, 8 cascades |
 | Lamp shadows | `fn lamp_reaches(lamp: Lamp, position: vec3<f32>, normal: vec3<f32>, to_lamp: vec3<f32>) -> f32` | `lamps_shared_maps.wgsl`, `lamps_none.wgsl` | group 6: 2 maps, 3 matrices, 9 a comparison sampler of its own |
 | Contact shadows | `fn contact_reaches(position: vec3<f32>, normal: vec3<f32>, to_light: vec3<f32>) -> f32` | `contact_screen_space.wgsl`, `contact_none.wgsl` | group 3: 3 settings, 4 depth pyramid |
 | Ambient occlusion | `fn screen_occlusion_at(pixel: vec2<i32>) -> f32` | `occlusion_screen_space.wgsl`, `occlusion_none.wgsl` | group 6: 1 |

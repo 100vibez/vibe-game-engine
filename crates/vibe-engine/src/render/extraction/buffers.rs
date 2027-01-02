@@ -77,20 +77,16 @@ impl FrameBuffers {
     pub(crate) fn new(gpu: (&Device, &Queue), data: &FrameData<'_>) -> Self {
         let contents = Contents::new(data);
         let (uniform, storage) = (BufferUsages::UNIFORM, BufferUsages::STORAGE);
-        let make = |label, usage, bytes| KeptBuffer::new(gpu, label, usage, bytes, 0);
+        let roomy = |label, usage, bytes, room| KeptBuffer::new(gpu, label, usage, bytes, room);
+        let make = |label, usage, bytes| roomy(label, usage, bytes, 0);
+        let light = size_of::<LightingUniform>() as u64;
         let looks = data.looks.as_ref();
         Self {
             looks: looks.map(|rows| make(LOOKS, uniform, bytemuck::bytes_of(rows))),
             camera: make("Camera Uniform Buffer", uniform, contents.camera()),
             sky: make("Skybox Uniform Buffer", uniform, contents.sky()),
-            lighting: make("Lighting", uniform, contents.lighting()),
-            lamp_lists: KeptBuffer::new(
-                gpu,
-                "Lamp Lists",
-                storage,
-                contents.lists(),
-                LAMP_LISTS_ROOM,
-            ),
+            lighting: roomy("Lighting", uniform, contents.lighting(), light),
+            lamp_lists: roomy("Lamp Lists", storage, contents.lists(), LAMP_LISTS_ROOM),
             lamps: make("Lamps", storage, contents.lamps()),
             fog: make("Fog Uniform Buffer", uniform, contents.fog()),
             contact_shadow: make(
@@ -283,7 +279,7 @@ impl<'a> Contents<'a> {
     }
 
     fn lighting(&self) -> &[u8] {
-        bytemuck::bytes_of(&self.lighting)
+        self.lighting.in_use()
     }
 
     fn lists(&self) -> &[u8] {
@@ -340,8 +336,8 @@ impl KeptBuffer {
 
     /// Sends `data` to the buffer, unless the buffer holds it already. Contents that do not
     /// fit get a new, larger buffer. Shorter contents leave the rest of the buffer as it was:
-    /// the shaders read the lamps and the lists only as far as the lighting and the heads of
-    /// the lists say.
+    /// the shaders read the lamps, the boxes of bodies and the lists only as far as the lighting
+    /// and the heads of the lists say.
     fn write(&mut self, (device, queue): (&Device, &Queue), data: &[u8]) {
         if self.written == data {
             return;

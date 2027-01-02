@@ -150,14 +150,21 @@ fn every_setting_of_the_sun_shadows_changes_the_picture() {
         ("blend_enabled", |c| {
             cascades(c).blend_enabled = false;
         }),
-        ("pcf_kernel_size", |c| {
-            cascades(c).pcf_kernel_size = 1;
-        }),
+        ("edge_taps", |c| cascades(c).edge_taps = 12),
         ("lamp_resolution", |c| {
             c.lamp_shadows = LampShadows::SharedMaps { resolution: 128 };
         }),
     ];
     let same = require_gpu!(without_effect("shadows", shadows(), changes));
+    assert!(same.is_empty(), "without effect: {same:?}");
+
+    // The width of the filter counts where the sun does not make the edge.
+    let mut square = shadows();
+    cascades(&mut square).edge_taps = 0;
+    let changes: &[Change] = &[("pcf_kernel_size", |c| {
+        cascades(c).pcf_kernel_size = 1;
+    })];
+    let same = require_gpu!(without_effect("shadows_square", square, changes));
     assert!(same.is_empty(), "without effect: {same:?}");
 }
 
@@ -188,6 +195,7 @@ fn every_setting_of_ambient_occlusion_changes_the_picture() {
     let changes: &[Change] = &[
         ("radius", |c| ssao(c).radius = 2.0),
         ("thickness", |c| ssao(c).thickness = 1.5),
+        ("largest_reach", |c| ssao(c).largest_reach = Some(0.02)),
         ("intensity", |c| ssao(c).intensity = 3.0),
         ("slices", |c| ssao(c).slices = 4),
         ("steps", |c| ssao(c).steps = 2),

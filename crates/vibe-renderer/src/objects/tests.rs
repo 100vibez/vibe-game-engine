@@ -64,6 +64,7 @@ fn req_rnd_172_the_rows_of_an_entity_can_come_in_any_order() {
         index_buffer: Arc::clone(&buffer),
         indices: 0..3,
         material: None,
+        ground: None,
         kind: SurfaceKind::Opaque,
         double_sided: false,
         seen: true,

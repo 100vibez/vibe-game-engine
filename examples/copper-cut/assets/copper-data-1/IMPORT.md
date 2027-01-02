@@ -1,0 +1,10 @@
+# Copper Cut · road queries, metres
+Load once for either tier. No mesh. Origin and axes follow valley.csv. Stations are 3D distance in 0.5 m steps. Interpolate the centre and horizontal tangent, renormalise tangent. At signed right distance r return (x + tz r, y + bankSlope r − crown |r|, z − tx r). Keep the crown crease. Right of +half apply 2% fall over bay from edge Y. Outside pavement use board 02 section bands. Do not extend bank beyond the paved section.
+
+Within the outermost .55 on the right, subtract recess times smoothstep(0,.10,r−half+.55). Sample the standing-water mask from the pool kit before applying .68. Else use wet-film .92 or dry 1.16 from active conditions. Do not mark the entire recessed strip as standing water. Use .50 on gravel. Ignore visual chips, stripes and grate slots. Trigger the drain when each axle crosses 118, 225 ms apart at 12 m/s for a 2.70 m wheelbase.
+
+Use recovery.csv as zero-speed reset candidates. Columns f and u are forward and up unit vectors. Right is u × f. Poses include a proposed .08 m lift at the axle-midpoint road datum, in the right lane. Select a clear earlier station, clamped to 2.5 through 2397.5 for full body support. Terrain, traffic and final wall overlap need runtime clearance checks before committing a pose. The road surface query is independent of these preferences.
+
+Connect walls.csv inner faces only within a common section and side. Base to top forms a smooth collision strip, with rounded ends. At E end piers transition directly to the lower sill return. At B leave 312–360 clear. Assumed verge seats follow edge height except the channel drop at B and bay extension at I. Use a separate simplified collision profile for the cut rock. No individual finial or fence picket contacts.
+
+First proof only, append proof-runoff.csv after s 420 instead of the rest of the alignment. Proposed 400 m temporary straight at end grade, two extra metres each side and bank/crown relaxed over 15 m. Continue tangent at 420 and use no walls or real-course resets beyond the join. Keep off the full drive.

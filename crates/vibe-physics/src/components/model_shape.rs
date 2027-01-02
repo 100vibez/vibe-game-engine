@@ -14,12 +14,14 @@ use serde::{Deserialize, Serialize};
 use super::{Collider, ColliderShape};
 use crate::closed::is_closed;
 
-/// How the triangles of a model are cooked: vertices at the same place are joined, triangles
-/// without area and triangles that are there twice are dropped, and a contact at an edge
-/// between two triangles pushes along the surface, on both sides of it. So a body slides
-/// over a floor of many triangles without bumping at their edges, and a wall stops a body
-/// from either side. A mesh that is closed pushes to its outer side alone ([`cook`]).
-const TRIANGLE_COOKING: TriMeshFlags = TriMeshFlags::MERGE_DUPLICATE_VERTICES
+/// How triangles are cooked, those of a model and those that a game makes in code
+/// ([`ColliderShape::TriMesh`], issue #1709): vertices at the same place are joined,
+/// triangles without area and triangles that are there twice are dropped, and a contact at
+/// an edge between two triangles pushes along the surface, on both sides of it. So a body
+/// slides over a floor of many triangles without bumping at their edges, and a wall stops a
+/// body from either side. A mesh of a model that is closed pushes to its outer side alone
+/// ([`cook`]).
+pub(crate) const TRIANGLE_COOKING: TriMeshFlags = TriMeshFlags::MERGE_DUPLICATE_VERTICES
     .union(TriMeshFlags::DELETE_DEGENERATE_TRIANGLES)
     .union(TriMeshFlags::DELETE_DUPLICATE_TRIANGLES)
     .union(TriMeshFlags::FIX_INTERNAL_EDGES_TWO_SIDED);
