@@ -6,10 +6,10 @@
 //! the triangle that the shape lies in, the nearest point of a triangle is on an edge, and
 //! the normal from there rises over the face (the review of pull request 1730). So a hit
 //! at the time 0 on a mesh of triangles is given again here, as that of the triangle that is
-//! nearest to the middle of the shape ([`Met::is_before`]), which is the rule of a grid of
+//! nearest to the middle of the shape ([`super::nearest`]), which is the rule of a grid of
 //! heights ([`super::heights`]). A hit after the start is not touched.
 
-use super::nearest::Met;
+use super::nearest::{from_the_middle, to_keep, Apart, Met};
 use super::{Pose, QueryDispatcher, Shape, ShapeCastHit, ShapeCastOptions, Vector};
 use crate::rapier::parry::bounding_volume::BoundingVolume;
 use crate::rapier::parry::shape::CompositeShape;
@@ -36,6 +36,10 @@ pub(super) fn first_hit<D: ?Sized + QueryDispatcher>(
 /// nearest to the middle of the shape, and of several as near that of the part with the
 /// lowest number, so that the answer does not follow the order of the tree. `None` when no
 /// part is met at the time 0.
+///
+/// The parts are tried from the nearest on, and no further than one can still be as near as
+/// one that was met: of a fine mesh that is one cast or two, and not one for each triangle
+/// around the shape.
 fn nearest_at_the_start<D: ?Sized + QueryDispatcher>(
     dispatcher: &D,
     parts: &dyn CompositeShape,
@@ -46,26 +50,32 @@ fn nearest_at_the_start<D: ?Sized + QueryDispatcher>(
     // A part is met at the time 0 when it is no further from the shape than the cast keeps.
     let kept = options.target_distance.max(0.0);
     let near = shape.compute_aabb(pose).loosened(kept);
-    let mut numbers: Vec<u32> = parts.bvh().intersect_aabb(&near).collect();
-    numbers.sort_unstable();
-    let mut first: Option<Met> = None;
-    for number in numbers {
+    let mut around: Vec<(Apart, u32)> = Vec::new();
+    for number in parts.bvh().intersect_aabb(&near) {
+        parts.map_part_at(number, &mut |place, part, _| {
+            let middle = place.map_or(pose.translation, |place| place.inv_mul(pose).translation);
+            around.push((from_the_middle(part, middle), number));
+        });
+    }
+    around.sort_unstable_by(|(one, _), (other, _)| one.least.total_cmp(&other.least));
+    // The most that the nearest part that was met can be away.
+    let mut nearest = f64::INFINITY;
+    let mut met: Vec<Met> = Vec::new();
+    for (apart, number) in around {
+        if apart.least > nearest {
+            break;
+        }
         parts.map_part_at(number, &mut |place, part, _| {
             let hit = on_part(dispatcher, (part, place), (shape, pose), speed, options);
-            let Some(hit) = hit else { return };
-            let hit = ShapeCastHit {
-                subshape1: number,
-                ..hit
-            };
-            let middle = place.map_or(pose.translation, |place| place.inv_mul(pose).translation);
-            let met = Met::new(hit, part, middle);
-            if first.is_none_or(|first| met.is_before(&first)) {
-                first = Some(met);
+            if let Some(hit) = hit.filter(|hit| hit.time_of_impact == 0.0) {
+                nearest = nearest.min(apart.most);
+                let subshape1 = number;
+                let hit = ShapeCastHit { subshape1, ..hit };
+                met.push(Met { apart, number, hit });
             }
         });
     }
-    let first = first.map(|first| first.hit);
-    first.filter(|first| first.time_of_impact == 0.0)
+    to_keep(&met).map(|met| met.hit)
 }
 
 /// The cast against one part of a collider, which is at `place` in the frame of the

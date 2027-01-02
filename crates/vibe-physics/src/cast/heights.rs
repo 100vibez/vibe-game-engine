@@ -5,9 +5,9 @@
 //! (issue #1620). Here every triangle under the way of the shape is searched as the parts
 //! of a mesh are, in `f64` ([`super::search`]), and the first hit is kept: the earliest,
 //! and of the triangles that the shape lies in at its start the one that it lies in most
-//! ([`Met::is_before`]).
+//! ([`to_keep`]).
 
-use super::nearest::Met;
+use super::nearest::{from_the_middle, to_keep, Met};
 use super::Vector;
 use super::{cast as onto_convex, DefaultQueryDispatcher, Pose, QueryDispatcher};
 use super::{Shape, ShapeCastHit, ShapeCastOptions, Unsupported};
@@ -36,18 +36,23 @@ pub(super) fn cast(
     let swept = begin
         .merged(&begin.translated(speed * longest))
         .loosened(kept);
-    let mut first: Option<Met> = None;
+    let mut at_the_start: Vec<Met> = Vec::new();
+    let mut first: Option<ShapeCastHit> = None;
+    let mut number = 0;
     field.map_elements_in_local_aabb(&swept, &mut |_, triangle| {
+        number += 1;
         let hit = onto_convex(triangle, (shape, pose), speed, options);
         let hit = hit.unwrap_or_else(|Unsupported| {
             let library = DefaultQueryDispatcher.cast_shapes(pose, speed, triangle, shape, options);
             library.ok().flatten()
         });
         let Some(hit) = hit else { return };
-        let met = Met::new(hit, triangle, pose.translation);
-        if first.is_none_or(|first| met.is_before(&first)) {
-            first = Some(met);
+        if hit.time_of_impact == 0.0 {
+            let apart = from_the_middle(triangle, pose.translation);
+            at_the_start.push(Met { apart, number, hit });
+        } else if first.is_none_or(|first| hit.time_of_impact < first.time_of_impact) {
+            first = Some(hit);
         }
     });
-    first.map(|first| first.hit)
+    to_keep(&at_the_start).map(|met| met.hit).or(first)
 }
