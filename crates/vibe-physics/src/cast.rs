@@ -8,7 +8,13 @@
 //! character controller of the library too, and it is called for each collider and for each part
 //! of a mesh.
 
+mod exact;
+mod heights;
+#[cfg(dim3)]
+mod mesh;
+mod nearest;
 mod search;
+mod whole;
 
 use crate::rapier::math::{Pose, Real, Vector};
 use crate::rapier::parry::query::details::ShapeCastOptions;
@@ -87,14 +93,23 @@ impl QueryDispatcher for Dispatcher {
     ) -> Hit {
         let is_convex = g1.as_support_map().is_some();
         if let Some(parts) = g1.as_composite_shape().filter(|_| !is_convex) {
-            return Ok(details::cast_shapes_composite_shape_shape(
+            let hit = details::cast_shapes_composite_shape_shape(
                 self,
                 pos12,
                 local_vel12,
                 parts,
                 g2,
                 options,
-            ));
+            );
+            // Of the triangles of a mesh that the shape lies in at its start, the one that
+            // it lies in most (REQ-PHYS-018, Notes).
+            #[cfg(dim3)]
+            let hit = mesh::first_hit(self, (g1, parts), (g2, pos12), local_vel12, options, hit);
+            return Ok(hit);
+        }
+        // A grid of heights is searched triangle by triangle (REQ-PHYS-046).
+        if let Some(field) = g1.as_heightfield() {
+            return Ok(heights::cast(field, (g2, pos12), local_vel12, options));
         }
         cast(g1, (g2, pos12), local_vel12, options).or_else(|Unsupported| {
             DefaultQueryDispatcher.cast_shapes(pos12, local_vel12, g1, g2, options)

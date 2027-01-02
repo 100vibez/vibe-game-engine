@@ -93,8 +93,8 @@ impl State {
         }
 
         let air = resources.scene.as_ref().map(|scene| scene.air_version);
-        let lights = (resources.scene_light.version, resources.lamp_maps_version);
-        let light = Some((lights.0, lights.1, air));
+        let lights = &resources.scene_light;
+        let light = Some((lights.version, lights.lamp_maps, air));
         let changed = table.missed_since(&mut self.read)
             || !table.still_changes().is_empty()
             || !table.settled().is_empty()

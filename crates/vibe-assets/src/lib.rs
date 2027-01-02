@@ -114,6 +114,7 @@ mod root;
 mod sheet;
 mod storage;
 pub mod store;
+pub mod terrain;
 pub mod texture;
 mod tile_grid;
 mod toml_text;

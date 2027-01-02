@@ -62,6 +62,7 @@ The window opens in the middle of the editor and does not block it: a change sho
 | Pipeline | Surface | Deferred, Forward, None (2D, with a background colour) |
 | Pipeline | Transparent objects | On or off |
 | Pipeline | [Levels of detail](../rendering/basics.md#levels-of-detail) | Off (the finest always), Low (coarser at half of the distance, without a change-over), Medium, High, Ultra |
+| Pipeline | Terrain | Off (no ground is drawn), Low, Medium, High, Ultra: how finely ground from a grid of heights is drawn ([REQ-RND-162](../requirements/rendering/REQ-RND-162.md)) |
 | Shadows | Sun shadows, Lamp shadows | Off, Low, Medium, High, Ultra |
 | Shadows | Contact shadows | On or off |
 | Lighting | Indirect light | Sky only, Probes (light that bounces) |

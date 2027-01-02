@@ -332,6 +332,8 @@ pub(crate) struct ExtractedSceneData {
     pub sky_picture: Option<AssetId>,
     /// The active body of level water, if any.
     pub water: Option<vibe_renderer::WaterBody>,
+    /// The ground from a grid of heights, if the scene has one that was read.
+    pub terrain: Option<std::sync::Arc<vibe_renderer::terrain::TerrainData>>,
     /// The picture with its depth, if it has one.
     pub water_map: Option<PictureOfSprites>,
     /// The reflection probes, in their places.
@@ -407,12 +409,11 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
     named.extend(tiles::collect_tile_layers(world, &mut sprites));
     named.extend(sprites.pictures.iter().map(|shown| Named::Image(shown.id)));
     let (water, water_map) = reflection_probes::level_water(world, &mut entities, &mut named);
-    let exposure = active_camera::exposure_of_active_camera(world);
     let lens = lens::collect_lens(world, &camera);
 
     ExtractedSceneData {
         hold_exposure: false,
-        exposure,
+        exposure: active_camera::exposure_of_active_camera(world),
         handovers: SceneHandovers::of(world),
         camera,
         lighting,
@@ -424,6 +425,7 @@ pub(crate) fn extract_from(world: &mut World, camera: CameraData) -> ExtractedSc
         sky_picture: sky_picture.flatten(),
         water,
         water_map,
+        terrain: crate::terrain::Terrains::drawn(world),
         reflection_probes: reflection_probes::collect_reflection_probes(world),
         probe_volumes: reflection_probes::collect_probe_volumes(world),
         named,

@@ -1,13 +1,23 @@
 //! How far off a cast is, against the plane of the side that the shape meets, in `f64`
 //! (REQ-PHYS-018, criterion 7; REQ-PHYS-020, criterion 9; issue #1401).
 
+mod asked;
+mod bounds;
+mod equally_near;
+mod exact_order;
 mod grazing;
+mod heights;
+mod heights_faces;
+mod heights_starts;
+mod mesh_starts;
 mod random;
 mod seams;
+mod shape_starts;
 mod starts;
 mod truth;
 mod uncut;
 mod walls;
+mod ways_to_write;
 
 use glam::{DVec3, Quat, Vec3};
 

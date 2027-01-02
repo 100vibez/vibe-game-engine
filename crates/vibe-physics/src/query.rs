@@ -15,6 +15,8 @@ use crate::rapier::pipeline::{QueryFilter as LibraryFilter, QueryFilterFlags, Qu
 use crate::components::ColliderShape;
 use crate::world::PhysicsWorld;
 
+pub(crate) mod ray;
+
 /// A point or a direction in the world.
 #[cfg(dim3)]
 type Vector = glam::Vec3;
@@ -238,7 +240,7 @@ impl PhysicsWorld {
         let direction = direction.try_normalize()?;
         let ray = Ray::new(origin, direction);
         let pipeline = self.pipeline(filter);
-        let (handle, hit) = pipeline.cast_ray_and_get_normal(&ray, max_distance, solid)?;
+        let (handle, hit) = ray::first(&pipeline, &ray, max_distance, solid)?;
         Some(RayHit {
             entity: self.collider_entity(handle)?,
             distance: hit.time_of_impact,

@@ -249,6 +249,13 @@ fn sizes_of(
                 &format!("{vertices} vertices, {triangles} triangles"),
             );
         }
+        (Some(ColliderShape::Heights(heights)), _) => {
+            let text = match (heights.posts(), heights.spacing()) {
+                (Some([x, z]), Some(spacing)) => format!("{x} by {z} posts, {spacing} m apart"),
+                _ => "no heights".to_owned(),
+            };
+            summary(fields, ui, &text);
+        }
         (Some(ColliderShape::ModelTriMesh(model) | ColliderShape::ModelConvexHull(model)), _) => {
             summary(fields, ui, &model_summary(model));
         }

@@ -186,6 +186,25 @@ cargo run --release -p vibe-benchmark -- pictures <folder>         # draws the s
 cargo run --release -p vibe-benchmark -- same <before> <after>      # compares two folders
 ```
 
+## Ground from a grid of heights
+
+Two programs measure a terrain (REQ-RND-161, REQ-RND-162, REQ-PHYS-046). Both take the folder of a terrain; none is in the repository.
+
+```bash
+cargo run --release -p vibe-benchmark -- ground <terrain folder, or none> <folder for the pictures> \
+    [--size=1920x1080] [--fov=58] [--sun=<degrees aside>,<degrees high>] [--ground=low|medium|high|ultra] \
+    [--without=shadows,contact,occlusion,probes,reflections,local,bloom,smoothing] \
+    --eye=<name>,<x>,<y>,<z>,<look x>,<look y>,<look z> ...
+```
+
+draws the terrain alone under a sun, with the choices of a new project, from each eye: the time until the first frame, the memory of the process and of the maps on the GPU, and for each eye the median of 300 frames, the counts of draws and triangles, the time of each pass and the picture. `none` in place of the folder gives the same frame without ground, to compare with.
+
+```bash
+cargo run --release -p vibe-benchmark --bin ground-memory -- <terrain folder> [--drive=<x>,<z>,<to x>,<to z>,<m/s>]
+```
+
+counts, with an allocator of its own and without a GPU, the bytes that the colliders of the terrain hold and those that the engine keeps of the folder. It then compares the finest posts with every second one of them: how far the posts that are left out lie from the triangles of the rest, and with `--drive` a kart that coasts along a line over both.
+
 ## Counts
 
 Each scene of the report has the counts of REQ-RND-013: draw calls, triangles, the buffers, textures, bind groups and pipelines that were created, and the bytes sent to the GPU. They are given for the first frame, which loads the scene, and for all measured frames together, and do not depend on the speed of the machine. `compare` prints those that changed.

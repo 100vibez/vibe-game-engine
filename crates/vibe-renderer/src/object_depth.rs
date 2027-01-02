@@ -12,6 +12,7 @@ use crate::culling::Frustum;
 use crate::objects::{create_objects_layout, DrawObject, ObjectTable, SurfaceKind};
 use crate::pbr::{create_material_texture_bind_group, create_material_texture_bind_group_layout};
 use crate::shader::create_material_shader;
+use crate::terrain::{shadow_pipeline, TerrainFrame, TerrainView};
 use crate::texture_utils::DefaultTextures;
 use crate::timing::TimedEncoder;
 use crate::vertex::Vertex;
@@ -36,6 +37,9 @@ struct Kind {
 pub struct ObjectDepth {
     /// Solid and masked surfaces, each from the front only and from both sides.
     pipelines: [[RenderPipeline; 2]; 2],
+    /// For the ground from a grid of heights, made when a scene first has one.
+    ground: std::sync::OnceLock<RenderPipeline>,
+    camera_layout: wgpu::BindGroupLayout,
     camera: Buffer,
     camera_group: BindGroup,
     untextured: BindGroup,
@@ -84,6 +88,8 @@ impl ObjectDepth {
         );
         Self {
             pipelines,
+            ground: std::sync::OnceLock::new(),
+            camera_layout,
             camera,
             camera_group,
             untextured,
@@ -94,11 +100,14 @@ impl ObjectDepth {
     /// as seen with the view and projection `view_proj`. `target` has the format
     /// [`OBJECT_DEPTH_FORMAT`] and any size.
     ///
+    /// With `ground`, the ground from a grid of heights is drawn too, in the pieces that
+    /// the camera of the last frame saw, without what lies under a road.
+    ///
     /// Call it between two frames: it takes the place of the lists of the last one.
     pub fn draw(
         &self,
         (device, queue): (&Device, &Queue),
-        table: &mut ObjectTable,
+        (table, ground): (&mut ObjectTable, Option<&TerrainFrame>),
         view_proj: &Mat4,
         target: &TextureView,
         sees: impl Fn(&DrawObject) -> bool,
@@ -133,8 +142,22 @@ impl ObjectDepth {
             pass.set_bind_group(0, &self.camera_group, &[]);
             let textures = Some((2, &self.untextured));
             table.draw(&mut pass, &list, 1, textures, |object| self.choose(object));
+            if let Some(ground) = ground {
+                self.draw_ground(device, &mut pass, ground);
+            }
         }
         queue.submit([encoder.finish()]);
+    }
+
+    /// Draws the ground from a grid of heights into `pass`, with the camera of the pass.
+    fn draw_ground(&self, device: &Device, pass: &mut wgpu::RenderPass<'_>, ground: &TerrainFrame) {
+        let pipeline = self.ground.get_or_init(|| {
+            let depth = (false, true);
+            shadow_pipeline(device, &self.camera_layout, OBJECT_DEPTH_FORMAT, depth)
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &self.camera_group, &[]);
+        ground.on_gpu.draw(pass, 1, TerrainView::Camera);
     }
 
     /// The pipeline for an object. The picture shows both sides of transparent surfaces.

@@ -20,6 +20,8 @@ pub(super) struct GBufferPipeline {
     water: OnceLock<ObjectPipelines>,
     source: Source,
     camera_bind_group_layout: BindGroupLayout,
+    /// For the ground from a grid of heights, made when a frame first has one.
+    terrain: std::sync::OnceLock<RenderPipeline>,
     /// For materials without textures.
     pub untextured: BindGroup,
 }
@@ -74,6 +76,7 @@ impl GBufferPipeline {
             water: OnceLock::new(),
             source,
             camera_bind_group_layout,
+            terrain: std::sync::OnceLock::new(),
             untextured: create_material_texture_bind_group(
                 device,
                 &material_bind_group_layout,
@@ -95,6 +98,19 @@ impl GBufferPipeline {
         let make = |drawing| self.source.create(device, drawing, "fs_water");
         let water = self.water.get_or_init(|| ObjectPipelines::new(make));
         water.choose(object, make)
+    }
+
+    /// The pipeline for the ground from a grid of heights (REQ-RND-161).
+    pub fn terrain(&self, device: &Device) -> &RenderPipeline {
+        self.terrain.get_or_init(|| {
+            crate::terrain::gbuffer_pipeline(
+                device,
+                &self.camera_bind_group_layout,
+                &self.source.targets,
+                self.source.depth_format,
+                self.source.coats,
+            )
+        })
     }
 
     pub fn camera_bind_group(

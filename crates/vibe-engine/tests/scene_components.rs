@@ -404,5 +404,64 @@ fn req_scene_027_the_physics_components_go_through_the_encoding() {
     assert_eq!(written(from_bytes)["friction"], json!(0.9_f32));
 }
 
+// --- REQ-PHYS-046, criterion 7 ---
+
+/// A scene does not hold the heights of a grid. The collider of a ground is written without
+/// them; what a scene file gives back has none and makes no collider in the world of
+/// physics, while the collider that the grid was made into makes one.
+#[test]
+fn req_phys_046_a_scene_holds_no_heights_and_what_it_holds_makes_no_collider() {
+    use vibe_engine::core::{App, Clock, CorePlugin, FixedTime};
+    use vibe_engine::math::Vec3;
+    use vibe_engine::physics::{HeightGrid, PhysicsPlugin, PhysicsWorld};
+
+    let heights: Vec<f32> = (0..33 * 33).map(|post| (post % 7) as f32 * 0.37).collect();
+    let grid = HeightGrid {
+        posts: [33, 33],
+        spacing: 0.5,
+        heights: &heights,
+        holes: &[],
+    };
+    let made = Collider::heights(&grid).expect("a grid that can be a collider");
+    // As a scene writes the component: the shape is named, and not one height is there.
+    let written = serde_json::to_value(&made).expect("the collider is written");
+    assert_eq!(written["shape"], json!({ "Heights": {} }));
+
+    // In a scene file, through its text, and into a world with physics.
+    let mut scene = SceneDocument::from_json(TWO_BODIES).expect("the scene is read");
+    let floor = scene.entities[1].id;
+    let collider = scene.entities[1].components.get_mut("Collider");
+    collider.expect("the collider of the floor").0 = written;
+    let read = through_json(&scene);
+    let mut app = App::new();
+    app.add_plugin(CorePlugin);
+    app.add_plugin(PhysicsPlugin);
+    app.world_mut().insert_resource(component_registry());
+    let (_, warnings) =
+        SceneSpawner::spawn_reporting(app.world_mut(), &read).expect("the scene spawns");
+    assert_eq!(warnings, []);
+    let from_scene = app.world().resource::<EntityIdMap>().get_entity(floor);
+    let from_scene = from_scene.expect("the floor is spawned");
+    let from_code = app.world_mut().spawn((Transform::default(), made));
+    let step = app.world().resource::<FixedTime>().step();
+    app.world_mut().resource_mut::<Clock>().set_frame(step);
+    app.update();
+
+    let read = app
+        .world()
+        .get::<Collider>(from_scene)
+        .expect("the component");
+    let ColliderShape::Heights(shape) = &read.shape else {
+        panic!("expected a grid of heights, got {:?}", read.shape);
+    };
+    assert_eq!(shape.posts(), None, "what a scene holds has no heights");
+    let physics = app.world().resource::<PhysicsWorld>();
+    assert!(physics.collider_handle(from_scene).is_none());
+    assert!(physics.collider_handle(from_code).is_some());
+    // The only ground under a ray is the one that was made from the grid.
+    let hit = physics.ray_cast(Vec3::new(1.3, 50.0, -2.1), Vec3::NEG_Y, 100.0, true);
+    assert_eq!(hit.map(|hit| hit.entity), Some(from_code));
+}
+
 #[path = "scene_components/offsets.rs"]
 mod offsets;

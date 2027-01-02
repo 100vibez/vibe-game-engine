@@ -246,6 +246,7 @@ impl SceneRenderer {
         compute_global_transforms(&mut self.world);
         self.named.extend(show_first_frames(&mut self.world));
         self.named.extend(load_tile_assets(&mut self.world));
+        crate::terrain::follow(&mut self.world);
         let aspect = self.state.aspect_ratio();
         let size = view_size(&self.state.pipeline_config, self.state.dimensions());
         let camera = match &self.view {

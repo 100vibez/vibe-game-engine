@@ -127,7 +127,7 @@ fn surface_normal(
     let side = across(contact - axis).normalize_or_zero();
     let origin = contact + side * PROBE_SIDE + Vector::Y * PROBE_HEIGHT;
     let ray = Ray::new(origin, Vector::NEG_Y);
-    let (found, hit) = queries.cast_ray_and_get_normal(&ray, 2.0 * PROBE_HEIGHT, true)?;
+    let (found, hit) = crate::query::ray::first(queries, &ray, 2.0 * PROBE_HEIGHT, true)?;
     let usable = found == collider && hit.time_of_impact > 0.0;
     usable.then_some(hit.normal)
 }

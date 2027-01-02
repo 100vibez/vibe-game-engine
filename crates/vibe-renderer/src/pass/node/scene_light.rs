@@ -13,4 +13,6 @@ pub struct SceneLight {
     pub sky: u64,
     /// Another number whenever a light or the sky changes. The shadow maps of lamps do not count.
     pub version: u64,
+    /// Another number whenever other lamps have a shadow map than before.
+    pub lamp_maps: u64,
 }

@@ -239,6 +239,8 @@ pub struct RenderConfig {
     pub light_through: LightThrough,
     /// Which level of detail is drawn of models that have more than one.
     pub mesh_levels: MeshLevels,
+    /// How finely ground from a grid of heights is drawn (REQ-RND-162). `None` draws none.
+    pub terrain: Option<crate::terrain::Detail>,
     /// Objects that show what is behind them.
     pub transparent: Transparent,
     /// The air between the camera and the surfaces.
@@ -289,6 +291,7 @@ impl Default for RenderConfig {
             water_waves: WaterWaves::Twelve,
             light_through: LightThrough::All,
             mesh_levels: MeshLevels::of(QualityTier::High),
+            terrain: Some(crate::terrain::Detail::of(QualityTier::High)),
             transparent: Transparent::SortedBlended,
             aerial_perspective: AerialPerspective::default(),
             lit_air: LitAir::None,

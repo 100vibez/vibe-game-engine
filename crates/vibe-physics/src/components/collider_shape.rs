@@ -3,6 +3,7 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use super::heights_shape::HeightsShape;
 use super::model_shape::ModelShape;
 
 /// 3D collider shapes.
@@ -25,6 +26,8 @@ pub enum ColliderShape {
         vertices: Vec<Vec3>,
         indices: Vec<[u32; 3]>,
     },
+    /// Ground from a grid of heights, for bodies that do not move (REQ-PHYS-046).
+    Heights(HeightsShape),
     /// The triangles of a mesh of a model, for bodies that do not move (REQ-PHYS-025).
     ModelTriMesh(ModelShape),
     /// The convex hull of a mesh of a model, for bodies that move (REQ-PHYS-025).

@@ -104,6 +104,7 @@ pub fn engine_writers() -> Vec<(&'static str, Writer)> {
         ("SpriteAnimation", Writer::text::<SpriteAnimation>()),
         ("Surface", Writer::text::<Surface>()),
         ("SurfaceLooks", Writer::text::<SurfaceLooks>()),
+        ("Terrain", Writer::text::<vibe_engine::Terrain>()),
         ("TextInWorld", Writer::text::<TextInWorld>()),
         ("TextOnScreen", Writer::text::<TextOnScreen>()),
         ("WaterDepth", Writer::text::<WaterDepth>()),

@@ -49,6 +49,7 @@ impl Plugin for DefaultPlugins {
         app.add_plugin(vibe_input::InputPlugin);
         app.add_plugin(crate::asset_handles::AssetPlugin);
         app.add_plugin(PhysicsPlugin);
+        app.add_plugin(crate::TerrainPlugin);
         app.add_plugin(crate::render::CameraViewPlugin);
         app.add_plugin(crate::ui::UiPlugin);
         app.add_plugin(AudioPlugin);

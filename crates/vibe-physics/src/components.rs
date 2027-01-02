@@ -468,6 +468,8 @@ pub use dim2::*;
 #[cfg(dim3)]
 pub use dim3::*;
 #[cfg(dim3)]
+pub use heights_shape::{HeightGrid, HeightsShape};
+#[cfg(dim3)]
 pub use model_shape::{CookError, CookedShape, MeshOfModel, ModelShape, ModelShapeState};
 
 #[cfg(dim3)]
@@ -477,6 +479,8 @@ mod collider;
 mod collider_impacts;
 #[cfg(dim3)]
 mod collider_shape;
+#[cfg(dim3)]
+mod heights_shape;
 #[cfg(dim3)]
 mod model_shape;
 mod stored;

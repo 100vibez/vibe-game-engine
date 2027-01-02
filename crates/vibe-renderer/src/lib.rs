@@ -80,6 +80,7 @@ pub mod shadow;
 pub mod sky;
 pub mod sky_openness;
 pub mod sprite;
+pub mod terrain;
 pub mod text;
 pub mod texture_utils;
 pub mod timing;

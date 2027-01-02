@@ -23,6 +23,7 @@ pub(crate) fn name(shape: &ColliderShape) -> &'static str {
         ColliderShape::Cone { .. } => "Cone",
         ColliderShape::ConvexHull { .. } => "ConvexHull",
         ColliderShape::TriMesh { .. } => "TriMesh",
+        ColliderShape::Heights { .. } => "Heights",
         ColliderShape::ModelTriMesh(_) => "ModelTriMesh",
         ColliderShape::ModelConvexHull(_) => "ModelConvexHull",
     }
@@ -85,6 +86,8 @@ fn unscaled(shape: &ColliderShape) -> Option<SharedShape> {
             }
             SharedShape::trimesh(vertices.clone(), indices.clone()).ok()?
         }
+        // Made when the collider was made (REQ-PHYS-046).
+        ColliderShape::Heights(heights) => heights.shared()?.clone(),
         // Cooked by the engine (REQ-PHYS-025). Scaling copies it, which is far quicker than
         // cooking.
         ColliderShape::ModelTriMesh(_) | ColliderShape::ModelConvexHull(_) => {

@@ -44,6 +44,26 @@ Criteria 7 and 8: tests named `req_phys_018_*` in `crates/vibe-physics/src/cast/
 
 A shape that starts in a collider hits it at distance 0, as in two of the three engines that were looked at. The third leaves such a collider out instead. A character that stands on the ground and casts its capsule down therefore gets the ground at distance 0.
 
+A shape that starts in several triangles of one mesh meets each of them at distance 0. The hit is then that of the triangle that is nearest to the middle of the shape, and of several as near that of the triangle with the lowest number: beside the triangle that the shape lies in, the point of a triangle is on an edge, and the normal from there rises over the face, so that a wheel took a wall for ground (the review of pull request 1730; [REQ-PHYS-046](REQ-PHYS-046.md), criterion 8, has the same rule for a grid of heights). A cast that meets the mesh after its start, and a mesh of one triangle, give what they gave before, to the bit (`tests/mesh_starts.rs`). What counts is the nearest place of the triangle itself, not the place of the hit: of a capsule, a box or a cylinder that is where the shape lies deepest, which can be far from its middle. A capsule 0.10 m from a wall and 0.20 m over a floor touches the wall 0.6 m above its middle, and by the place of the hit it got the floor (`tests/shape_starts.rs`, all shapes). Which triangle is the nearest is decided without rounding. Each distance is first found in 64 bits as two numbers that it lies between whatever was rounded: the length to a place of the triangle, and the least that its corners are away along one direction (`cast/nearest.rs` has the argument, `tests/bounds.rs` holds it against the exact distance). Where these leave more than one triangle open, the squares of the distances are compared as fractions of whole numbers of any length, which every `f32` can be written as. So the answer depends on where the surfaces are, and not on how a file writes them: the first corner, the winding, the diagonal, how a face is cut, or how thin the triangles are. A floor and a wall in 3,000 places, each written in eight ways, have one answer each (`tests/ways_to_write.rs`).
+
+Three things are outside that. Two surfaces that are exactly as near go by the lowest number, which is the order of the faces in the file. The middle of the shape is itself an `f32` in the frame of the mesh, so the comparison is exact for that place and not for the one before the rounding. And whether a triangle is touched at all, and the place and the normal of the hit, come from the cast against that triangle alone. In 2D a mesh is searched as before.
+
+A cast that begins in a mesh costs more than before this rule, and one that begins above it as much as before. Measured with the release build on a level mesh, medians of four runs on each side in mirrored order, at the full clock of a desktop processor of 2018 (`tests/mesh_start_cost.rs`), for a ball of 0.3 m and squares of two triangles:
+
+| Squares | The foot of the middle | Before | Now |
+| --- | --- | --- | --- |
+| 0.25 m | in a triangle | 1.8 µs | 4.6 µs |
+| 0.25 m | on a line between two | 2.0 µs | 8.5 µs |
+| 0.25 m | on a corner of six | 2.9 µs | 14.8 µs |
+| 0.1 m | in a triangle | 3.9 µs | 16.5 µs |
+| 0.1 m | on a line between two | 3.5 µs | 18.5 µs |
+| 0.1 m | on a corner of six | 2.0 µs | 22.0 µs |
+| strips, 1.25 cm by 25 cm | in a triangle | 15.2 µs | 55.0 µs |
+| strips, 1.25 cm by 25 cm | on a line between two | 15.7 µs | 59.3 µs |
+| strips, 1.25 cm by 25 cm | on a corner of six | 22.2 µs | 80.3 µs |
+
+Most of the rest is the distance to each triangle around the shape, so many small triangles cost the most, as on a road cut into strips. The comparison without rounding is asked only where several triangles are left open: on a level ground never with the foot in a triangle, and always on a line or a corner; on ground with slopes for 3 to 13 casts of 100, and on a road of strips with slopes for 11 to 46 (`cast/tests/asked.rs`). A possible later step is to keep the digits of the whole numbers without memory from the heap. The wheels of a vehicle are cast against each triangle by itself and do not go this way: a step with a car whose wheels work takes the same as before, within 2 %, and 3 % more on the strips.
+
 The shape is built for each call. For a sphere, a capsule or a box this is small; a convex hull is computed again each time.
 
 A cast onto a round side, or onto the top of a cylinder or a hull, stops within a tolerance of the surface: 0.001 mm, and for a cylinder or a cone 0.024 mm more at 100 m and 0.24 mm at 1 km. Past the surface it goes only by the rounding of the points of the collider in `f32`: by 0.003 mm at 100 m and 0.03 mm at 1 km. Along a way at 1° to the top of a cylinder of 100 m that is up to 1.2 mm early, and at 0.1° 11 mm. On its round side it is 1.5 and 13 mm early, and 0.1 and 1.6 mm late. Onto a box or a mesh the distance is exact at any angle.

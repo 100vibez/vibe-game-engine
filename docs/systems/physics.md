@@ -594,6 +594,21 @@ A `RayHit` has the `entity`, the `point`, the `distance` from the origin and the
 
 Distances are in world units; the length of `direction` does not matter, and a zero direction gives no hit. With `solid` set, a ray that starts inside a shape hits it at distance 0 with a zero normal; without, it hits the surface on its way out. A shape that starts touching or overlapping a collider hits it at distance 0.
 
+When a cast begins in several triangles of one mesh or one ground of heights, as a ball in the corner of a floor and a wall, the hit is that of the triangle nearest to the middle of the shape. The comparison is exact: it is not rounded, so how a surface is cut into triangles, how thin they are, which corner is written first and the winding make no difference ([REQ-PHYS-018](../requirements/physics/REQ-PHYS-018.md)). Three things are still decided in another way:
+
+- **Two surfaces that are exactly as near**: the triangle that comes first in the mesh is kept. In the middle between a floor and a wall, the order of the faces in the file decides.
+- **Where the shape is**: its place is rounded to the numbers of an `f32`, in the frame of the mesh. Far from the origin these steps are larger, and a ball that should be a little nearer to the wall can be a step nearer to the floor.
+- **Whether a triangle is touched, and the normal**: these come from the cast against that one triangle, with the accuracy given below. A ball whose middle lies in the face itself has no side to be pushed to: there the winding of the triangle decides whether the normal points up or down.
+
+The exact comparison is slow, so each distance is first found in 64 bits, as two numbers that it lies between, and only triangles that these leave open are compared exactly. That the distance does lie between them does not rest on how well the numbers were rounded:
+
+1. **No more than:** the distance to a triangle is the least of the distances to its places, so the distance to any place of it is an upper bound. The place that is used is always one of the triangle: on a side, a part of the way from one corner to the other that is held from 0 to 1; on the face, a mean of the corners with no share below zero. Rounding only names another such place.
+2. **No less than:** along any direction, every place of a triangle is at least as far as the corner that is the least far, because it is a mean of the corners. So that corner gives a lower bound for every direction. Rounding only takes another direction, and what that gives is a lower bound too.
+3. **The lengths themselves are rounded:** these errors are counted step by step, against the lengths of all the places that take part and not against what is left when they cancel out, and both numbers are moved outward by more than their sum. A direction without a length counts for nothing, and then the lower bound is zero.
+4. **Lengths near zero:** where the shape's middle lies almost in the triangle, the squares can be too small for a number of 64 bits, and a length is then off by more than a part of itself, or measured as zero. The upper number still holds: what is lost is less than 2^-536 m, and it was moved outward by more than 2^-200 m. The lower number is zero there: it could only be more if every corner lay along the direction by more than it was moved, and then their mean would too, but the direction is that mean and is far shorter.
+
+So a thin, tiny or huge triangle can cost one more exact comparison, and cannot hide a nearer one.
+
 A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the origin of the world, unless it nearly goes along a round side or the top of a cylinder or a hull (see Limits). Farther out the steps of an `f32` add to that: 0.06 mm at 1 km. The largest errors measured, over casts of a ball, a capsule, a box and a cylinder, up to 45° from the normal of the surface:
 
 | Collider | Cast of 1 to 400 m | Cast of 7 cm of a character |
