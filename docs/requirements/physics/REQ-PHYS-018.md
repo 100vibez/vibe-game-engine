@@ -48,18 +48,18 @@ A shape that starts in several triangles of one mesh meets each of them at dista
 
 Three things are outside that. Two surfaces that are exactly as near go by the lowest number, which is the order of the faces in the file. The middle of the shape is itself an `f32` in the frame of the mesh, so the comparison is exact for that place and not for the one before the rounding. And whether a triangle is touched at all, and the place and the normal of the hit, come from the cast against that triangle alone. In 2D a mesh is searched as before.
 
-A cast that begins in a mesh costs more than before this rule, and one that begins above it as much as before. Measured with the release build on a level mesh, medians of eight runs in mirrored order, at the full clock of a desktop processor of 2018 (`tests/mesh_start_cost.rs`), for a ball of 0.3 m and squares of two triangles:
+A cast that begins in a mesh costs more than before this rule, and one that begins above it as much as before. Measured with the release build on a level mesh, medians of four runs on each side in mirrored order, at the full clock of a desktop processor of 2018 (`tests/mesh_start_cost.rs`), for a ball of 0.3 m and squares of two triangles:
 
 | Squares | The foot of the middle | Before | Now |
 | --- | --- | --- | --- |
-| 0.25 m | in a triangle | 1.6 µs | 3.9 µs |
-| 0.25 m | on a line between two | 1.8 µs | 7.1 µs |
-| 0.25 m | on a corner of six | 2.9 µs | 13.4 µs |
-| 0.1 m | in a triangle | 4.4 µs | 14.1 µs |
-| 0.1 m | on a line between two | 3.6 µs | 13.9 µs |
-| 0.1 m | on a corner of six | 4.0 µs | 14.7 µs |
+| 0.25 m | in a triangle | 1.6 µs | 4.0 µs |
+| 0.25 m | on a line between two | 1.8 µs | 7.3 µs |
+| 0.25 m | on a corner of six | 2.9 µs | 13.7 µs |
+| 0.1 m | in a triangle | 4.4 µs | 14.2 µs |
+| 0.1 m | on a line between two | 3.6 µs | 14.0 µs |
+| 0.1 m | on a corner of six | 4.1 µs | 14.9 µs |
 
-Most of the rest is the distance to each triangle around the shape. The comparison without rounding is asked only where several triangles are left open: on a level ground never with the foot in a triangle, and always on a line or a corner; on ground with slopes for 3 to 13 casts of 100 (`cast/tests/asked.rs`). The wheels of a vehicle are cast against each triangle by itself and do not go this way: a step with a car whose wheels work takes the same as before, within 1 %.
+Most of the rest is the distance to each triangle around the shape, so many small triangles cost the most: on a road of strips 5 cm wide such a cast takes some 34 to 73 µs. The comparison without rounding is asked only where several triangles are left open: on a level ground never with the foot in a triangle, and always on a line or a corner; on ground with slopes for 3 to 13 casts of 100, and on a road of strips with slopes for 11 to 46 (`cast/tests/asked.rs`). A possible later step is to keep the digits of the whole numbers without memory from the heap. The wheels of a vehicle are cast against each triangle by itself and do not go this way: a step with a car whose wheels work takes the same as before, within 1 %.
 
 The shape is built for each call. For a sphere, a capsule or a box this is small; a convex hull is computed again each time.
 
