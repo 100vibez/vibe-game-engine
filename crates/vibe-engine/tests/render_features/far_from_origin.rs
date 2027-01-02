@@ -10,8 +10,8 @@ use vibe_engine::prelude::{TextInWorld, TextLook};
 use vibe_engine::render::HeadlessRenderer;
 use vibe_engine::renderer::fog::{FogMode, FogSettings};
 use vibe_engine::renderer::{
-    DirectionalLight, LevelWater, LitAir, Material, Mesh, QualityTier, RenderConfig, Skybox,
-    Smoothing, Sprite, WaterReflection, SAMPLE_PLACES,
+    Camera, DirectionalLight, LevelWater, LitAir, Material, Mesh, Projection, QualityTier,
+    RenderConfig, Skybox, Smoothing, Sprite, WaterReflection, SAMPLE_PLACES,
 };
 use vibe_engine::scene::{SceneBuilderExt, SceneDocument};
 
@@ -279,4 +279,86 @@ fn req_rnd_179_what_stands_close_before_a_wall_stays_before_it() {
             assert_eq!(many, 0, "{name} {place}: the most by {most}");
         }
     }
+}
+
+/// A flat face 75 m away on the coast of an island, 2.3 km from the origin, that the sun shines on.
+/// Nothing stands before it. It is two triangles, so that no corner and no bent normal is at fault.
+fn face_in_the_sun(shadows: bool) -> Option<RgbaImage> {
+    let mut scene = SceneDocument::new("Face");
+    let eye = Vec3::new(-487.553, 47.4, 2318.401);
+    let camera = scene.spawn("Camera").position_vec(eye);
+    let camera = camera.looking_at(eye + Vec3::new(-0.888_358, 0.0, -0.459_151));
+    camera.camera_perspective(55.0).build();
+    let light = Vec3::new(-0.469_846, -0.573_576, -0.671_01);
+    let sun = DirectionalLight::new(light, Vec3::ONE).with_intensity(3.0);
+    scene
+        .spawn("Sun")
+        .component("DirectionalLight", &sun.with_shadows(shadows))
+        .build();
+    let faces = Vec3::new(0.841_987, 0.191_395, 0.504_407).normalize();
+    let face = scene
+        .spawn_plane()
+        .position(-557.94, 31.35, 2281.11)
+        .rotation(Quat::from_rotation_arc(Vec3::Y, faces));
+    face.scale(300.0, 1.0, 300.0)
+        .material(matte(0.3, 0.3, 0.3))
+        .build();
+    let mut config = RenderConfig::default();
+    cast_shadows(&mut config);
+    let new = || HeadlessRenderer::new(scene, config, SIZE.0, SIZE.1);
+    let picture = gpu_driver::open(new)?.render(4).expect("a picture");
+    save(&picture, &format!("face-{shadows}"));
+    Some(picture)
+}
+
+/// Criterion 2, where it was seen on a cliff: a face that nothing shades has no dots and no stripes of
+/// its own shade.
+#[test]
+fn req_rnd_179_a_flat_face_far_from_the_origin_does_not_shade_itself() {
+    let open = require_gpu!(face_in_the_sun(false));
+    let darkest = open.pixels().map(|pixel| pixel.0[1]).min();
+    assert!(
+        darkest > Some(40),
+        "the sun shines on all of it: {darkest:?}"
+    );
+    let shaded = require_gpu!(face_in_the_sun(true));
+    let (many, most) = apart(&open, &shaded);
+    eprintln!("face: {many} pixels differ, by {most} at most");
+    assert_eq!(many, 0, "the most by {most}");
+}
+
+/// Criterion 5: a sheet of level water as wide as the sea, seen from a cliff far from the origin. Its
+/// two triangles are 120 km long, so that the last bits of a depth are centimetres of water.
+#[test]
+fn req_rnd_179_the_sea_is_drawn_whole_from_a_cliff() {
+    let mut scene = SceneDocument::new("Sea");
+    let eye = Vec3::new(1237.1, 31.86, 1986.55);
+    let camera = scene.spawn("Camera").position_vec(eye);
+    let camera = camera.looking_at(eye + Vec3::new(0.9994, -0.137, -0.0148));
+    let lens = Camera {
+        projection: Projection::Perspective {
+            fov: 55.0_f32.to_radians(),
+            near: 0.5,
+            far: 70_000.0,
+        },
+        ..Camera::default()
+    };
+    camera.camera(lens).build();
+    let sky = scene.spawn("Sky");
+    sky.component("Skybox", &Skybox::procedural()).build();
+    let sea = scene.spawn_plane().scale(120_000.0, 1.0, 120_000.0);
+    sea.material(matte(0.3, 0.5, 0.6))
+        .component("LevelWater", &LevelWater { ripples: 1.0 })
+        .build();
+    let config = RenderConfig {
+        water_reflection: WaterReflection::of(QualityTier::High),
+        ..RenderConfig::default()
+    };
+    let new = || HeadlessRenderer::new(scene, config, SIZE.0, SIZE.1);
+    let mut renderer = require_gpu!(gpu_driver::open(new));
+    let picture = renderer.render(4).expect("a picture");
+    save(&picture, "sea");
+    let dark = picture.pixels().filter(|pixel| pixel.0[2] < 8).count();
+    eprintln!("sea: {dark} pixels are black");
+    assert_eq!(dark, 0, "the water is not drawn there");
 }

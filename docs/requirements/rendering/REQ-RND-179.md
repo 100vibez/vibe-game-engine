@@ -23,6 +23,7 @@ Deferred lighting has only the depth of a pixel and works out where in the world
 2. The same scene, lit at the origin, 1,000 m and 10,000 m away, gives the same picture: with temporal smoothing at most one pixel in 10,000 differs by more than 8 of 255, and without it at most one in 1,000. This holds with lit air and with level water.
 3. While the camera stands still, at most 5 % more pixels change from frame to frame there than at the origin.
 4. What stands 3 cm before a wall 40 m away is not hidden by it there: a pane of glass, a sprite, a text, a body that shines and one that moves. No pixel differs by more than 8 of 255 from the picture at the origin.
+5. A sheet of level water 120 km wide, seen from 32 m above it, 2.3 km from the origin, is drawn whole: no pixel of it is left out.
 
 ## Verification
 
@@ -30,13 +31,15 @@ Deferred lighting has only the depth of a pixel and works out where in the world
 |---|---|
 | 1 | `req_rnd_179_a_place_is_found_as_well_far_from_the_origin` and `req_rnd_179_a_ray_is_the_same_far_from_the_origin` in `crates/vibe-renderer/src/place_of_depth/tests.rs` |
 | 2, 3 | `req_rnd_179_a_scene_looks_the_same_far_from_the_origin` in `crates/vibe-engine/tests/render_features/far_from_origin.rs` |
+| 2, one flat face in the sun at the coast of an island | `req_rnd_179_a_flat_face_far_from_the_origin_does_not_shade_itself` there |
 | 4 | `req_rnd_179_what_stands_close_before_a_wall_stays_before_it` there |
+| 5 | `req_rnd_179_the_sea_is_drawn_whole_from_a_cliff` there |
 
 ## Notes
 
 **Who counts from the camera.** From a depth: deferred lighting, the light of the probes on the screen, the bed of level water and what its mirrored picture shows, and how far the light in the air is seen. Rays: the sky, the sky in water, the light in the air and the air itself. Reflections of the screen, ambient occlusion and ray shadows go back through the lens alone and never had the fault.
 
-**Corners.** All passes that write the depth of the camera or compare with it place their corners with one function, `clip_of_place`. A pass that did it in its own way would lose pixels to the others.
+**Corners.** All passes that write the depth of the camera or compare with it place their corners with one function, `clip_of_place`. A pass that did it in its own way would lose pixels to the others. The position of a corner is `@invariant` in each of them: without it the same function may give another last bit in another pass, and a corner that is 60 km away makes centimetres of it.
 
 **What is not counted from the camera.** A place on the screen alone (x and y) keeps the whole matrix: there the error stays far under a pixel. So do `ObjectDepth`, which the editor compares only with itself, and the unlit pipeline, which has no other depth beside it. The maps of lamps have a lens of their own: issue #1770.
 

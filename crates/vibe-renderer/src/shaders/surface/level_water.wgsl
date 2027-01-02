@@ -54,7 +54,8 @@ struct Model {
 @group(2) @binding(7) var behind_depth: texture_depth_2d;
 
 struct WaterPixel {
-    @builtin(position) clip: vec4f, @location(0) position: vec3f,
+    // The depth is compared with that of `depth_prepass.wgsl`, to the last bit.
+    @builtin(position) @invariant clip: vec4f, @location(0) position: vec3f,
     // The colour of the material
     @location(1) base: vec3f,
     // Its metallic (x) and its roughness (y)
