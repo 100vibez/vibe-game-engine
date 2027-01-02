@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use super::data::{TerrainData, APRON};
 use super::pieces::{Detail, Piece, MORPH_PART};
+use super::sun::by_finest_ring;
 use super::tiles::TerrainTiles;
 use crate::kept_buffer::KeptBuffer;
 use crate::work::prelude::*;
@@ -230,29 +231,27 @@ impl TerrainOnGpu {
         if grids.as_ref().is_none_or(|grids| grids.cells != grid) {
             *grids = Some(Grids::new(device, grid));
         }
-        // Only a map of the sun asks for it.
-        let finest = |piece: &Piece| {
-            let side = (piece.cells(grid) as i32) << piece.ring;
-            picture.map_or(0, |_| {
-                self.tiles.finest_ring_in(piece.post, side, piece.level)
-            })
+        // Only a map of the sun asks for the finest ring of the picture.
+        let pieces: Vec<(Piece, u32)> = match picture {
+            Some(_) => by_finest_ring(&self.tiles, grid, pieces).collect(),
+            None => pieces.iter().map(|piece| (*piece, 0)).collect(),
         };
-        let row = |piece: &Piece| PieceRow {
+        let row = |(piece, finest): &(Piece, u32)| PieceRow {
             post: piece.post,
             // The cells, over them for each side how much wider the piece beyond is, and over
             // those the finest ring that the picture can have there.
             what: [
                 piece.ring,
-                piece.cells(grid) | ends_in_bits(piece.ends) << 8 | finest(piece) << 24,
+                piece.cells(grid) | ends_in_bits(piece.ends) << 8 | finest << 24,
                 piece.level,
                 piece.on_gpu.layer,
             ],
             tile: piece.tile,
         };
-        let whole = pieces.iter().filter(|piece| !piece.quarter).map(row);
-        let quarters = pieces.iter().filter(|piece| piece.quarter).map(row);
-        let rows: Vec<PieceRow> = whole.chain(quarters).collect();
-        let wholes = pieces.iter().filter(|piece| !piece.quarter).count() as u32;
+        let (quarters, whole): (Vec<_>, Vec<_>) =
+            pieces.iter().partition(|(piece, _)| piece.quarter);
+        let wholes = whole.len() as u32;
+        let rows: Vec<PieceRow> = whole.into_iter().chain(quarters).map(row).collect();
         let numbers = Numbers {
             eye: eye.or(picture.map(|(eye, _)| eye)).unwrap_or_default(),
             reach: eye.map_or(0.0, |_| reach),

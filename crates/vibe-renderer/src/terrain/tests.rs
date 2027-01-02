@@ -51,6 +51,16 @@ fn height(_: &TerrainTiles, post: [i32; 2]) -> f32 {
     (x * 0.37).sin() * 2.0 + (z * 0.23 + x * 0.11).cos() * 3.0 + (x * z * 0.01).sin()
 }
 
+/// The height of a post of a tile, as the corners of the pieces ask for it.
+fn read(tiles: &TerrainTiles) -> impl Fn(u32, [i32; 2], [u32; 2]) -> f32 + '_ {
+    |level, tile, inside| {
+        let size = tiles.tile_posts(level as usize);
+        let stride = 1 << (2 * level);
+        let post = [0, 1].map(|axis| tile[axis] * size + inside[axis] as i32 * stride);
+        height(tiles, post)
+    }
+}
+
 fn drawn(tiles: &TerrainTiles, eye: [f32; 2]) -> Vec<Piece> {
     pieces(tiles, DETAIL, eye, |_, _| true)
 }
@@ -131,17 +141,12 @@ fn req_rnd_161_near_the_eye_the_finest_posts_are_drawn_and_far_from_it_wider_one
 /// Every corner of every piece as it is drawn from an eye, by the square metre of the plan
 /// that it lies in.
 fn corners(tiles: &TerrainTiles, eye: [f32; 2]) -> HashMap<[i32; 2], Vec<Vec3>> {
-    let read = |level: u32, tile: [i32; 2], inside: [u32; 2]| {
-        let size = tiles.tile_posts(level as usize);
-        let stride = 1 << (2 * level);
-        let post = [0, 1].map(|axis| tile[axis] * size + inside[axis] as i32 * stride);
-        height(tiles, post)
-    };
+    let read = read(tiles);
     let mut all: HashMap<[i32; 2], Vec<Vec3>> = HashMap::new();
     for piece in drawn(tiles, eye) {
         let cells = piece.cells(DETAIL.grid);
         for index in (0..=cells).flat_map(|z| (0..=cells).map(move |x| [x, z])) {
-            let at = Vec3::from(corner(tiles, DETAIL, &piece, index, eye, read));
+            let at = Vec3::from(corner(tiles, DETAIL, &piece, index, eye, &read));
             let square = [at.x.floor() as i32, at.z.floor() as i32];
             all.entry(square).or_default().push(at);
         }
@@ -196,12 +201,7 @@ fn side_of(
     side: usize,
 ) -> Vec<[f32; 3]> {
     let cells = piece.cells(detail.used(tiles).0 as u32);
-    let read = |level: u32, tile: [i32; 2], inside: [u32; 2]| {
-        let size = tiles.tile_posts(level as usize);
-        let stride = 1 << (2 * level);
-        let post = [0, 1].map(|axis| tile[axis] * size + inside[axis] as i32 * stride);
-        height(tiles, post)
-    };
+    let read = read(tiles);
     let index = |along: u32| match side {
         0 => [along, 0],
         1 => [along, cells],
@@ -209,7 +209,7 @@ fn side_of(
         _ => [cells, along],
     };
     (0..=cells)
-        .map(|along| corner(tiles, detail, piece, index(along), eye, read))
+        .map(|along| corner(tiles, detail, piece, index(along), eye, &read))
         .collect()
 }
 

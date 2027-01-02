@@ -88,6 +88,24 @@ impl Piece {
             grid
         }
     }
+
+    /// The four quarters of a whole piece of `grid` cells, which have its corners at the same
+    /// places. What lies beyond a side of the piece lies beyond that side of its quarters.
+    pub(super) fn quarters(&self, grid: u32) -> [Self; 4] {
+        let half = (grid as i32 / 2) << self.ring;
+        [[0, 0], [1, 0], [0, 1], [1, 1]].map(|[x, z]| {
+            let [low_x, high_x, low_z, high_z] = self.ends;
+            let of = |at: i32, [low, high]: [u8; 2]| if at == 0 { [low, 0] } else { [0, high] };
+            let ([low_x, high_x], [low_z, high_z]) =
+                (of(x, [low_x, high_x]), of(z, [low_z, high_z]));
+            Self {
+                post: [self.post[0] + x * half, self.post[1] + z * half],
+                quarter: true,
+                ends: [low_x, high_x, low_z, high_z],
+                ..*self
+            }
+        })
+    }
 }
 
 /// How far a post of a ring is moved onto the line between its neighbours, from 0 to 1, at

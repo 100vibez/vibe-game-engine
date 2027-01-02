@@ -15,6 +15,7 @@ mod draw;
 mod gpu;
 mod maps;
 mod pieces;
+mod sun;
 mod tiles;
 
 #[cfg(test)]
