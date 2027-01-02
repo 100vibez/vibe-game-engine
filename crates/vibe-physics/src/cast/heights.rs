@@ -7,7 +7,7 @@
 //! and of the triangles that the shape lies in at its start the one that it lies in most
 //! ([`to_keep`]).
 
-use super::nearest::{from_the_middle, to_keep, Met};
+use super::nearest::{to_keep, Met, Part};
 use super::Vector;
 use super::{cast as onto_convex, DefaultQueryDispatcher, Pose, QueryDispatcher};
 use super::{Shape, ShapeCastHit, ShapeCastOptions, Unsupported};
@@ -48,11 +48,11 @@ pub(super) fn cast(
         });
         let Some(hit) = hit else { return };
         if hit.time_of_impact == 0.0 {
-            let apart = from_the_middle(triangle, pose.translation);
-            at_the_start.push(Met { apart, number, hit });
+            let part = Part::new(triangle, pose.translation);
+            at_the_start.extend(part.map(|part| Met { number, part, hit }));
         } else if first.is_none_or(|first| hit.time_of_impact < first.time_of_impact) {
             first = Some(hit);
         }
     });
-    to_keep(&at_the_start).map(|met| met.hit).or(first)
+    to_keep(&at_the_start, pose.translation).or(first)
 }

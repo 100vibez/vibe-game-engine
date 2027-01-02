@@ -594,7 +594,11 @@ A `RayHit` has the `entity`, the `point`, the `distance` from the origin and the
 
 Distances are in world units; the length of `direction` does not matter, and a zero direction gives no hit. With `solid` set, a ray that starts inside a shape hits it at distance 0 with a zero normal; without, it hits the surface on its way out. A shape that starts touching or overlapping a collider hits it at distance 0.
 
-A shape that begins in several triangles of one mesh, as a ball in the corner of a floor and a wall, gets the one that is nearest to the middle of the shape. Two that differ in their distance by less than the arithmetic can tell count as equally near, and the one that comes first in the mesh is kept. That is a difference of about 4e-15 of the way to the nearest corner: 4e-15 m for a corner 1 m away. How the corners of a triangle are written, and its winding, make no difference ([REQ-PHYS-018](../requirements/physics/REQ-PHYS-018.md)).
+When a cast begins in several triangles of one mesh or one ground of heights, as a ball in the corner of a floor and a wall, the hit is that of the triangle nearest to the middle of the shape. The comparison is exact: it is not rounded, so how a surface is cut into triangles, how thin they are, which corner is written first and the winding make no difference ([REQ-PHYS-018](../requirements/physics/REQ-PHYS-018.md)). Three things are still decided in another way:
+
+- **Two surfaces that are exactly as near**: the triangle that comes first in the mesh is kept. In the middle between a floor and a wall, the order of the faces in the file decides.
+- **Where the shape is**: its place is rounded to the numbers of an `f32`, in the frame of the mesh. Far from the origin these steps are larger, and a ball that should be a little nearer to the wall can be a step nearer to the floor.
+- **Whether a triangle is touched, and the normal**: these come from the cast against that one triangle, with the accuracy given below.
 
 A shape cast gives the distance to 1 mm, for casts of up to 400 m, near the origin of the world, unless it nearly goes along a round side or the top of a cylinder or a hull (see Limits). Farther out the steps of an `f32` add to that: 0.06 mm at 1 km. The largest errors measured, over casts of a ball, a capsule, a box and a cylinder, up to 45° from the normal of the surface:
 

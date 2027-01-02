@@ -69,6 +69,7 @@ Each row gives the command that runs the test alone. It is the one written in th
 | `tile_collider_cost` | `crates/vibe-engine/src/tile_colliders/tests/cost.rs` | `cargo test -p vibe-engine --features physics-2d --lib tile_collider_cost -- --ignored --nocapture` | #884 |
 | `measure_req_phys_022_the_cost_of_the_ground_under_a_character` | `crates/vibe-physics/tests/character_ground_cost.rs` | `cargo test -p vibe-physics --test character_ground_cost measure_req_phys_022_the_cost_of_the_ground_under_a_character -- --ignored --nocapture` | #1411 |
 | `measure_req_phys_018_a_cast_that_begins_in_a_mesh` | `crates/vibe-physics/tests/mesh_start_cost.rs` | `cargo test --release -p vibe-physics --test mesh_start_cost measure_req_phys_018_a_cast_that_begins_in_a_mesh -- --ignored --nocapture` | #1730 |
+| `measure_req_phys_018_how_often_the_exact_order_is_asked` | `crates/vibe-physics/src/cast/tests/asked.rs` | `cargo test --release -p vibe-physics --lib measure_req_phys_018_how_often_the_exact_order_is_asked -- --ignored --nocapture` | #1730 |
 | `time_of_the_steps` | `crates/vibe-renderer/src/film/tile.rs` | `cargo test -p vibe-renderer --release --lib time_of_the_steps -- --ignored --nocapture` | #1352 |
 
 ### Retained lamp shadow maps

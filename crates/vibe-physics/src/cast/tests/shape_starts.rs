@@ -6,6 +6,7 @@
 //! the place of the hit does not say which triangle the shape lies in; the distance from its
 //! middle to the triangle does (the second review of pull request 1730).
 
+use super::super::exact;
 use super::heights_faces::nearest_on;
 use super::heights_starts::{bits, step};
 use super::*;
@@ -37,29 +38,34 @@ pub(super) fn triangles_of(field: &HeightField) -> Vec<Triangle> {
 
 /// The number of the triangle that is nearest to the middle of a shape, of those that the
 /// shape begins in, and the hit of the cast against it alone; and how many it begins in. Of
-/// several as near it is the first: of two that differ by less than a picometre, which is
-/// less than a thousandth of a step of the numbers of 32 bits here.
+/// several that are exactly as near it is the first.
 pub(super) fn nearest(
     triangles: &[Triangle],
     pose: &Pose,
     shape: &dyn Shape,
 ) -> (Option<(u32, ShapeCastHit)>, u32) {
     let middle = pose.translation.as_dvec3();
-    let (mut nearest, mut count) = (None::<(f64, u32, ShapeCastHit)>, 0);
+    let mut met = Vec::new();
     for (number, triangle) in (0..).zip(triangles) {
         let options = ShapeCastOptions::with_max_time_of_impact(0.1);
         let alone = hit((pose, Vec3::NEG_Y), triangle, shape, options);
-        let Some(alone) = alone.filter(|hit| hit.time_of_impact == 0.0) else {
-            continue;
-        };
-        count += 1;
-        let corners = [triangle.a, triangle.b, triangle.c].map(|corner| corner.as_dvec3());
-        let apart = (nearest_on(corners, middle) - middle).length();
-        if nearest.is_none_or(|(least, ..)| apart < least - 1e-12) {
-            nearest = Some((apart, number, alone));
+        if let Some(alone) = alone.filter(|hit| hit.time_of_impact == 0.0) {
+            let corners = [triangle.a, triangle.b, triangle.c];
+            let place = nearest_on(corners.map(|corner| corner.as_dvec3()), middle);
+            let apart = (place - middle).length();
+            met.push((corners.map(|at| at.to_array()), apart, (number, alone)));
         }
     }
-    (nearest.map(|(_, number, hit)| (number, hit)), count)
+    let corners: Vec<_> = met.iter().map(|(corners, ..)| *corners).collect();
+    let nearest = exact::nearest(&corners, pose.translation.to_array()).map(|index| {
+        let (_, apart, nearest) = met[index];
+        // The distance in 64 bits, made in another way, says the same to a picometre.
+        let least = met.iter().map(|(_, apart, _)| *apart);
+        let least = least.fold(f64::INFINITY, f64::min);
+        assert!(apart < least + 1e-12, "{apart} and {least}");
+        nearest
+    });
+    (nearest, met.len() as u32)
 }
 
 /// The case of the review: a capsule 0.10 m from the wall and 0.20 m over the floor is in

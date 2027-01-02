@@ -4,7 +4,7 @@
 //! equal ones differ in their last bits. The triangle with the lowest number is the one to keep,
 //! and not the one that is rounded down (the third review of pull request 1730).
 
-use super::super::nearest::{to_corners, to_keep, to_triangle, Apart, Met};
+use super::super::nearest::{to_keep, Met, Part};
 use super::*;
 use crate::rapier::parry::shape::Triangle;
 
@@ -161,74 +161,79 @@ fn req_phys_018_a_thin_triangle_is_told_from_the_one_beside_it_in_all_six_ways()
     assert!(wrong.is_empty(), "{} of 216: {wrong:#?}", wrong.len());
 }
 
-/// 20,000 triangles of every size and thinness, each with a place near it.
-fn triangles() -> Vec<([DVec3; 3], DVec3, f64)> {
-    let mut numbers = Numbers(37);
-    let mut one = |_| {
-        let size = 2.0_f32.powf(numbers.next(-6.0, 10.0));
-        let thin = 2.0_f32.powf(numbers.next(-16.0, 0.0));
-        let mut place = |by: f32| Vec3::from([0; 3].map(|_| numbers.next(-by, by)));
-        let (a, middle) = (place(size), place(size * 0.5));
-        let b = a + place(size);
-        let c = a + (b - a) * 0.6 + place(size * thin);
-        let corners = [a, b, c].map(|at| at.as_dvec3());
-        (corners, middle.as_dvec3(), f64::from(size))
-    };
-    (0..20_000).map(&mut one).collect()
+/// The number of the triangle that a ball of 0.3 m lies in most, cast down 0.1 m.
+fn kept(corners: &[[f32; 3]], faces: &[[u32; 3]], middle: Vec3) -> u32 {
+    let corners = corners.iter().map(|at| Vec3::from(*at)).collect();
+    let mesh = TriMesh::new(corners, faces.to_vec()).expect("a mesh");
+    let pose = Pose::from_parts(middle, Quat::IDENTITY);
+    let options = ShapeCastOptions::with_max_time_of_impact(0.1);
+    let hit = hit((&pose, Vec3::NEG_Y), &mesh, &Ball::new(0.3), options);
+    hit.expect("it begins in the mesh").subshape1
 }
 
-/// One triangle has one distance: to the last bit the same in all six ways to write it.
+/// How a level floor is cut into triangles says nothing about the wall beside it: with a needle
+/// of 1e-15 m in the floor, and with either diagonal of a long thin floor, the wall is nearer.
+/// The two floors are those of the fourth reading of pull request 1730.
 #[test]
-fn req_phys_018_the_distance_of_a_triangle_is_the_same_in_all_six_ways_to_write_it() {
-    let mut differ = 0;
-    for (corners, middle, _) in triangles() {
-        let found = WAYS.map(|way| {
-            let apart = to_triangle(way.map(|corner| corners[corner]), middle);
-            [apart.least, apart.most].map(f64::to_bits)
-        });
-        differ += u32::from(found.iter().any(|apart| *apart != found[0]));
+fn req_phys_018_how_a_floor_is_cut_does_not_hide_a_nearer_wall() {
+    let needle = [
+        [0.0, 0.0, -1.0],
+        [0.0, 0.0, 1.0],
+        [1e-15, 0.0, 0.5],
+        [1.0, 0.0, 0.0],
+        [-0.05, -1.0, -1.0],
+        [-0.05, 1.0, -1.0],
+        [-0.05, 0.0, 1.0],
+    ];
+    let long = [
+        [0.0, 0.0, -128.0],
+        [0.0, 0.0, 128.0],
+        [0.015_625, 0.0, 64.0],
+        [0.015_625, 0.0, -128.0],
+        [0.0, 1.0, 0.0],
+    ];
+    let half = 0.007_812_5_f32;
+    for way in WAYS {
+        let turned = |face: [u32; 3]| way.map(|corner| face[corner]);
+        let faces = [[0, 1, 2], [0, 2, 3], [2, 1, 3], [4, 5, 6]].map(turned);
+        let middle = Vec3::new(0.0, 0.125, 0.0);
+        assert_eq!(kept(&needle, &faces, middle), 3, "the needle, {way:?}");
+        let middle = Vec3::new(half.next_down(), half, 0.0);
+        for floor in [[[0, 1, 2], [0, 2, 3]], [[0, 1, 3], [3, 1, 2]]] {
+            let faces = [floor[0], floor[1], [0, 4, 1]].map(turned);
+            assert_eq!(kept(&long, &faces, middle), 2, "{floor:?}, {way:?}");
+        }
     }
-    assert_eq!(differ, 0, "of 20,000 triangles");
 }
 
-/// The true distance lies between the two numbers: made from the corners in each of the six
-/// orders, and so with other roundings, they always have a length in common. And they are close:
-/// within a millionth of a millionth of the size, if the triangle is not almost a line.
-#[test]
-fn req_phys_018_the_distance_of_a_triangle_lies_within_its_bounds() {
-    let mut close = 0;
-    for (corners, middle, size) in triangles() {
-        let found = WAYS.map(|way| to_corners(way.map(|corner| corners[corner]), middle));
-        let least = found.iter().map(|apart| apart.least).fold(0.0, f64::max);
-        let most = found.iter().map(|apart| apart.most);
-        let most = most.fold(f64::INFINITY, f64::min);
-        assert!(least <= most, "{found:?} for {corners:?} from {middle}");
-        close += u32::from(found[0].most - found[0].least < 1e-12 * size);
-    }
-    assert!(close > 19_000, "{close} of 20,000");
-}
-
-/// Three parts of which each can be as near as the next, but the first not as near as the last:
-/// whatever the order in which they are found, the second is kept, the lowest number of those
-/// that can be as near as the nearest one.
+/// Two halves of one floor that are exactly as near, and a wall further away by the last bit of
+/// its place: whatever the order in which they are found, the half with the lower number is kept.
 #[test]
 fn req_phys_018_the_part_to_keep_does_not_depend_on_the_order_in_which_parts_are_found() {
-    let ball = Ball::new(0.3);
-    let pose = Pose::from_parts(Vec3::new(0.0, 0.1, 0.0), Quat::IDENTITY);
+    let far = 0.125_f32.next_up();
+    let parts = [
+        [[-far, -1.0, -1.0], [-far, 1.0, -1.0], [-far, 0.0, 2.0]],
+        [[-1.0, 0.0, -1.0], [1.0, 0.0, 1.0], [-1.0, 0.0, 1.0]],
+        [[-1.0, 0.0, -1.0], [1.0, 0.0, -1.0], [1.0, 0.0, 1.0]],
+    ];
+    let middle = Vec3::new(0.0, 0.125, 0.0);
+    let pose = Pose::from_parts(middle, Quat::IDENTITY);
     let options = ShapeCastOptions::with_max_time_of_impact(0.1);
-    let corners = [[-1.0, -1.0], [0.0, 2.0], [2.0, -1.0]].map(|[x, z]| Vec3::new(x, 0.0, z));
-    let floor = TriMesh::new(corners.to_vec(), vec![[0, 1, 2]]).expect("a mesh");
-    let hit = hit((&pose, Vec3::NEG_Y), &floor, &ball, options).expect("it begins in the floor");
-    let parts = [[5.0, 6.0], [4.0, 5.5], [3.0, 4.5]];
     for way in WAYS {
-        let met = way.map(|number| Met {
-            apart: Apart {
-                least: parts[number][0],
-                most: parts[number][1],
-            },
-            number: number as u32,
-            hit,
+        let met = way.map(|index| {
+            let [a, b, c] = parts[index].map(Vec3::from);
+            let triangle = Triangle::new(a, b, c);
+            let hit = hit((&pose, Vec3::NEG_Y), &triangle, &Ball::new(0.3), options);
+            let hit = hit.expect("it begins in all three");
+            let number = index as u32;
+            let hit = ShapeCastHit {
+                subshape1: number,
+                ..hit
+            };
+            let part = Part::new(&triangle, middle).expect("a triangle");
+            Met { number, part, hit }
         });
-        assert_eq!(to_keep(&met).map(|met| met.number), Some(1), "{way:?}");
+        let kept = to_keep(&met, middle).map(|hit| hit.subshape1);
+        assert_eq!(kept, Some(1), "{way:?}");
     }
 }

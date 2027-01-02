@@ -8,11 +8,13 @@
 //! character controller of the library too, and it is called for each collider and for each part
 //! of a mesh.
 
+mod exact;
 mod heights;
 #[cfg(dim3)]
 mod mesh;
 mod nearest;
 mod search;
+mod whole;
 
 use crate::rapier::math::{Pose, Real, Vector};
 use crate::rapier::parry::query::details::ShapeCastOptions;

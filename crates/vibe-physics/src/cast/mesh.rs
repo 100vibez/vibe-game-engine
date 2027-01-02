@@ -9,7 +9,7 @@
 //! nearest to the middle of the shape ([`super::nearest`]), which is the rule of a grid of
 //! heights ([`super::heights`]). A hit after the start is not touched.
 
-use super::nearest::{from_the_middle, to_keep, Apart, Met};
+use super::nearest::{to_keep, Met, Part};
 use super::{Pose, QueryDispatcher, Shape, ShapeCastHit, ShapeCastOptions, Vector};
 use crate::rapier::parry::bounding_volume::BoundingVolume;
 use crate::rapier::parry::shape::CompositeShape;
@@ -50,32 +50,36 @@ fn nearest_at_the_start<D: ?Sized + QueryDispatcher>(
     // A part is met at the time 0 when it is no further from the shape than the cast keeps.
     let kept = options.target_distance.max(0.0);
     let near = shape.compute_aabb(pose).loosened(kept);
-    let mut around: Vec<(Apart, u32)> = Vec::new();
+    let mut around: Vec<(Part, u32)> = Vec::new();
     for number in parts.bvh().intersect_aabb(&near) {
-        parts.map_part_at(number, &mut |place, part, _| {
-            let middle = place.map_or(pose.translation, |place| place.inv_mul(pose).translation);
-            around.push((from_the_middle(part, middle), number));
+        // The triangles of a mesh have no place of their own in it.
+        parts.map_part_at(number, &mut |_, part, _| {
+            around.extend(Part::new(part, pose.translation).map(|part| (part, number)));
         });
     }
-    around.sort_unstable_by(|(one, _), (other, _)| one.least.total_cmp(&other.least));
+    around.sort_unstable_by(|(one, _), (other, _)| one.apart.least.total_cmp(&other.apart.least));
     // The most that the nearest part that was met can be away.
     let mut nearest = f64::INFINITY;
     let mut met: Vec<Met> = Vec::new();
-    for (apart, number) in around {
-        if apart.least > nearest {
+    for (near, number) in around {
+        if near.apart.least > nearest {
             break;
         }
         parts.map_part_at(number, &mut |place, part, _| {
             let hit = on_part(dispatcher, (part, place), (shape, pose), speed, options);
             if let Some(hit) = hit.filter(|hit| hit.time_of_impact == 0.0) {
-                nearest = nearest.min(apart.most);
+                nearest = nearest.min(near.apart.most);
                 let subshape1 = number;
                 let hit = ShapeCastHit { subshape1, ..hit };
-                met.push(Met { apart, number, hit });
+                met.push(Met {
+                    number,
+                    part: near,
+                    hit,
+                });
             }
         });
     }
-    to_keep(&met).map(|met| met.hit)
+    to_keep(&met, pose.translation)
 }
 
 /// The cast against one part of a collider, which is at `place` in the frame of the
