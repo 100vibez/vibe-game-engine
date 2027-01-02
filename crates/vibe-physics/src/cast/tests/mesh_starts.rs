@@ -11,6 +11,7 @@
 //! gives, to the bit.
 
 use super::heights_starts::{ball_cast, bits, step, RADIUS};
+use super::shape_starts::nearest;
 use super::*;
 use crate::rapier::parry::query::details::cast_shapes_composite_shape_shape as search_of_library;
 
@@ -61,18 +62,8 @@ fn req_phys_018_a_ball_that_begins_in_several_triangles_of_a_mesh_gets_the_hit_o
     let triangles: Vec<_> = mesh.triangles().collect();
     for place in 0..250 {
         let start = Vec3::new(-0.02, 0.365, place as f32 * 0.001);
-        let from_middle =
-            |hit: &ShapeCastHit| (DVec3::from(hit.witness1) - DVec3::from(start)).length();
-        let mut nearest: Option<(usize, ShapeCastHit)> = None;
-        for (number, triangle) in triangles.iter().enumerate() {
-            let alone = ball_cast(triangle, start, Vec3::NEG_Y, 0.1);
-            let Some(alone) = alone.filter(|hit| hit.time_of_impact == 0.0) else {
-                continue;
-            };
-            if nearest.is_none_or(|(_, nearest)| from_middle(&alone) < from_middle(&nearest)) {
-                nearest = Some((number, alone));
-            }
-        }
+        let pose = Pose::from_parts(start, Quat::IDENTITY);
+        let (nearest, _) = nearest(&triangles, &pose, &Ball::new(RADIUS));
         let (number, nearest) = nearest.expect("the ball begins in a triangle");
         let hit = ball_cast(&mesh, start, Vec3::NEG_Y, 0.1).expect("the face");
         assert_eq!(
@@ -80,7 +71,7 @@ fn req_phys_018_a_ball_that_begins_in_several_triangles_of_a_mesh_gets_the_hit_o
             bits(&nearest),
             "{start}: {hit:?} for {nearest:?}"
         );
-        assert_eq!(hit.subshape1, number as u32, "{start}: {hit:?}");
+        assert_eq!(hit.subshape1, number, "{start}: {hit:?}");
     }
 }
 

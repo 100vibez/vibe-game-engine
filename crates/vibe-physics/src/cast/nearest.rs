@@ -1,6 +1,8 @@
 //! How near a part of a collider is to the middle of a shape, and which of two hits of one
 //! cast is the one to keep (REQ-PHYS-018, Notes; REQ-PHYS-046, criterion 8).
 
+use glam::DVec3;
+
 use crate::rapier::math::Vector;
 use crate::rapier::parry::query::ShapeCastHit;
 use crate::rapier::parry::shape::Shape;
@@ -9,9 +11,9 @@ use crate::rapier::parry::shape::Shape;
 #[derive(Clone, Copy)]
 pub(super) struct Met {
     pub hit: ShapeCastHit,
-    /// How far the part is from the middle of the shape when the cast begins, in metres.
+    /// How far the part is from the middle of the shape when the cast begins.
     /// Only for a hit at the start: later ones are told apart by their time.
-    apart: f64,
+    apart: Apart,
 }
 
 impl Met {
@@ -21,7 +23,7 @@ impl Met {
         let apart = if hit.time_of_impact == 0.0 {
             from_the_middle(part, middle)
         } else {
-            0.0
+            Apart::ZERO
         };
         Self { hit, apart }
     }
@@ -31,65 +33,111 @@ impl Met {
     /// The earlier hit is kept, and of two at one later time the one that was found first.
     /// A shape that lies in several parts when its cast begins meets each of them at the
     /// time 0. The part that is nearest to the middle of the shape is the one that it lies in
-    /// most, and its normal is that of the ground there; of two as near it is the one that was
-    /// found first. It is the nearest place of the part itself that counts, and not the place of
+    /// most, and its normal is that of the ground there; of two as near, as far as the
+    /// arithmetic can tell, it is the one that was found first. It is the nearest place of the part itself that counts, and not the place of
     /// the hit: of a long shape that is where the shape lies deepest, which can be far from
     /// its middle. It only chooses: a hit is what the cast against its part alone gives.
     pub(super) fn is_before(&self, found: &Self) -> bool {
         let [time, before] = [self, found].map(|met| met.hit.time_of_impact);
         if time == 0.0 && before == 0.0 {
-            return self.apart < found.apart;
+            return self.apart.is_nearer(&found.apart);
         }
         time < before
     }
 }
 
-/// The distance from `middle` to the nearest place of a part, in metres.
-#[cfg(dim3)]
-fn from_the_middle(part: &dyn Shape, middle: Vector) -> f64 {
-    let Some(triangle) = part.as_triangle() else {
-        return f64::from((part.project_local_point(middle, false).point - middle).length());
+/// How far a part is from the middle of a shape, in metres, and by how much the arithmetic can
+/// have it wrong.
+#[derive(Clone, Copy)]
+struct Apart {
+    metres: f64,
+    error: f64,
+}
+
+impl Apart {
+    const ZERO: Self = Self {
+        metres: 0.0,
+        error: 0.0,
     };
-    // Counted from the middle, which is far from the origin of a large collider.
-    let middle = middle.as_dvec3();
-    let corners = [triangle.a, triangle.b, triangle.c].map(|corner| corner.as_dvec3() - middle);
-    to_triangle(corners).length()
+
+    /// Whether this is nearer than `other` by more than both can be wrong. Two parts that are
+    /// equally far give lengths that differ in their last bits, each by its own shape.
+    fn is_nearer(&self, other: &Self) -> bool {
+        self.metres + self.error < other.metres - other.error
+    }
 }
 
-/// The distance from `middle` to the nearest place of a part, in metres.
-#[cfg(dim2)]
-fn from_the_middle(part: &dyn Shape, middle: Vector) -> f64 {
-    f64::from((part.project_local_point(middle, false).point - middle).length())
+/// The distance from `middle` to the nearest place of a part.
+fn from_the_middle(part: &dyn Shape, middle: Vector) -> Apart {
+    if let Some(triangle) = part.as_triangle() {
+        let corners = [triangle.a, triangle.b, triangle.c].map(in_space);
+        return to_triangle(corners, in_space(middle));
+    }
+    if let Some(line) = part.as_segment() {
+        let (a, b) = (in_space(line.a), in_space(line.b));
+        let from = in_space(middle);
+        return rounded(
+            to_line(a - from, b - a),
+            (a - from).length() + (b - a).length(),
+        );
+    }
+    let to = part.project_local_point(middle, false).point - middle;
+    let size = f64::from(middle.length() + to.length());
+    Apart {
+        metres: f64::from(to.length()),
+        error: size * 16.0 * f64::from(f32::EPSILON),
+    }
 }
 
-/// The place of a triangle that is nearest to the origin (Ericson, Real-Time Collision
-/// Detection, 2005, 5.1.5).
+/// A place in numbers of 64 bits, which hold the differences of places in 32 bits.
 #[cfg(dim3)]
-fn to_triangle([a, b, c]: [glam::DVec3; 3]) -> glam::DVec3 {
-    let (ab, ac) = (b - a, c - a);
-    // The way from each corner to the origin, along the two sides at `a`.
-    let [(d1, d2), (d3, d4), (d5, d6)] = [a, b, c].map(|from| (ab.dot(-from), ac.dot(-from)));
-    if d1 <= 0.0 && d2 <= 0.0 {
-        return a;
+fn in_space(at: Vector) -> DVec3 {
+    at.as_dvec3()
+}
+
+/// A place in numbers of 64 bits, which hold the differences of places in 32 bits.
+#[cfg(dim2)]
+fn in_space(at: Vector) -> DVec3 {
+    at.as_dvec2().extend(0.0)
+}
+
+/// A distance made from places that are up to `size` metres from where it is counted. The
+/// steps below round fewer than 32 times, each by at most half of the last bit of `size`.
+fn rounded(metres: f64, size: f64) -> Apart {
+    Apart {
+        metres,
+        error: size * 16.0 * f64::EPSILON,
     }
-    if d3 >= 0.0 && d4 <= d3 {
-        return b;
+}
+
+/// The distance from `middle` to a triangle: to its plane where the triangle lies under the
+/// middle, and else to the nearest of its sides. In the plane a triangle is its three sides.
+fn to_triangle([a, b, c]: [DVec3; 3], middle: DVec3) -> Apart {
+    // Counted from the middle, which is far from the origin of a large collider.
+    let from = [a, b, c].map(|corner| corner - middle);
+    let sides = [b - a, c - b, a - c];
+    let size = from.iter().map(|at| at.length()).fold(0.0, f64::max);
+    let nearest_side = (0..3).map(|side| to_line(from[side], sides[side]));
+    let to_sides = rounded(nearest_side.fold(f64::INFINITY, f64::min), 2.0 * size);
+    if cfg!(dim2) {
+        return to_sides;
     }
-    if d6 >= 0.0 && d5 <= d6 {
-        return c;
+    let across = sides[0].cross(c - a);
+    let area = across.length();
+    let is_under = |side: usize| from[side].cross(sides[side]).dot(across) >= 0.0;
+    if area <= 0.0 || !(0..3).all(is_under) {
+        return to_sides;
     }
-    let beside_ab = d1 * d4 - d3 * d2;
-    if beside_ab <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        return a + ab * (d1 / (d1 - d3));
+    // The direction of the plane of a thin triangle is known less well.
+    let thin = sides[0].length() * (c - a).length() / area;
+    rounded(from[0].dot(across).abs() / area, size * thin)
+}
+
+/// The distance from the origin to the line from `a` along `side`.
+fn to_line(a: DVec3, side: DVec3) -> f64 {
+    let length = side.length_squared();
+    if length <= 0.0 {
+        return a.length();
     }
-    let beside_ac = d5 * d2 - d1 * d6;
-    if beside_ac <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        return a + ac * (d2 / (d2 - d6));
-    }
-    let beside_bc = d3 * d6 - d5 * d4;
-    if beside_bc <= 0.0 && d4 >= d3 && d5 >= d6 {
-        return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
-    }
-    let all = beside_ab + beside_ac + beside_bc;
-    a + ab * (beside_ac / all) + ac * (beside_ab / all)
+    (a + side * (-a.dot(side) / length).clamp(0.0, 1.0)).length()
 }

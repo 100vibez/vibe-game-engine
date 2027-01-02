@@ -28,8 +28,9 @@ fn mesh_of(triangles: &[Triangle]) -> TriMesh {
 
 /// The number of the triangle that is nearest to the middle of a shape, of those that the
 /// shape begins in, and the hit of the cast against it alone; and how many it begins in. Of
-/// several as near it is the first.
-fn nearest(
+/// several as near it is the first: of two that differ by less than a picometre, which is
+/// less than a thousandth of a step of the numbers of 32 bits here.
+pub(super) fn nearest(
     triangles: &[Triangle],
     pose: &Pose,
     shape: &dyn Shape,
@@ -45,7 +46,7 @@ fn nearest(
         count += 1;
         let corners = [triangle.a, triangle.b, triangle.c].map(|corner| corner.as_dvec3());
         let apart = (nearest_on(corners, middle) - middle).length();
-        if nearest.is_none_or(|(least, ..)| apart < least) {
+        if nearest.is_none_or(|(least, ..)| apart < least - 1e-12) {
             nearest = Some((apart, number, alone));
         }
     }
