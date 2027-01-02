@@ -231,7 +231,8 @@ mod tests {
     }
     #[test]
     fn the_pools_slap_in_the_gutter_and_not_on_the_line_of_the_proof_run() {
-        assert!(proof_run(false).pools.iter().all(Vec::is_empty));
+        let dry = proof_run(false);
+        assert!(dry.pools.iter().all(Vec::is_empty));
         let run = run_along(GUTTER, false);
         let [front, rear] = &run.pools;
         // An axle splashes again after 0.12 s without water, so that pools close to each
@@ -245,7 +246,6 @@ mod tests {
         }
         // The first pool of both: the rear axle comes 2.7 m later.
         assert!((0.1..0.6).contains(&(rear[0] - front[0])));
-        let dry = run_along(LANE, false);
         let slap = |run: &Run, at: f64| {
             let from = ((at + 0.045) * f64::from(RATE)) as usize;
             let part = &run.frames[from..from + 2400];
