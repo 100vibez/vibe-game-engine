@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 
 use super::super::exact::{parts, square, steps, Place, Square};
-use super::super::nearest::to_triangle;
+use super::super::nearest::{to_triangle, Apart};
 use super::super::whole::Whole;
 use super::*;
 
@@ -128,12 +128,14 @@ const KINDS: [(&str, Make); 10] = [
 
 /// The order of the square of `number`, which is zero or more, and an exact square of `unit`s.
 fn order_of_square(number: f64, (over, under): &Square, unit: i32) -> Ordering {
-    let bits = number.to_bits();
-    let power = (bits >> 52) as i32 - 1_075;
-    let size = if number == 0.0 {
-        0
+    assert!(number >= 0.0, "a square does not tell the sign: {number:e}");
+    let bits = number.abs().to_bits();
+    let (power, digits) = ((bits >> 52) as i32, bits & ((1 << 52) - 1));
+    // The smallest numbers have no digit before the point, and the power of those above them.
+    let (power, size) = if power == 0 {
+        (-1_074, digits)
     } else {
-        bits & ((1 << 52) - 1) | 1 << 52
+        (power - 1_075, digits | 1 << 52)
     };
     let lowest = power.min(unit);
     let part = |digits: u64, more: i32| {
@@ -144,18 +146,28 @@ fn order_of_square(number: f64, (over, under): &Square, unit: i32) -> Ordering {
     (&(&whole * &whole) * under).cmp(&(over * &units))
 }
 
-/// Whether the two numbers hold the exact distance.
-fn hold_it((corners, middle): &Case) -> bool {
+/// Whether the two numbers hold the exact distance. Both are lengths: one below zero is wrong,
+/// even where it would be a lower bound.
+fn hold_it(case: &Case) -> bool {
+    let (corners, middle) = case;
+    hold(
+        to_triangle(corners.map(|at| at.as_dvec3()), middle.as_dvec3()),
+        case,
+    )
+}
+
+/// Whether the exact distance lies between the two numbers of `apart`, and these are lengths.
+fn hold(apart: Apart, (corners, middle): &Case) -> bool {
     let places = corners.map(|at| -> Place { at.to_array() });
     let numbers = places.iter().flatten().copied().chain(middle.to_array());
-    let unit = numbers.map(|number| parts(number).1).min();
-    let unit = unit.expect("twelve numbers");
+    // Zero has no power of its own. If all are zero, any unit will do.
+    let numbers = numbers.filter(|number| *number != 0.0);
+    let unit = numbers.map(|number| parts(number).1).min().unwrap_or(-149);
     let exact = square(&places, &steps(middle.to_array(), unit), unit);
-    let apart = to_triangle(corners.map(|at| at.as_dvec3()), middle.as_dvec3());
-    let least = apart.least.max(0.0);
-    apart.least.is_finite()
-        && apart.most.is_finite()
-        && order_of_square(least, &exact, unit) != Ordering::Greater
+    let is_length = |number: f64| number.is_finite() && number >= 0.0;
+    is_length(apart.least)
+        && is_length(apart.most)
+        && order_of_square(apart.least, &exact, unit) != Ordering::Greater
         && order_of_square(apart.most, &exact, unit) != Ordering::Less
 }
 
@@ -170,4 +182,62 @@ fn req_phys_018_the_exact_distance_to_every_triangle_lies_between_the_two_number
     });
     let none = wrong.iter().all(|(_, count)| *count == 0);
     assert!(none, "of {OF_A_KIND} each: {wrong:#?}");
+}
+
+/// Triangles whose corners cancel out in the place under the middle, which is zero: that place is
+/// so near that its squares are too small for an `f64`. Measured, its length is zero, a third too
+/// long, and a sixth too short (the sixth reading of pull request 1730). And all twelve numbers zero.
+#[test]
+fn req_phys_018_the_two_numbers_hold_where_a_length_is_too_small_to_be_measured() {
+    // The bits of the corners: one above zero on an axis, and one below zero on the axis before.
+    let cases = [
+        ([1, 1, 1], [0xd680_0000; 2]),
+        ([3, 1, 1], [0xd680_0000; 2]),
+        ([0x3a, 1, 1], [0xd760_0000; 2]),
+        ([0; 3], [0; 2]),
+    ];
+    for (above, below) in cases {
+        let [x, y, z] = above.map(f32::from_bits);
+        let [before_y, before_z] = below.map(f32::from_bits);
+        let corners = [
+            Vec3::new(x, 0.0, 0.0),
+            Vec3::new(before_y, y, 0.0),
+            Vec3::new(0.0, before_z, z),
+        ];
+        for first in 0..3 {
+            for way in [[0, 1, 2], [0, 2, 1]] {
+                let turned = way.map(|corner| corners[(first + corner) % 3]);
+                let case = (turned, Vec3::ZERO);
+                assert!(hold_it(&case), "{above:x?}, {way:?} from {first}");
+            }
+        }
+    }
+}
+
+/// The check itself: two numbers that do not hold the distance are refused, whichever it is and
+/// whichever way it is wrong.
+#[test]
+fn req_phys_018_two_numbers_that_do_not_hold_the_distance_are_told() {
+    let corners = [Vec3::X, Vec3::X + Vec3::Y, Vec3::X + Vec3::Z];
+    let (case, zero) = ((corners, Vec3::ZERO), ([Vec3::ZERO; 3], Vec3::ZERO));
+    let smallest = f64::from_bits(1);
+    let apart = |least: f64, most: f64| Apart { least, most };
+    assert!(hold(apart(1.0, 1.0), &case) && hold(apart(0.0, 2.0), &case));
+    assert!(hold(apart(smallest, 1.0), &case) && hold(apart(0.0, smallest), &zero));
+    let wrong = [
+        (1.0, 1.0_f64.next_down()),
+        (1.0_f64.next_up(), 2.0),
+        (1.0, -1.0),
+        (-1.0, 1.0),
+        (0.0, smallest),
+        (0.0, f64::INFINITY),
+        (f64::NAN, 1.0),
+    ];
+    for (least, most) in wrong {
+        assert!(!hold(apart(least, most), &case), "{least:e} to {most:e}");
+    }
+    assert!(
+        !hold(apart(smallest, 1.0), &zero),
+        "above a distance of zero"
+    );
 }

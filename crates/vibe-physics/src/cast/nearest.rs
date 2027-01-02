@@ -95,7 +95,7 @@ fn place(at: Vector) -> Place {
     [at.x, at.y, 0.0]
 }
 
-/// A place in numbers of 64 bits, which hold the differences of places in 32 bits.
+/// A place in numbers of 64 bits, which hold every place in 32 bits. Differences of two are rounded.
 fn in_space(at: Vector) -> DVec3 {
     DVec3::from(place(at).map(f64::from))
 }
@@ -107,16 +107,27 @@ fn in_space(at: Vector) -> DVec3 {
 /// The length of a vector adds 3 `u`. Everything is counted against the lengths of the places that
 /// take part (`Spot::size`), before anything in them cancels out:
 ///
-/// - A place of a side: 1 for its corner, 2 for the way times its part, 1 for the sum: 4, and 7
-///   with its length. Its part is the number that it is, so it has no error.
+/// - A place of a side: 1 for its corner, 2 for the way times its part, 1 for the sum: 4, 7 with
+///   its length, and 8 with this added on. Its part is the number that it is, so it has no error.
 /// - A place of a face: 1 for a corner, 1 for it times its share, 2 for the sum, 2 for the sum of
-///   the shares, 1 for the division: 7, and 10 with its length. The shares have no error either:
-///   any three that are not below zero give a place of the triangle.
+///   the shares, 1 for the division: 7, 10 with its length, and 11 with this added on. The shares
+///   have no error either: any three that are not below zero give a place of the triangle.
 /// - A corner along a direction: 1 for the corner, 3 for the product, 3 for the length of the
 ///   direction, 1 for the division, 1 for taking this off: 9.
 ///
-/// What is left covers the products of two such errors. Nothing gets too large or too small for an
-/// `f64`: no number here has more than six factors, each a place in `f32`.
+/// What is left, 5 `u` or more, covers the products of two such errors, and what follows.
+///
+/// A step rounds by a part of its result only down to 2^-1022. Below that it rounds by up to
+/// 2^-1075, however small the result is. Nothing gets too large, and up to the division nothing
+/// gets that small: places and their differences are whole steps of 2^-149, and no number has more
+/// than six of them as factors. But a place of the triangle can be as near the middle as it likes
+/// where its corners cancel out, and then its squares are that small.
+///
+/// - For [`Spot::most`]: three squares are off by 3 times 2^-1075 at most, so their root is off by
+///   less than 2^-536. If no corner is at the middle, each is 2^-149 away or more, and so is
+///   `Spot::size`, which is a mean of them or more. Of that 5 `u` are more than 2^-200. If a corner
+///   is at the middle, the distance is zero, and no number here is below that.
+/// - For a lower bound see [`least`].
 const ROUNDING: f64 = 8.0 * f64::EPSILON;
 
 /// A place of a triangle, from the middle of the shape.
@@ -183,7 +194,26 @@ impl Spot {
 
 /// A length that no place between `corners` is nearer than: along any `direction`, each of them is
 /// at least as far as the corner that is the least far. A direction that was rounded, or a bad
-/// one, makes this smaller and not wrong.
+/// one, gives another such length and not a wrong one.
+///
+/// [`ROUNDING`] counts the length of the direction as off by 3 `u`. That holds from 2^-480 on,
+/// where the squares are not too small for an `f64`. A direction across a triangle is longer: what
+/// is not zero in it is 2^-298 or more. But the direction to a place of the triangle can be shorter.
+/// Then this is zero, and so not wrong either:
+///
+/// 1. If the length comes out as zero, zero is given. Otherwise it is at least 0.63 of the true
+///    one: the sum of the squares is then 2^-1074 or more, and no more than 1.5 times 2^-1074 was
+///    lost from it, and the root of 1 / 2.5 is 0.632.
+/// 2. To give more than zero, each corner has to be further along than its margin, measured with
+///    that length: by 16 `u` times 0.63, which is 10 `u` of its distance. The product can be off
+///    by 3 of these, so the corner is truly along by 7 `u` of its distance.
+/// 3. The same then holds for the mean of the corners by their shares: it is along by 7 `u` of the
+///    mean of their distances. But the direction is that very mean, but for the rounding of its
+///    own steps: 6 `u` of the mean distance on a face (the count of 7 without the one for the
+///    corners, which are taken here as they were rounded), and 5 on a side.
+/// 4. So the direction itself would be 1 `u` of the mean distance long, or more. That is 2^-202 or
+///    more, as a corner that is at the middle has nothing along, and the others are 2^-149 away or
+///    more. It is shorter than 2^-480, so there is no such case.
 fn least(corners: &[Spot], direction: DVec3) -> f64 {
     let length = direction.length();
     if length <= 0.0 || !length.is_finite() {
@@ -214,7 +244,9 @@ fn least(corners: &[Spot], direction: DVec3) -> f64 {
 ///    direction only gives the highest ([`least`]).
 /// 4. What is left is the rounding of the lengths themselves. [`ROUNDING`] counts it, against the
 ///    lengths of all the places that take part and before they cancel out. Each corner is moved
-///    out by it before the least is taken.
+///    out by it before the least is taken. Where a square is too small for an `f64` to be rounded
+///    by a part of itself, the count does not hold, and there [`ROUNDING`] has the argument for the
+///    upper number and [`least`] that for the lower one.
 /// 5. A direction without a length, or with one that is not finite, says nothing, and the lower
 ///    bound stays at zero.
 ///
